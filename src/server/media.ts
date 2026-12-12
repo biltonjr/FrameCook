@@ -77,7 +77,7 @@ export function subtitles(clip: Edit, cues: Cue[]) {
   if (clip.style !== 'off')
     for (const c of cues) {
       if (clip.style === 'karaoke') {
-        for (const span of highlights(c)) {
+        for (const span of highlights(c, clip.wordWindow)) {
           line(
             span.start,
             span.end,

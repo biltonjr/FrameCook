@@ -110,7 +110,7 @@ export function srt(cues: Cue[]) {
 
 // A phrase-level SRT gives no word timings. Weight by word length and
 // punctuation, keeping adjacent events on the same source clock.
-export function highlights(cue: Cue) {
+export function highlights(cue: Cue, windowSize: 1 | 2 | 4 = 4) {
   const words = cue.text.trim().split(/\s+/)
   const weights = words.map((word) => Math.sqrt(word.length) + (/[.!?,…]$/.test(word) ? 0.7 : 0))
   const total = weights.reduce((a, b) => a + b, 0)
@@ -121,6 +121,11 @@ export function highlights(cue: Cue) {
     const start = cue.wordStarts?.[i] ?? time()
     weight += weights[i]
     const end = cue.wordStarts?.[i + 1] ?? (i === words.length - 1 ? cue.end : time())
+    // Short windows reveal only words whose onsets have passed.
+    if (windowSize < 4) {
+      const from = Math.max(0, i + 1 - windowSize)
+      return { start, end, words: words.slice(from, i + 1), active: i - from }
+    }
     const offset = Math.floor(i / size) * size
     return { start, end, words: words.slice(offset, offset + size), active: i - offset }
   })

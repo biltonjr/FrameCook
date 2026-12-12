@@ -141,7 +141,9 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
   const highlighted =
     clip.style === 'karaoke' &&
     local &&
-    highlights(local).find((s) => s.start <= at - clip.start && s.end > at - clip.start)
+    highlights(local, clip.wordWindow).find(
+      (s) => s.start <= at - clip.start && s.end > at - clip.start,
+    )
   const zoom = clip.zoom ?? 100
   const [preset, setPreset] = useState(() => localStorage.getItem('caption-look'))
   const videoStyle = {
@@ -547,12 +549,53 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
               ))}
             </div>
             {clip.style === 'karaoke' && (
-              <small className="hint">
-                {t(
-                  'Tiempos por palabra estimados a partir de cada frase.',
-                  'Word timing is estimated from each phrase.',
-                )}
-              </small>
+              <>
+                <div className="window">
+                  <div className="row">
+                    <span>{t('Palabras visibles', 'Visible words')}</span>
+                    <div
+                      className="choices"
+                      role="group"
+                      aria-label={t('Palabras visibles', 'Visible words')}
+                    >
+                      {([1, 2, 4] as const).map((n) => (
+                        <button
+                          key={n}
+                          aria-pressed={(clip.wordWindow ?? 4) === n}
+                          className={(clip.wordWindow ?? 4) === n ? 'chosen' : ''}
+                          onClick={() => change({ wordWindow: n })}
+                        >
+                          {n}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="example" aria-hidden="true">
+                    {(clip.wordWindow ?? 4) > 1 && <span>{t('una', 'an')} </span>}
+                    <span className="gold">{t('idea', 'idea')}</span>
+                    {(clip.wordWindow ?? 4) === 4 && (
+                      <span> {t('muy clara', 'worth sharing')}</span>
+                    )}
+                  </div>
+                  <small className="hint">
+                    {clip.wordWindow === 1
+                      ? t('Solo la palabra actual.', 'Current word only.')
+                      : clip.wordWindow === 2
+                        ? t('La anterior y la actual.', 'Previous and current word.')
+                        : t('Grupos de hasta cuatro palabras.', 'Groups of up to four words.')}
+                  </small>
+                </div>
+                <small className="hint">
+                  {cue?.wordStarts
+                    ? t('Frase con marcas de palabra.', 'Word times available for this phrase.')
+                    : cue
+                      ? t('Tiempos estimados para esta frase.', 'Estimated timing for this phrase.')
+                      : t(
+                          'Selecciona una frase para revisar sus tiempos.',
+                          'Select a phrase to check timing.',
+                        )}
+                </small>
+              </>
             )}
             <label>
               {t('Altura', 'Height')} · {clip.position}%
@@ -567,7 +610,11 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
             <div className="choices preset">
               <button
                 onClick={() => {
-                  const data = JSON.stringify({ style: clip.style, position: clip.position })
+                  const data = JSON.stringify({
+                    style: clip.style,
+                    position: clip.position,
+                    wordWindow: clip.wordWindow,
+                  })
                   localStorage.setItem('caption-look', data)
                   setPreset(data)
                 }}
@@ -578,8 +625,8 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
                 disabled={!preset}
                 onClick={() => {
                   if (!preset) return
-                  const { style, position } = JSON.parse(preset)
-                  change({ style, position })
+                  const { style, position, wordWindow } = JSON.parse(preset)
+                  change({ style, position, wordWindow })
                 }}
               >
                 {t('Usar mi estilo', 'Use my style')}

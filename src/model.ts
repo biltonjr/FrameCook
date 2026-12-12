@@ -4,6 +4,7 @@ export interface Edit {
   start: number
   end: number
   x: number
+  wordWindow?: 1 | 2 | 4
   zoom?: number
   holdAt?: number
   shots?: { at: number; x: number; smooth?: boolean }[]

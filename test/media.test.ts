@@ -95,3 +95,30 @@ test('highlight spans use balanced groups and escape subtitle input', () => {
   assert.ok(ass.includes('{\\1c&H64D6FF&}Uno{\\r} dos tres'))
   assert.doesNotMatch(ass, /\\i1/)
 })
+
+test('one and two word windows never show a future token across a pause', () => {
+  const c = {
+    text: 'first second third fourth',
+    start: 0,
+    end: 3000000,
+    wordStarts: [0, 1200000, 1810000, 2400000],
+  }
+  for (const size of [1, 2] as const) {
+    const spans = highlights(c, size)
+    assert.equal(spans[0].end, 1200000)
+    assert.deepEqual(
+      spans.map((s) => s.words[s.active]),
+      c.text.split(' '),
+    )
+    assert.deepEqual(spans[0].words, ['first'])
+    assert.deepEqual(spans[2].words, size === 1 ? ['third'] : ['second', 'third'])
+    const lines = subtitles({ ...clip, style: 'karaoke', wordWindow: size }, [c])
+      .split('\n')
+      .filter((l) => l.startsWith('Dialogue: 0'))
+    assert.equal(lines.length, 4)
+    assert.ok(lines[0].includes('0:00:01.20'))
+    assert.ok(!lines[0].includes('second'))
+    assert.equal(lines[2].includes('second'), size === 2)
+    assert.ok(!lines[2].includes('fourth'))
+  }
+})
