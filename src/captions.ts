@@ -69,3 +69,21 @@ export function srt(cues: Cue[]) {
     .map((c, i) => [i + 1, srtTime(c.start) + ' --> ' + srtTime(c.end), c.text, ''].join('\n'))
     .join('\n')
 }
+
+// A phrase-level SRT gives no word timings. Weight by word length and
+// punctuation, keeping adjacent events on the same source clock.
+export function highlights(cue: Cue) {
+  const words = cue.text.trim().split(/\s+/)
+  const weights = words.map((word) => Math.sqrt(word.length) + (/[.!?,…]$/.test(word) ? 0.7 : 0))
+  const total = weights.reduce((a, b) => a + b, 0)
+  const size = Math.ceil(words.length / Math.ceil(words.length / 4))
+  let weight = 0
+  const time = () => cue.start + Math.round(((cue.end - cue.start) * weight) / total)
+  return words.map((_, i) => {
+    const start = time()
+    weight += weights[i]
+    const end = i === words.length - 1 ? cue.end : time()
+    const offset = Math.floor(i / size) * size
+    return { start, end, words: words.slice(offset, offset + size), active: i - offset }
+  })
+}

@@ -1,3 +1,4 @@
+import { highlights } from '../src/captions.ts'
 import { audio } from '../src/blocks.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -74,4 +75,17 @@ test('render a real vertical mp4 from synthetic picture and sound', async () => 
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test('highlight spans use balanced groups and escape subtitle input', () => {
+  const cue = { start: 100000, end: 2100000, text: 'Uno dos tres cuatro cinco {\\i1}' }
+  const spans = highlights(cue)
+  assert.equal(spans[0].start, cue.start)
+  assert.equal(spans.at(-1)?.end, cue.end)
+  assert.equal(spans[3].active, 0)
+  assert.equal(spans[2].end, spans[3].start)
+  const ass = subtitles({ ...clip, style: 'karaoke' }, [cue])
+  assert.equal(ass.match(/Dialogue: 0/g)?.length, 6)
+  assert.ok(ass.includes('{\\1c&H64D6FF&}Uno{\\r} dos tres'))
+  assert.doesNotMatch(ass, /\\i1/)
 })

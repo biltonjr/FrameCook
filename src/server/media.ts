@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, writeFile, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
-import { srt, within, type Cue } from '../captions.ts'
+import { highlights, srt, within, type Cue } from '../captions.ts'
 import { clock, SECOND } from '../time.ts'
 import type { Edit } from '../model.ts'
 
@@ -68,22 +68,28 @@ export function subtitles(clip: Edit, cues: Cue[]) {
     '[Events]',
     'Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text',
   ]
+  const line = (start: number, end: number, text: string) => {
+    if (assTime(start) === assTime(end)) return
+    lines.push(
+      ['Dialogue: 0', assTime(start), assTime(end), 'Caption', '', 0, 0, 0, '', text].join(','),
+    )
+  }
   if (clip.style !== 'off')
-    for (const c of cues)
-      lines.push(
-        [
-          'Dialogue: 0',
-          assTime(c.start),
-          assTime(c.end),
-          'Caption',
-          '',
-          0,
-          0,
-          0,
-          '',
-          plain(c.text),
-        ].join(','),
-      )
+    for (const c of cues) {
+      if (clip.style === 'karaoke') {
+        for (const span of highlights(c)) {
+          line(
+            span.start,
+            span.end,
+            span.words
+              .map((w, i) =>
+                i === span.active ? '{\\1c&H64D6FF&}' + plain(w) + '{\\r}' : plain(w),
+              )
+              .join(' '),
+          )
+        }
+      } else line(c.start, c.end, plain(c.text))
+    }
   if (clip.hook)
     lines.push(
       'Dialogue: 1,0:00:00.00,' +

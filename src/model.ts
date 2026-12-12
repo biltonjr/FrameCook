@@ -5,7 +5,7 @@ export interface Edit {
   end: number
   x: number
   shots?: { at: number; x: number }[]
-  style: 'gold' | 'white' | 'off'
+  style: 'gold' | 'white' | 'karaoke' | 'off'
   position: number
   hook: string
 }

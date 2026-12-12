@@ -15,7 +15,7 @@ export const edit = z.object({
     .max(60)
     .refine((a) => a.every((s, i) => !i || s.at > a[i - 1].at))
     .optional(),
-  style: z.enum(['gold', 'white', 'off']),
+  style: z.enum(['gold', 'white', 'karaoke', 'off']),
   position: z.number().min(10).max(45),
   hook: z.string().trim().max(80),
 })
