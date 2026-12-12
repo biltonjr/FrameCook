@@ -1,0 +1,119 @@
+.timeline {
+  display: flex;
+  gap: 16px;
+  padding: 14px 25px 21px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+.tracks {
+  display: grid;
+  place-items: center;
+  color: var(--dim);
+  grid-template-rows: 25px 34px 45px;
+  gap: 4px;
+}
+.strip {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  user-select: none;
+  min-width: 0;
+}
+.ruler {
+  display: flex;
+  justify-content: space-between;
+  height: 25px;
+  font: 11px var(--mono);
+  color: var(--dim);
+  background: repeating-linear-gradient(
+      to right,
+      var(--line) 0 1px,
+      transparent 1px calc(100% / 60)
+    )
+    0 bottom/100% 6px no-repeat;
+}
+.track,
+.sound {
+  overflow: hidden;
+  position: relative;
+  margin-top: 4px;
+}
+.track {
+  height: 34px;
+}
+.track span {
+  white-space: nowrap;
+  overflow: hidden;
+  position: absolute;
+  background: #594831;
+  color: #ffe1a1;
+  padding: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  border-right: 2px solid var(--panel);
+  border-radius: 4px;
+  text-overflow: ellipsis;
+}
+.sound {
+  height: 45px;
+  display: flex;
+  gap: 1px;
+  align-items: center;
+  background: #19383d;
+  border-radius: 4px;
+}
+.sound i {
+  background: var(--mint);
+  flex: 1;
+}
+.region {
+  position: absolute;
+  inset-block: 28px 0;
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  box-shadow: 0 0 0 140vw #10121990;
+  clip-path: inset(0 -150vw);
+  border-inline-width: 3px;
+}
+.pointer,
+.marker {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  background: white;
+}
+.pointer:before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -5px;
+  width: 12px;
+  height: 15px;
+  background: white;
+  clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%);
+}
+.marker {
+  top: 28px;
+  background: var(--gold);
+}
+.scrub {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: ew-resize;
+  margin: 0;
+}
+.strip:focus-within {
+  outline: 2px solid var(--mint);
+}
+@media (max-width: 780px) {
+  .timeline {
+    padding: 10px;
+    gap: 8px;
+  }
+  .ruler span:nth-child(even) {
+    display: none;
+  }
+}
