@@ -10,6 +10,11 @@ const edit = z.object({
   start: us,
   end: us,
   x: z.number().min(0).max(100),
+  shots: z
+    .array(z.object({ at: us, x: z.number().min(0).max(100) }))
+    .max(60)
+    .refine((a) => a.every((s, i) => !i || s.at > a[i - 1].at))
+    .optional(),
   style: z.enum(['gold', 'white', 'off']),
   position: z.number().min(10).max(45),
   hook: z.string().trim().max(80),
@@ -17,6 +22,7 @@ const edit = z.object({
 export const patch = z
   .object({
     version: z.number().int().positive(),
+    name: z.string().trim().min(1).max(120).optional(),
     cues: z.array(cue).max(50000).optional(),
     clips: z.array(edit).min(1).max(100).optional(),
   })

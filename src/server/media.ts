@@ -127,9 +127,22 @@ export async function render(
   await writeFile(join(dir, 'clip.srt'), srt(cues))
   const duration = clip.end - clip.start
   const device = '/dev/dri/renderD128'
+  let pan = String(clip.x / 100)
+  for (const shot of clip.shots ?? []) {
+    if (shot.at <= clip.start) pan = String(shot.x / 100)
+    else if (shot.at < clip.end)
+      pan =
+        'if(gte(t\\,' +
+        (shot.at - clip.start) / SECOND +
+        ')\\,' +
+        shot.x / 100 +
+        '\\,' +
+        pan +
+        ')'
+  }
   const base =
     'crop=w=trunc(min(iw\\,ih*9/16)/2)*2:h=trunc(min(ih\\,iw*16/9)/2)*2:x=(iw-ow)*' +
-    clip.x / 100 +
+    pan +
     ':y=(ih-oh)/2,scale=1080:1920,setsar=1,ass=clip.ass'
   const input = await probe(source)
   const file = join(dir, 'partial.mp4')

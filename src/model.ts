@@ -4,6 +4,7 @@ export interface Edit {
   start: number
   end: number
   x: number
+  shots?: { at: number; x: number }[]
   style: 'gold' | 'white' | 'off'
   position: number
   hook: string
@@ -31,3 +32,7 @@ export interface Job {
   encoder?: string
 }
 export type Summary = Pick<Project, 'id' | 'name' | 'version' | 'duration'>
+
+export function shotAt(clip: Edit, time: number) {
+  return clip.shots?.findLast((s) => s.at <= time)
+}

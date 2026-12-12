@@ -40,7 +40,13 @@ test('render a real vertical mp4 from synthetic picture and sound', async () => 
       'aac',
       file,
     ])
-    await render(file, dir, clip, [{ start: 0, end: 900000, text: 'First line' }], () => {})
+    await render(
+      file,
+      dir,
+      { ...clip, shots: [{ at: 400000, x: 85 }] },
+      [{ start: 0, end: 900000, text: 'First line' }],
+      () => {},
+    )
     const out = await probe(join(dir, 'clip.mp4'))
     assert.equal(out.height, 1920)
     assert.equal(out.audio, 'aac')
