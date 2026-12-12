@@ -1,0 +1,107 @@
+import { DatabaseSync } from 'node:sqlite'
+import { randomUUID } from 'node:crypto'
+import { z } from 'zod'
+import type { Project, Job, Summary } from '../model.ts'
+
+const us = z.number().int().nonnegative()
+const cue = z.object({ start: us, end: us, text: z.string().trim().min(1).max(1500) })
+const edit = z.object({
+  title: z.string().trim().min(1).max(120),
+  start: us,
+  end: us,
+  x: z.number().min(0).max(100),
+  style: z.enum(['gold', 'white', 'off']),
+  position: z.number().min(10).max(45),
+  hook: z.string().trim().max(80),
+})
+export const patch = z
+  .object({
+    version: z.number().int().positive(),
+    cues: z.array(cue).max(50000).optional(),
+    clips: z.array(edit).min(1).max(100).optional(),
+  })
+  .strict()
+function validate(p: Project) {
+  patch.parse({ version: p.version, clips: p.clips, cues: p.cues })
+  for (const [i, c] of p.cues.entries())
+    if (c.end <= c.start || c.end > p.duration || c.start < (p.cues[i - 1]?.end ?? 0))
+      throw Error('INVALID_CUE')
+  for (const c of p.clips)
+    if (c.end > p.duration || c.end - c.start < 500000) throw Error('INVALID_RANGE')
+  return p
+}
+export class Store {
+  db: DatabaseSync
+  constructor(path: string) {
+    this.db = new DatabaseSync(path)
+    this.db.exec(`
+ PRAGMA journal_mode = WAL;
+ CREATE TABLE IF NOT EXISTS revisions(id TEXT, version INTEGER, body TEXT NOT NULL, PRIMARY KEY(id,version));
+ CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, body TEXT NOT NULL);
+ `)
+    for (const j of this.jobs())
+      if (j.status === 'running') this.record({ ...j, status: 'waiting', progress: 0 })
+  }
+  list(): Summary[] {
+    return this.db
+      .prepare(
+        "SELECT id, max(version) AS version, json_extract(body, '$.name') AS name, json_extract(body, '$.duration') AS duration FROM revisions GROUP BY id ORDER BY max(rowid) DESC",
+      )
+      .all() as unknown as Summary[]
+  }
+  read(id: string, version?: number): Project {
+    const row =
+      version === undefined
+        ? this.db
+            .prepare('SELECT body FROM revisions WHERE id=? ORDER BY version DESC LIMIT 1')
+            .get(id)
+        : this.db.prepare('SELECT body FROM revisions WHERE id=? AND version=?').get(id, version)
+    if (!row) throw Error('NOT_FOUND')
+    return JSON.parse(String(row.body))
+  }
+  create(project: Project) {
+    validate(project)
+    this.db
+      .prepare('INSERT INTO revisions VALUES(?,?,?)')
+      .run(project.id, project.version, JSON.stringify(project))
+    return project
+  }
+  change(id: string, data: unknown) {
+    const current = this.read(id)
+    const fields = patch.parse(data)
+    if (current.version !== fields.version) throw Error('CONFLICT')
+    return this.create({ ...current, ...fields, version: current.version + 1 })
+  }
+  jobs(): Job[] {
+    return this.db
+      .prepare('SELECT body FROM jobs ORDER BY rowid DESC')
+      .all()
+      .map((row) => JSON.parse(String(row.body)))
+  }
+  record(j: Job) {
+    this.db
+      .prepare('INSERT INTO jobs VALUES(?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body')
+      .run(j.id, JSON.stringify(j))
+    return j
+  }
+  enqueue(id: string, version: number, index: number) {
+    const p = this.read(id)
+    if (p.version !== version) throw Error('CONFLICT')
+    if (!p.clips[index]) throw Error('INVALID_RANGE')
+    return (
+      this.jobs().find(
+        (j) =>
+          j.project === id && j.version === version && j.index === index && j.status !== 'failed',
+      ) ??
+      this.record({
+        id: randomUUID(),
+        project: id,
+        version,
+        index,
+        label: p.clips[index].title,
+        status: 'waiting',
+        progress: 0,
+      })
+    )
+  }
+}
