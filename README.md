@@ -24,13 +24,28 @@ Open [the studio](http://127.0.0.1:3210). Keep the service running while exporti
 4. Adjust the horizontal crop, add a shot when the camera changes, correct captions and set an optional opening title. Save your changes.
 5. Export and open the queue to download the 1080 × 1920 MP4, SRT or ASS. Review the actual file before publishing. Browser text wrapping can differ from the final ASS render.
 
+## Assisted editing
+
+The studio works without Python. For optional local analysis on Linux, install [uv](https://github.com/astral-sh/uv), curl and FFmpeg, then run the following command in the project root.
+
+```sh
+bash vision/install.sh
+```
+
+The installer creates a private Python environment and verifies the YuNet model checksum. To reuse a local copy, pass its path as the first argument. Run the script once per installation. Media analysis runs locally.
+
+- Select a clip between 0.5 and 120 seconds long. Under **Framing**, click **Analyze shots and pauses**. Click a row to jump to the shot. Click **Apply framing** to stage the proposed crop and **Save** to commit the revision. The proposal replaces the current shot list. Check manual work first.
+- Review yellow entries in source view. The detector estimates positions from faces and scene cuts. It cannot identify who is speaking. Zoom suggestions depend on available space around a face. Zoom affects the full clip.
+- Check each pause in context. Edge trimming leaves a small amount of room for speech. Internal pauses are preserved. On a camera change in the final half-second, try holding the last picture over the remaining audio. Changing the trim resets that hold.
+- Choose **Karaoke** to highlight words in groups of up to four. Timing is estimated within caption intervals, so check fast speech and pauses. The plain SRT keeps the original phrases. **Save style** stores one caption style and height in this browser for reuse.
+
 ## Work with an agent
 
 The [editor skill](.agents/skills/framecook-editor/SKILL.md) guides selection, framing and review in an active agent session. Start the service and try a request like this one.
 
 > Find two self-contained answers under 30 seconds. Explain each choice, preserve the speaker's qualifications and save the strongest one for me to review.
 
-FrameCook has no built-in model or automatic publishing step. Only share transcripts that you have permission to send to your chosen agent.
+FrameCook has no built-in language model or automatic publishing step. Only share transcripts that you have permission to send to your chosen agent.
 
 Run these commands in a second terminal. Replace `ID` and `VERSION` with values from the responses.
 
@@ -39,12 +54,14 @@ npm run --silent fc -- projects
 npm run --silent fc -- import /path/to/interview.mp4
 npm run --silent fc -- captions ID /path/to/interview.srt
 npm run --silent fc -- context ID
+npm run --silent fc -- review ID 0
+npm run --silent fc -- analyze ID 0
 npm run --silent fc -- get ID VERSION
 npm run --silent fc -- render ID VERSION 0
 npm run --silent fc -- jobs
 ```
 
-The CLI returns JSON. `edit ID -` reads a patch on stdin. Supply the current version and the complete arrays you change. Read the latest project after a conflict. Clip indexes start at zero. Source times are integer microseconds except for the optional offset argument to `captions`, which uses seconds.
+The CLI returns JSON. `review` reports surrounding cues, boundary warnings and overlapping cuts. `analyze` requires the optional vision tools and returns proposed framing, zoom, shot classifications and pauses. Both are read-only. See [assisted editing decisions](docs/adr/0002-shot-review.md). `edit ID -` reads a patch on stdin. Supply the current version and the complete arrays you change. Read the latest project after a conflict. Clip indexes start at zero. Source times are integer microseconds except for the optional offset argument to `captions`, which uses seconds.
 
 ## Transcribe long recordings in blocks
 
