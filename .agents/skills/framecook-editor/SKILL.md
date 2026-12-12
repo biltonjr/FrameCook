@@ -22,3 +22,7 @@ Use the local service. Run `npm run --silent fc -- projects`, then `npm run --si
 - Use wordWindow 2 for fast exchanges that benefit from context, 1 for isolated punch lines and 4 when the audience can read ahead. Inspect the rendered frames before, during and after the payoff. The hook must not give away the answer.
 - For a batch, follow [the interview selection guide](selection.md) before recommending a lead cut.
 - Return a short decision per candidate with the hook, evidence, reason to keep or reject and remaining risk. Keep campaign details private. Check the applicable brief before recommending submission.
+
+## Specialist passes
+
+Use the matching local guides as needed. [Scout](../framecook-scout/SKILL.md) takes the complete transcript to a shortlist. [Storyteller](../framecook-storyteller/SKILL.md) checks boundaries and missing context. [Hook](../framecook-hook/SKILL.md) tests the opening promise. [Director](../framecook-director/SKILL.md) handles framing and export. [Critic](../framecook-critic/SKILL.md) reviews the actual renders. Keep a private record of chosen and rejected excerpts for the batch.

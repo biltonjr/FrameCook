@@ -1,0 +1,13 @@
+---
+name: framecook-storyteller
+description: Refine a shortlisted FrameCook excerpt into a truthful contiguous cut with a clear setup, turn and ending. Use for pacing and cut boundaries.
+---
+
+# Shape a continuous excerpt
+
+Use `npm run --silent fc -- get ID` for precise source marks. Read the surrounding turns, then listen at the proposed entrance and exit. Cue rows often cross sentence boundaries.
+
+1. Write down the premise, change in understanding and last useful example. Move the in point past unrelated lead-in. If a pronoun has no referent, include the question or put its truthful context in the opening card.
+2. Test the out point against the next sentence. Keep a limitation, exception, negation or price condition that changes the advice. Stop before the host repeats the answer. Select a different excerpt when the complete thought exceeds the brief.
+3. Preserve pauses that demonstrate the point or let a question land. Use the waveform for candidate gaps and check sound before trimming. Check a cut between two words against consonants and breaths. Never move a reply to a different question.
+4. Return source microseconds for the in point, pivot, payoff and out point, the reason for any pause kept, and the exact context excluded. FrameCook renders a continuous interval. Do not represent a proposed internal cut as rendered.
