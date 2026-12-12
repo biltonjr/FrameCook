@@ -28,3 +28,11 @@ in an isolated environment by `vision/install.sh`. The script verifies the
 SHA-256 of [YuNet 2023mar](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet)
 before use. See the [model license](https://github.com/opencv/opencv_zoo/blob/main/models/face_detection_yunet/LICENSE)
 for Shiqi Yu's MIT notice. The model and Python environment stay on the host.
+
+## Optional Spanish speech alignment
+
+The local speech helper uses [Vosk](https://github.com/alphacep/vosk-api)
+and [vosk-model-small-es-0.42](https://alphacephei.com/vosk/models).
+The installer checks the model archive digest and keeps its contents in
+the private tools directory. Neither the model nor any recording ships
+in this repository.

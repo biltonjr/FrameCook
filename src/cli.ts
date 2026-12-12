@@ -1,3 +1,4 @@
+import { alignClip } from './align.ts'
 import { registerOverlay } from './server/overlay.ts'
 import { review } from './review.ts'
 import { audio, stitch } from './blocks.ts'
@@ -41,6 +42,7 @@ async function main() {
         'captions ID FILE [OFFSET_SECONDS]',
         'context ID',
         'analyze ID INDEX',
+        'align ID INDEX',
         'review ID INDEX',
         'edit ID FILE_OR_STDIN_DASH',
         'render ID VERSION INDEX',
@@ -59,6 +61,7 @@ async function main() {
       JSON.parse(arg === '-' ? await text(stdin) : await readFile(arg, 'utf8')),
     )
   const p: Project = await request(path)
+  if (op === 'align') return alignClip(p, Number(arg))
   if (op === 'review') return review(p, Number(arg))
   if (op === 'analyze')
     return request(path + '/analyze', 'POST', { version: p.version, clip: p.clips[Number(arg)] })
