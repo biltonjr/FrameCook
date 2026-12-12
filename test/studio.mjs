@@ -32,11 +32,11 @@ try {
     '-f',
     'lavfi',
     '-i',
-    'testsrc2=size=320x180:duration=3',
+    'testsrc2=size=320x180:duration=6',
     '-f',
     'lavfi',
     '-i',
-    'sine=duration=3',
+    'sine=duration=6',
     '-c:v',
     'libx264',
     '-c:a',
@@ -75,6 +75,20 @@ try {
   await page.getByRole('button', { name: 'Usar mi estilo' }).click()
   assert.equal(await page.locator('.looks .chosen').innerText(), 'Karaoke')
   assert.equal(await page.locator('.window .chosen').innerText(), '2')
+  const opening = page.locator('.opening')
+  const style = (name) => opening.getByRole('button', { name, exact: true })
+  await opening.locator('textarea').fill('¿Hay demanda?\nMira el mercado')
+  await page.locator('.hook.classic').waitFor()
+  await style('Cartela').click()
+  await page.locator('.hook.card').waitFor()
+  await style('Sin título').click()
+  assert.equal(await page.locator('.hook').count(), 0)
+  await style('Dos tiempos').click()
+  assert.equal(await page.locator('.hook').innerText(), '¿Hay demanda?')
+  await opening.locator('input').first().press('ArrowLeft')
+  await page.locator('#hook-top').press('End')
+  assert.equal(await page.locator('.hook').evaluate((e) => e.style.top), '40%')
+  await style('Restablecer').click()
   await page.locator('.scan').click()
   if (existsSync('.framecook-tools/yunet.onnx')) {
     await page.locator('.report .view').first().waitFor()
@@ -95,6 +109,22 @@ try {
   await page.locator('.play').click()
   await page.waitForFunction(() => document.querySelector('video').currentTime > 0.1)
   await page.locator('.play').click()
+  assert.equal(
+    await opening
+      .locator('.chosen')
+      .innerText()
+      .then((v) => v.endsWith('Dos tiempos')),
+    true,
+  )
+  assert.equal(await opening.locator('input').first().inputValue(), '2.5')
+  await style('Probar inicio').click()
+  await page.locator('.hook.accent').waitFor()
+  assert.equal(await page.locator('.hook').innerText(), 'Mira el mercado')
+  await page.waitForFunction(() => {
+    const v = document.querySelector('video')
+    return v.paused && Math.abs(v.currentTime - 5) < 0.03
+  })
+  assert.equal(await page.locator('.hook').count(), 0)
   await page.locator('header .primary').click()
   await page.locator('.drawer').waitFor()
   await page.reload()
@@ -108,6 +138,10 @@ try {
   await page.setViewportSize({ width: 390, height: 820 })
   await page.locator('.lang').click()
   await page.getByText('Transcript', { exact: true }).waitFor()
+  await style('Card').click()
+  await page.locator('.hook.card').waitFor()
+  await style('Replay opening').click()
+  await page.waitForFunction(() => document.querySelector('video').currentTime > 0.05)
   assert.equal(await page.evaluate(() => document.body.scrollWidth <= window.innerWidth), true)
   assert.deepEqual(errors, [])
   console.log('Passed import, correction, playback, background export, download and mobile layout.')

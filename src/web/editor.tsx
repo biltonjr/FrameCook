@@ -1,3 +1,5 @@
+import { Opening } from './opening.tsx'
+import { hookSpans, hookTop, hookDefault } from '../hooks.ts'
 import { ShotReview } from './assistant.tsx'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -15,7 +17,6 @@ import {
   Scan,
   SlidersHorizontal,
   Crop,
-  Type,
   AlignLeft,
   Volume2,
   VolumeX,
@@ -48,6 +49,7 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
   const [importing, setFile] = useState<File>()
   const [offset, shift] = useState('0')
   const vid = useRef<HTMLVideoElement>(null)
+  const stopAt = useRef<number | undefined>(undefined)
   const file = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const activeIndex = p.cues.findIndex((c) => c.start <= at && c.end > at)
@@ -58,9 +60,35 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
     update({ ...p, clips: p.clips.map((c, i) => (i === idx ? { ...c, ...part } : c)) })
   }
   function seek(us: number) {
+    stopAt.current = undefined
     us = Math.max(0, Math.min(us, p.duration))
     if (vid.current) vid.current.currentTime = us / SECOND
     setAt(us)
+  }
+  function replayOpening() {
+    const video = vid.current!
+    source(false)
+    seek(clip.start)
+    stopAt.current = clip.start + 5 * SECOND
+    if (window.matchMedia('(max-width: 840px)').matches)
+      video.closest('.monitor')?.scrollIntoView({ block: 'center' })
+    video.play().catch((error) => {
+      if (error.name !== 'AbortError') fail(true)
+    })
+  }
+  function changeOpening(patch: Partial<Edit>) {
+    const elapsed = at - clip.start
+    source(false)
+    if (
+      patch.hookStyle !== undefined ||
+      elapsed < 0 ||
+      at >= clip.end ||
+      elapsed >= (patch.hookDuration ?? clip.hookDuration ?? hookDefault)
+    ) {
+      vid.current?.pause()
+      seek(clip.start)
+    }
+    change(patch)
   }
   function reset() {
     vid.current?.pause()
@@ -71,6 +99,7 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
   useEffect(reset, [idx])
   function toggle() {
     const video = vid.current!
+    stopAt.current = undefined
     if (!video.paused) {
       video.pause()
       return
@@ -83,9 +112,10 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
     let frame = 0
     function tick() {
       const now = Math.round((vid.current?.currentTime ?? 0) * SECOND)
-      if (now >= clip.end) {
+      const limit = Math.min(clip.end, stopAt.current ?? clip.end)
+      if (now >= limit) {
         vid.current?.pause()
-        seek(clip.end)
+        seek(limit)
         return
       }
       setAt(now)
@@ -154,6 +184,7 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
   const range = t('Corte', 'Trim')
   const frame = t('Encuadre', 'Framing')
   const inside = at >= clip.start && at < clip.end
+  const opening = hookSpans(clip).find((s) => s.start <= at - clip.start && s.end > at - clip.start)
   const matches = p.cues
     .map((c, i) => ({ c, i }))
     .filter(({ c }) => c.text.toLowerCase().includes(query.toLowerCase()))
@@ -376,7 +407,14 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
                       }}
                     />
                   )}
-                  {at - clip.start < 3e6 && clip.hook && <b className="hook">{clip.hook}</b>}
+                  {opening && (
+                    <b
+                      className={'hook ' + opening.look}
+                      style={{ top: hookTop(clip) / 19.2 + '%' }}
+                    >
+                      <span>{opening.text}</span>
+                    </b>
+                  )}
                   {clip.style !== 'off' && (
                     <b className={'caption ' + clip.style} style={{ bottom: clip.position + '%' }}>
                       {highlighted
@@ -667,21 +705,7 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
               </button>
             </div>
           </section>
-          <section>
-            <div className="row">
-              <Type />
-              <h3>{t('Cartel inicial', 'Opening title')}</h3>
-              <small>3 s</small>
-            </div>
-            <textarea
-              aria-label={t('Cartel inicial', 'Opening title')}
-              rows={2}
-              maxLength={80}
-              value={clip.hook}
-              placeholder={t('Añade una frase breve', 'Add a short line')}
-              onChange={(e) => change({ hook: e.target.value })}
-            />
-          </section>
+          <Opening clip={clip} t={t} change={changeOpening} replay={replayOpening} />
         </aside>
       </main>
       <Timeline project={p} clip={clip} at={at} seek={seek} t={t} />

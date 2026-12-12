@@ -506,7 +506,6 @@ video {
   top: 40%;
 }
 .hook {
-  top: 9.375%;
   color: white;
 }
 .mode {
@@ -933,9 +932,66 @@ progress {
 .preview.band .picture {
   height: 67.5%;
 }
-.band .hook {
-  top: 3.54%;
-}
 .preview.band .caption {
   font-size: 6.6cqw;
+}
+.opening .replay,
+.opening .auto-top {
+  font-size: 12px;
+  padding: 6px;
+  margin-right: -6px;
+  color: var(--mint);
+}
+.opening .replay svg,
+.sample svg {
+  width: 15px;
+  height: 15px;
+}
+.opening .auto-top:disabled {
+  color: var(--dim);
+}
+.opening textarea {
+  margin-top: 0;
+}
+.opening small {
+  line-height: 1.5;
+}
+.hook-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.hook-choices button {
+  justify-content: start;
+  padding-inline: 9px;
+  gap: 8px;
+}
+.sample {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font:
+    bold 13px/1.4 'DejaVu Sans',
+    sans-serif;
+  width: 25px;
+  border-radius: 2px;
+}
+.hook.accent,
+.sample.split span {
+  color: #ffd664;
+}
+.preview .hook.card {
+  font-size: 5.55cqw;
+  inset-inline: 8.15%;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
+.hook.card span,
+.sample.card {
+  color: #111419;
+  background: #ffd664;
+}
+.hook.card span {
+  padding: 1.1cqw;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
