@@ -1,3 +1,4 @@
+import { audio, stitch } from './blocks.ts'
 import { openAsBlob } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
@@ -30,6 +31,8 @@ async function main() {
       commands: [
         'projects',
         'import FILE',
+        'audio ID',
+        'stitch ID DIRECTORY',
         'get ID [VERSION]',
         'captions ID FILE [OFFSET_SECONDS]',
         'context ID',
@@ -50,6 +53,8 @@ async function main() {
       JSON.parse(arg === '-' ? await text(stdin) : await readFile(arg, 'utf8')),
     )
   const p: Project = await request(path)
+  if (op === 'audio') return audio(p)
+  if (op === 'stitch' && arg) return stitch(p, arg)
   if (op === 'captions')
     return request(path + '/captions', 'POST', {
       version: p.version,

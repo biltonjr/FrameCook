@@ -1,3 +1,4 @@
+import { audio } from '../src/blocks.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -22,7 +23,7 @@ test('ASS output isolates user text from styling commands', () => {
 test('render a real vertical mp4 from synthetic picture and sound', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'fc-'))
   try {
-    const file = join(dir, 'test.mp4')
+    const file = join(dir, 'test.video')
     execFileSync('ffmpeg', [
       '-loglevel',
       'error',
@@ -38,8 +39,25 @@ test('render a real vertical mp4 from synthetic picture and sound', async () => 
       'libx264',
       '-c:a',
       'aac',
+      '-f',
+      'mp4',
       file,
     ])
+    const { dir: audioDir } = await audio({ id: 'test', duration: 1e6 }, dir)
+    assert.equal(
+      execFileSync('ffprobe', [
+        '-v',
+        'error',
+        '-show_entries',
+        'stream=codec_name',
+        '-of',
+        'csv=p=0',
+        join(audioDir, 'block-001.mp3'),
+      ])
+        .toString()
+        .trim(),
+      'mp3',
+    )
     const peaks = await waveform(file, 0, 1e6)
     assert.equal(peaks.length, 40)
     assert.equal(Math.max(...peaks), 100)
