@@ -62,7 +62,10 @@ export function application(home: string, port: number) {
     const host = req.get('host')
     const origin = req.get('origin')
     if (
-      !['localhost:' + port, '127.0.0.1:' + port].includes(host || '') ||
+      ![
+        'localhost:' + (port || req.socket.localPort),
+        '127.0.0.1:' + (port || req.socket.localPort),
+      ].includes(host || '') ||
       (origin && origin !== 'http://' + host) ||
       req.get('sec-fetch-site') === 'cross-site'
     ) {
@@ -72,7 +75,7 @@ export function application(home: string, port: number) {
     res.set('X-Content-Type-Options', 'nosniff')
     res.set(
       'Content-Security-Policy',
-      "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'",
+      "default-src 'self'; font-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'",
     )
     res.set('Cache-Control', 'no-store')
     next()
@@ -161,7 +164,9 @@ export function application(home: string, port: number) {
   })
   app.get('/api/projects/:id/video', (req, res) => {
     const p = store.read(req.params.id)
-    res.type('video/' + (p.container === 'webm' ? 'webm' : 'mp4')).sendFile(source(p.id))
+    res
+      .type('video/' + (p.container === 'webm' ? 'webm' : 'mp4'))
+      .sendFile(p.id + '.video', { root })
   })
   app.patch('/api/projects/:id', (req, res) => {
     const p = store.change(req.params.id, req.body)
@@ -196,7 +201,7 @@ export function application(home: string, port: number) {
     const j = store.jobs().find((j) => j.id === req.params.id && j.status === 'done')
     if (!j) throw Error('NOT_FOUND')
     const file = z.enum(['clip.mp4', 'clip.srt', 'clip.ass']).parse(req.params.file)
-    res.download(join(output(j.id), file), 'framecook-' + j.id.slice(0, 8) + file.slice(4))
+    res.download(file, 'framecook-' + j.id.slice(0, 8) + file.slice(4), { root: output(j.id) })
   })
   app.use(express.static('dist', { dotfiles: 'deny' }))
   const errors: ErrorRequestHandler = (err, _req, res, _next) => {
