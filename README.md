@@ -37,7 +37,8 @@ The installer creates a private Python environment and verifies the YuNet model 
 - Select a clip between 0.5 and 120 seconds long. Under **Framing**, click **Analyze shots and pauses**. Click a row to jump to the shot. Click **Apply framing** to stage the proposed crop and **Save** to commit the revision. The proposal replaces the current shot list. Check manual work first.
 - Review yellow entries in source view. The detector estimates positions from faces and scene cuts. It cannot identify who is speaking. Zoom suggestions depend on available space around a face. Zoom affects the full clip.
 - Check each pause in context. Edge trimming leaves a small amount of room for speech. Internal pauses are preserved. On a camera change in the final half-second, try holding the last picture over the remaining audio. Changing the trim resets that hold.
-- Choose **Karaoke** to highlight words in groups of up to four. Timing is estimated within caption intervals, so check fast speech and pauses. The plain SRT keeps the original phrases. **Save style** stores one caption style and height in this browser for reuse.
+- Under **Karaoke** choose **1** for the current word or **2** for the previous and current words. Neither mode reveals upcoming words. **4** retains the original grouped display. **Save style** remembers this choice and caption height in the browser. Plain SRT exports remain phrase based.
+- For timing, prefer WebVTT with one inline timestamp between each pair of words. FrameCook uses complete, increasing timestamps within each cue. Phrase-only SRT and incomplete timings use estimates. Editing the text resets that phrase to estimates. Split phrases around long pauses and verify rapid speech against the actual audio.
 
 ## Work with an agent
 
@@ -61,7 +62,10 @@ npm run --silent fc -- render ID VERSION 0
 npm run --silent fc -- jobs
 ```
 
-The CLI returns JSON. `review` reports surrounding cues, boundary warnings and overlapping cuts. `analyze` requires the optional vision tools and returns proposed framing, zoom, shot classifications and pauses. Both are read-only. See [assisted editing decisions](docs/adr/0002-shot-review.md). `edit ID -` reads a patch on stdin. Supply the current version and the complete arrays you change. Read the latest project after a conflict. Clip indexes start at zero. Source times are integer microseconds except for the optional offset argument to `captions`, which uses seconds.
+The CLI returns JSON. `review` reports surrounding cues, boundary warnings and overlapping cuts. `analyze` requires the optional vision tools and returns proposed framing, zoom, shot classifications and pauses. Both are read-only. See [assisted editing decisions](docs/adr/0002-shot-review.md). `edit ID -` reads a patch on stdin. Supply the current version and the complete arrays you change. Read the latest project after a conflict.
+
+For karaoke clips set `wordWindow` to 1, 2 or 4. For precise timing set a cue's `wordStarts` to one integer source timestamp per whitespace-separated word, starting at the cue start, strictly increasing and before the cue end. `get` returns the full cues. The `timing` section of `review` counts marked and estimated words. Its playback checks use clip-relative microseconds. Brief or prolonged highlights are prompts for review, not automatic edits.
+Clip indexes start at zero. Source times are integer microseconds except for the optional offset argument to `captions`, which uses seconds.
 
 ## Transcribe long recordings in blocks
 

@@ -14,5 +14,5 @@ The browser and CLI both receive proposals without creating revisions. The user'
 
 - Shot times and optional holdAt values use source microseconds. A smooth destination interpolates from the previous anchor. Ordinary destinations jump on the camera cut. The browser and FFmpeg share the segment definitions.
 - Zoom applies inside the portrait crop, from 100 to 130 percent. Automated suggestions stop at 115 percent. The final hold freezes picture only, leaving sound and subtitle events on the original clock.
-- Word emphasis uses relative weights based on token length and punctuation. Preview and ASS share those estimates. ASS rounds times to centiseconds. The source SRT cannot provide the exact timing of individual words.
+- Word emphasis uses source word marks when available. The fallback weights tokens by length and punctuation. Preview and ASS share those estimates. ASS rounds times to centiseconds. The source SRT cannot provide the exact timing of individual words.
 - The editorial report checks cue intersections, gaps, repeated hooks and source overlap. It cannot judge whether an answer is complete, a qualification was lost or two answers cover the same idea. Review the source and exported frames before deciding.
