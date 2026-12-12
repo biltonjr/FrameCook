@@ -9,6 +9,7 @@ export interface Edit {
   hook: string
 }
 export interface Project {
+  container?: 'webm' | 'mp4'
   id: string
   version: number
   name: string

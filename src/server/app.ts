@@ -1,0 +1,207 @@
+import express, { type ErrorRequestHandler, type Response } from 'express'
+import multer from 'multer'
+import { z } from 'zod'
+import { randomUUID } from 'node:crypto'
+import { mkdirSync, statfsSync } from 'node:fs'
+import { rename, rm } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import { Store } from './store.ts'
+import { render, probe } from './media.ts'
+import { parseCaptions } from '../captions.ts'
+import type { Job } from '../model.ts'
+
+export function application(home: string, port: number) {
+  const root = resolve(home)
+  const incoming = join(root, 'incoming')
+  mkdirSync(incoming, { recursive: true, mode: 0o700 })
+  const store = new Store(join(root, 'projects.sqlite'))
+  const app = express()
+  const clients = new Set<Response>()
+  const source = (id: string) => join(root, id + '.video')
+  const output = (id: string) => join(root, 'exports', id)
+  const signal = (event: string) => {
+    for (const c of clients) c.write('data: ' + event + '\n\n')
+  }
+  let busy = false
+  async function next() {
+    if (busy) return
+    const job = store
+      .jobs()
+      .reverse()
+      .find((j) => j.status === 'waiting')
+    if (!job) return
+    busy = true
+    const update = (changes: Partial<Job>) => {
+      Object.assign(job, changes)
+      store.record(job)
+      signal('jobs')
+    }
+    try {
+      update({ status: 'running' })
+      const p = store.read(job.project, job.version)
+      const encoder = await render(
+        source(p.id),
+        output(job.id),
+        p.clips[job.index],
+        p.cues,
+        (n) => {
+          if (n !== job.progress) update({ progress: n })
+        },
+      )
+      update({ status: 'done', progress: 100, encoder })
+    } catch (e) {
+      console.error(e)
+      update({ status: 'failed', error: 'RENDER_FAILED' })
+    } finally {
+      busy = false
+      setImmediate(next)
+    }
+  }
+  app.disable('x-powered-by')
+  app.use((req, res, next) => {
+    const host = req.get('host')
+    const origin = req.get('origin')
+    if (
+      !['localhost:' + port, '127.0.0.1:' + port].includes(host || '') ||
+      (origin && origin !== 'http://' + host) ||
+      req.get('sec-fetch-site') === 'cross-site'
+    ) {
+      res.sendStatus(403)
+      return
+    }
+    res.set('X-Content-Type-Options', 'nosniff')
+    res.set(
+      'Content-Security-Policy',
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'",
+    )
+    res.set('Cache-Control', 'no-store')
+    next()
+  })
+  app.use(express.json({ limit: '10mb' }))
+  app.get('/api/events', (req, res) => {
+    res.set('Content-Type', 'text/event-stream')
+    res.flushHeaders()
+    res.write('data: jobs\n\n')
+    clients.add(res)
+    res.on('close', () => clients.delete(res))
+  })
+  app.get('/api/projects', (_req, res) => res.json(store.list()))
+  app.post(
+    '/api/projects',
+    (req, res, next) => {
+      const { bsize, bavail } = statfsSync(root)
+      const max = bsize * bavail - 5 * 1024 ** 3
+      if (max < 1) {
+        res.status(507).json({ error: 'LOW_SPACE' })
+        return
+      }
+      multer({ dest: incoming, limits: { fileSize: max, files: 1, fields: 1 } }).single('video')(
+        req,
+        res,
+        next,
+      )
+    },
+    async (req, res) => {
+      if (!req.file) throw Error('INVALID_MEDIA')
+      const f = req.file,
+        id = randomUUID()
+      try {
+        const { width, height, duration, codec } = await probe(f.path).catch(() => {
+          throw Error('INVALID_MEDIA')
+        })
+        if (!['h264', 'vp8', 'vp9', 'av1'].includes(codec)) throw Error('INVALID_MEDIA')
+        await rename(f.path, source(id))
+        const name =
+          Buffer.from(f.originalname, 'latin1')
+            .toString()
+            .replace(/\.[^.]*$/, '')
+            .slice(0, 120) || 'Video'
+        const p = store.create({
+          id,
+          container: ['vp8', 'vp9'].includes(codec) ? 'webm' : 'mp4',
+          version: 1,
+          name,
+          width,
+          height,
+          duration,
+          cues: [],
+          clips: [
+            {
+              title: name,
+              start: 0,
+              end: Math.min(duration, 30e6),
+              x: 50,
+              style: 'gold',
+              position: 22,
+              hook: '',
+            },
+          ],
+        })
+        signal('project ' + id)
+        res.status(201).json(p)
+      } finally {
+        await rm(f.path, { force: true })
+      }
+    },
+  )
+  app.get('/api/projects/:id', (req, res) => {
+    const v = req.query.version
+    res.json(store.read(req.params.id, v ? z.coerce.number().int().positive().parse(v) : undefined))
+  })
+  app.get('/api/projects/:id/video', (req, res) => {
+    const p = store.read(req.params.id)
+    res.type('video/' + (p.container === 'webm' ? 'webm' : 'mp4')).sendFile(source(p.id))
+  })
+  app.patch('/api/projects/:id', (req, res) => {
+    const p = store.change(req.params.id, req.body)
+    signal('project ' + p.id)
+    res.json(p)
+  })
+  app.post('/api/projects/:id/captions', (req, res) => {
+    const { text, offset, version } = z
+      .object({
+        text: z.string().max(5000000),
+        offset: z.number().int().default(0),
+        version: z.number().int(),
+      })
+      .parse(req.body)
+    const old = store.read(req.params.id)
+    const cues = parseCaptions(text, old.duration, offset)
+    const p = store.change(old.id, { version, cues })
+    signal('project ' + p.id)
+    res.json(p)
+  })
+  app.get('/api/jobs', (_, res) => res.json(store.jobs()))
+  app.post('/api/projects/:id/render', (req, res) => {
+    const { version, index } = z
+      .object({ version: z.number().int(), index: z.number().int().nonnegative() })
+      .parse(req.body)
+    const j = store.enqueue(req.params.id, version, index)
+    res.status(202).json(j)
+    signal('jobs')
+    setImmediate(next)
+  })
+  app.get('/api/jobs/:id/:file', (req, res) => {
+    const j = store.jobs().find((j) => j.id === req.params.id && j.status === 'done')
+    if (!j) throw Error('NOT_FOUND')
+    const file = z.enum(['clip.mp4', 'clip.srt', 'clip.ass']).parse(req.params.file)
+    res.download(join(output(j.id), file), 'framecook-' + j.id.slice(0, 8) + file.slice(4))
+  })
+  app.use(express.static('dist', { dotfiles: 'deny' }))
+  const errors: ErrorRequestHandler = (err, _req, res, _next) => {
+    if (res.headersSent) {
+      res.end()
+      return
+    }
+    const code =
+      err instanceof multer.MulterError
+        ? err.code
+        : err instanceof z.ZodError
+          ? 'INVALID_DATA'
+          : err.message
+    const safe = /^[A-Z_]+$/.test(code) ? code : 'INVALID_REQUEST'
+    res.status(safe === 'CONFLICT' ? 409 : safe === 'NOT_FOUND' ? 404 : 400).json({ error: safe })
+  }
+  app.use(errors)
+  return { app, store, resume: next }
+}
