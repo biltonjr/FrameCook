@@ -28,3 +28,12 @@ test('edits preserve job snapshots and reject stale or invalid changes', () => {
   assert.equal(db.list()[0].version, 2)
   db.db.close()
 })
+
+test('reject prolonged stills and out-of-range magnification', () => {
+  const db = new Store(':memory:')
+  db.create(project)
+  for (const data of [{ holdAt: 1e6 }, { holdAt: 3e6 }, { zoom: 135 }]) {
+    assert.throws(() => db.change('a', { version: 1, clips: [{ ...project.clips[0], ...data }] }))
+  }
+  db.db.close()
+})

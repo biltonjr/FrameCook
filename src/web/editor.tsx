@@ -22,6 +22,7 @@ import {
   Clapperboard,
   X,
 } from 'lucide-react'
+import { highlights, within } from '../captions.ts'
 import { clock, SECOND } from '../time.ts'
 import { shotAt, type Edit, type Project } from '../model.ts'
 import { Timeline, type Translate } from './timeline.tsx'
@@ -126,15 +127,25 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
     if (!Number.isFinite(value)) return
     if (start) {
       const next = Math.max(0, Math.min(clip.end - 500000, Math.round(value)))
-      change({ start: next })
+      change({ start: next, holdAt: undefined })
       seek(next)
     } else {
       const next = Math.min(p.duration, Math.max(clip.start + 500000, Math.round(value)))
-      change({ end: next })
+      change({ end: next, holdAt: undefined })
       seek(next - 1)
     }
   }
-  const text = p.cues[activeIndex]?.text
+  const cue = p.cues[activeIndex]
+  const text = cue?.text
+  const local = cue && clip.style === 'karaoke' ? within([cue], clip.start, clip.end)[0] : undefined
+  const highlighted =
+    local && highlights(local).find((s) => s.start <= at - clip.start && s.end > at - clip.start)
+  const zoom = clip.zoom ?? 100
+  const [preset, setPreset] = useState(() => localStorage.getItem('caption-look'))
+  const videoStyle = {
+    objectPosition: (original ? 50 : pan) + '% center',
+    transform: original ? 'none' : 'scale(' + zoom / 100 + ')',
+  }
   const title = t('Transcripción', 'Transcript')
   const range = t('Corte', 'Trim')
   const frame = t('Encuadre', 'Framing')
@@ -293,6 +304,7 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
                       title: 'Clip ' + (p.clips.length + 1),
                       hook: '',
                       shots: [],
+                      holdAt: undefined,
                     },
                   ],
                 })
@@ -317,8 +329,22 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
                 onLoadedMetadata={() => seek(clip.start)}
                 onPlay={() => play(true)}
                 onPause={() => play(false)}
-                style={{ objectPosition: (original ? 50 : pan) + '% center' }}
+                style={videoStyle}
               />
+              {clip.holdAt !== undefined && (
+                <video
+                  className="hold"
+                  muted
+                  playsInline
+                  preload="auto"
+                  src={'/api/projects/' + p.id + '/video#t=' + (clip.holdAt - 1000) / SECOND}
+                  style={{
+                    ...videoStyle,
+                    visibility:
+                      !original && at >= clip.holdAt && at <= clip.end ? 'visible' : 'hidden',
+                  }}
+                />
+              )}
               {failed && (
                 <p>
                   {t(
@@ -332,7 +358,14 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
                   {at - clip.start < 3e6 && clip.hook && <b className="hook">{clip.hook}</b>}
                   {clip.style !== 'off' && (
                     <b className={'caption ' + clip.style} style={{ bottom: clip.position + '%' }}>
-                      {text}
+                      {highlighted
+                        ? highlighted.words.map((word, i) => (
+                            <span key={i} className={highlighted.active === i ? 'gold' : 'white'}>
+                              {i ? ' ' : ''}
+                              {word}
+                            </span>
+                          ))
+                        : text}
                     </b>
                   )}
                 </>
@@ -442,6 +475,16 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
                 )
               }}
             />
+            <label>
+              Zoom · {zoom}%
+              <input
+                type="range"
+                min="100"
+                max="130"
+                value={zoom}
+                onChange={(e) => change({ zoom: +e.target.value })}
+              />
+            </label>
             <div className="row shot">
               <button
                 disabled={!inside || clip.start === at || clip.shots?.some((s) => s.at === at)}
@@ -472,22 +515,32 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
               <Captions />
               <h3>{t('Subtítulos', 'Captions')}</h3>
             </div>
-            <div className="choices">
-              {(['gold', 'white', 'off'] as const).map((s) => (
+            <div className="choices looks">
+              {(['gold', 'white', 'karaoke', 'off'] as const).map((s) => (
                 <button
                   key={s}
                   className={clip.style === s ? 'chosen' : ''}
                   onClick={() => change({ style: s })}
                 >
-                  {s !== 'off' && <i className={s} />}{' '}
-                  {s === 'gold'
-                    ? t('Oro', 'Gold')
-                    : s === 'white'
-                      ? t('Blanco', 'White')
-                      : t('Sin', 'Off')}
+                  {s === 'karaoke' ? <i className="gold" /> : s !== 'off' && <i className={s} />}{' '}
+                  {s === 'karaoke'
+                    ? 'Karaoke'
+                    : s === 'gold'
+                      ? t('Oro', 'Gold')
+                      : s === 'white'
+                        ? t('Blanco', 'White')
+                        : t('Sin', 'Off')}
                 </button>
               ))}
             </div>
+            {clip.style === 'karaoke' && (
+              <small className="hint">
+                {t(
+                  'Tiempos por palabra estimados a partir de cada frase.',
+                  'Word timing is estimated from each phrase.',
+                )}
+              </small>
+            )}
             <label>
               {t('Altura', 'Height')} · {clip.position}%
               <input
@@ -498,6 +551,27 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
                 onChange={(e) => change({ position: +e.target.value })}
               />
             </label>
+            <div className="choices preset">
+              <button
+                onClick={() => {
+                  const data = JSON.stringify({ style: clip.style, position: clip.position })
+                  localStorage.setItem('caption-look', data)
+                  setPreset(data)
+                }}
+              >
+                {t('Guardar estilo', 'Save style')}
+              </button>
+              <button
+                disabled={!preset}
+                onClick={() => {
+                  if (!preset) return
+                  const { style, position } = JSON.parse(preset)
+                  change({ style, position })
+                }}
+              >
+                {t('Usar mi estilo', 'Use my style')}
+              </button>
+            </div>
           </section>
           <section>
             <div className="row">

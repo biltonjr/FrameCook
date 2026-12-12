@@ -822,3 +822,21 @@ progress {
     transition: none !important;
   }
 }
+.looks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.hold {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hint {
+  font:
+    12px/1.45 'Manrope Variable',
+    sans-serif;
+  color: var(--dim);
+}
+.preset button {
+  font-size: 11px;
+}
