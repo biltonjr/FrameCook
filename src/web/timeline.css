@@ -117,3 +117,12 @@
     display: none;
   }
 }
+
+@media (max-width: 960px) {
+  .sound {
+    gap: 0;
+  }
+  .sound i:nth-child(even) {
+    opacity: 0.55;
+  }
+}

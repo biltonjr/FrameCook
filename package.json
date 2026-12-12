@@ -12,7 +12,8 @@
     "format": "prettier --write src test",
     "check": "npm run typecheck && npm test",
     "start": "tsx src/server/start.ts",
-    "fc": "tsx src/cli.ts"
+    "fc": "tsx src/cli.ts",
+    "build": "vite build"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",

@@ -1,0 +1,522 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  Captions,
+  Search,
+  FileUp,
+  Play,
+  Pause,
+  SkipBack,
+  ChevronDown,
+  Plus,
+  Pencil,
+  Check,
+  Smartphone,
+  Scan,
+  SlidersHorizontal,
+  Crop,
+  Type,
+  AlignLeft,
+  Volume2,
+  VolumeX,
+  Trash2,
+  Clapperboard,
+  X,
+} from 'lucide-react'
+import { clock, SECOND } from '../time.ts'
+import { shotAt, type Edit, type Project } from '../model.ts'
+import { Timeline, type Translate } from './timeline.tsx'
+
+interface Props {
+  p: Project
+  idx: number
+  choose: (i: number) => void
+  t: Translate
+  update: (p: Project) => void
+  importTrack: (f: File, offset: number) => Promise<void>
+}
+export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
+  const clip = p.clips[idx]
+  const [at, setAt] = useState(clip.start)
+  const [playing, play] = useState(false)
+  const [original, source] = useState(false)
+  const [muted, mute] = useState(false)
+  const [query, search] = useState('')
+  const [editing, edit] = useState(-1)
+  const [failed, fail] = useState(false)
+  const [importing, setFile] = useState<File>()
+  const [offset, shift] = useState('0')
+  const vid = useRef<HTMLVideoElement>(null)
+  const file = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const activeIndex = p.cues.findIndex((c) => c.start <= at && c.end > at)
+  const current = activeIndex < 0 ? p.cues.findIndex((c) => c.start > at) : activeIndex
+  const shot = shotAt(clip, at)
+  const pan = shot?.x ?? clip.x
+  function change(part: Partial<Edit>) {
+    update({ ...p, clips: p.clips.map((c, i) => (i === idx ? { ...c, ...part } : c)) })
+  }
+  function seek(us: number) {
+    us = Math.max(0, Math.min(us, p.duration))
+    if (vid.current) vid.current.currentTime = us / SECOND
+    setAt(us)
+  }
+  function reset() {
+    vid.current?.pause()
+    seek(clip.start)
+    search('')
+    edit(-1)
+  }
+  useEffect(reset, [idx])
+  function toggle() {
+    const video = vid.current!
+    if (!video.paused) {
+      video.pause()
+      return
+    }
+    if (at < clip.start || at >= clip.end) seek(clip.start)
+    video.play().catch(() => fail(true))
+  }
+  useEffect(() => {
+    if (!playing) return
+    let frame = 0
+    function tick() {
+      const now = Math.round((vid.current?.currentTime ?? 0) * SECOND)
+      if (now >= clip.end) {
+        vid.current?.pause()
+        seek(clip.end)
+        return
+      }
+      setAt(now)
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [playing, clip.end])
+  useEffect(() => {
+    if (editing < 0 && !query && current >= 0) {
+      const el = list.current?.querySelector<HTMLElement>('[data-active=true]')
+      if (el && list.current)
+        list.current.scrollTop = el.offsetTop - list.current.clientHeight * 0.33
+    }
+  }, [current, query, p.cues.length])
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        e.target === document.body &&
+        !e.metaKey &&
+        !e.altKey &&
+        !e.ctrlKey &&
+        !document.querySelector('[role=dialog]')
+      ) {
+        if (e.code === 'KeyI' || e.code === 'KeyO') setEdge(e.code === 'KeyI', at)
+      }
+      if (
+        e.code === 'Space' &&
+        e.target === document.body &&
+        !document.querySelector('[role=dialog]')
+      ) {
+        e.preventDefault()
+        toggle()
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
+  const setEdge = (start: boolean, value: number) => {
+    if (!Number.isFinite(value)) return
+    if (start) {
+      const next = Math.max(0, Math.min(clip.end - 500000, Math.round(value)))
+      change({ start: next })
+      seek(next)
+    } else {
+      const next = Math.min(p.duration, Math.max(clip.start + 500000, Math.round(value)))
+      change({ end: next })
+      seek(next - 1)
+    }
+  }
+  const text = p.cues[activeIndex]?.text
+  const title = t('Transcripción', 'Transcript')
+  const range = t('Corte', 'Trim')
+  const frame = t('Encuadre', 'Framing')
+  const inside = at >= clip.start && at < clip.end
+  const matches = p.cues
+    .map((c, i) => ({ c, i }))
+    .filter(({ c }) => c.text.toLowerCase().includes(query.toLowerCase()))
+  return (
+    <>
+      <main className="studio">
+        <aside className="transcript">
+          <div className="paneTitle">
+            <AlignLeft />
+            <h2>{title}</h2>
+            <small>{p.cues.length}</small>
+            <button
+              title={t('Importar subtítulos', 'Import subtitles')}
+              onClick={() => file.current?.click()}
+            >
+              <FileUp />
+            </button>
+            <input
+              type="file"
+              hidden
+              ref={file}
+              accept=".vtt,.srt"
+              onChange={(e) => {
+                setFile(e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
+          </div>
+          {importing && (
+            <div className="importer">
+              <div className="row">
+                <b>{importing.name}</b>
+                <button onClick={() => setFile(undefined)}>
+                  <X />
+                </button>
+              </div>
+              <label>
+                {t('Desplazamiento en segundos', 'Offset in seconds')}
+                <input type="number" value={offset} onChange={(e) => shift(e.target.value)} />
+              </label>
+              <button
+                className="new"
+                onClick={async () => {
+                  await importTrack(importing, Math.round(+offset * SECOND))
+                  setFile(undefined)
+                  search('')
+                  edit(-1)
+                }}
+              >
+                {p.cues.length
+                  ? t('Sustituir transcripción', 'Replace transcript')
+                  : t('Importar', 'Import')}
+              </button>
+            </div>
+          )}
+          {!p.cues.length ? (
+            <button className="new" onClick={() => file.current?.click()}>
+              <FileUp />
+              {t('Importar SRT o VTT', 'Import SRT or VTT')}
+            </button>
+          ) : (
+            <>
+              <label className="search">
+                <Search />
+                <input
+                  value={query}
+                  placeholder={t('Buscar en el texto', 'Search transcript')}
+                  onChange={(e) => search(e.target.value)}
+                />
+              </label>
+              <div className="phrases" ref={list}>
+                {!matches.length && <p>{t('Sin resultados', 'No results')}</p>}
+                {matches.map(({ c, i }) => (
+                  <div
+                    className={
+                      'cue ' + (c.end > clip.start && c.start < clip.end ? 'included' : '')
+                    }
+                    key={i}
+                    data-active={i === current}
+                  >
+                    <button className="stamp" onClick={() => seek(c.start)}>
+                      {clock(c.start)}
+                    </button>
+                    {editing === i ? (
+                      <textarea
+                        autoFocus
+                        rows={3}
+                        value={c.text}
+                        onChange={(e) =>
+                          update({
+                            ...p,
+                            cues: p.cues.map((q, n) =>
+                              n === i ? { ...q, text: e.target.value } : q,
+                            ),
+                          })
+                        }
+                      />
+                    ) : (
+                      <button
+                        className="phrase"
+                        onClick={() => {
+                          vid.current?.pause()
+                          seek(
+                            Math.max(
+                              c.start,
+                              c.start < clip.start && c.end > clip.start ? clip.start : c.start,
+                            ),
+                          )
+                        }}
+                      >
+                        {c.text}
+                      </button>
+                    )}
+                    <button
+                      className="edit"
+                      title={editing === i ? t('Listo', 'Done') : t('Corregir', 'Edit')}
+                      onClick={() => edit(editing === i ? -1 : i)}
+                    >
+                      {editing === i ? <Check /> : <Pencil />}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </aside>
+        <section className="monitor">
+          <div className="clipbar">
+            <Clapperboard />
+            <div className="picker">
+              <select aria-label="Clip" value={idx} onChange={(e) => choose(+e.target.value)}>
+                {p.clips.map((c, i) => (
+                  <option key={i} value={i}>
+                    {String(i + 1).padStart(2, '0')} · {c.title}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown />
+            </div>
+            <button
+              title={t('Nuevo clip desde aquí', 'New clip from playhead')}
+              onClick={() => {
+                const start = Math.min(at, p.duration - 500000)
+                update({
+                  ...p,
+                  clips: [
+                    ...p.clips,
+                    {
+                      ...clip,
+                      start,
+                      end: Math.min(start + 30e6, p.duration),
+                      title: 'Clip ' + (p.clips.length + 1),
+                      hook: '',
+                      shots: [],
+                    },
+                  ],
+                })
+                choose(p.clips.length)
+              }}
+            >
+              <Plus />
+            </button>
+          </div>
+          <div className="stage">
+            <div
+              className={'preview ' + (original ? 'original' : '')}
+              style={original ? { aspectRatio: p.width + '/' + p.height } : undefined}
+            >
+              <video
+                ref={vid}
+                src={'/api/projects/' + p.id + '/video'}
+                playsInline
+                muted={muted}
+                onClick={toggle}
+                onError={() => fail(true)}
+                onLoadedMetadata={() => seek(clip.start)}
+                onPlay={() => play(true)}
+                onPause={() => play(false)}
+                style={{ objectPosition: (original ? 50 : pan) + '% center' }}
+              />
+              {failed && (
+                <p>
+                  {t(
+                    'El navegador no pudo reproducir el video. Prueba con MP4 H.264.',
+                    'Playback failed. Try an H.264 MP4.',
+                  )}
+                </p>
+              )}
+              {!original && inside && (
+                <>
+                  {at - clip.start < 3e6 && clip.hook && <b className="hook">{clip.hook}</b>}
+                  {clip.style !== 'off' && (
+                    <b className={'caption ' + clip.style} style={{ bottom: clip.position + '%' }}>
+                      {text}
+                    </b>
+                  )}
+                </>
+              )}
+            </div>
+            <button
+              className="mode"
+              title={t('Alternar original y recorte', 'Switch source and crop')}
+              onClick={() => source(!original)}
+            >
+              {original ? <Scan /> : <Smartphone />}
+              {original ? t('Original', 'Source') : '9:16'}
+            </button>
+          </div>
+          <div className="transport">
+            <button title={t('Volver al inicio', 'Go to start')} onClick={reset}>
+              <SkipBack />
+            </button>
+            <button
+              className="play"
+              title={playing ? t('Pausa', 'Pause') : t('Reproducir', 'Play')}
+              onClick={toggle}
+            >
+              {playing ? <Pause /> : <Play />}
+            </button>
+            <time>
+              {clock(Math.min(clip.end - clip.start, Math.max(0, at - clip.start)), true)}{' '}
+              <em>/ {clock(clip.end - clip.start, true)}</em>
+            </time>
+            <button title={t('Audio', 'Sound')} onClick={() => mute(!muted)}>
+              {muted ? <VolumeX /> : <Volume2 />}
+            </button>
+          </div>
+        </section>
+        <aside className="inspector">
+          <div className="paneTitle">
+            <SlidersHorizontal />
+            <h2>{t('Ajustes del clip', 'Clip settings')}</h2>
+            <small>v{p.version}</small>
+          </div>
+          <section>
+            <label>
+              {t('Nombre', 'Name')}
+              <input
+                value={clip.title}
+                maxLength={120}
+                onChange={(e) => change({ title: e.target.value })}
+              />
+            </label>
+            <div className="row">
+              <b>{range}</b>
+              <small>{((clip.end - clip.start) / SECOND).toFixed(2)} s</small>
+            </div>
+            <div className="bounds">
+              {[true, false].map((start) => {
+                const edge = start ? clip.start : clip.end
+                return (
+                  <div key={String(start)}>
+                    <button
+                      onClick={() => setEdge(start, at)}
+                      title={t('Fijar en el cabezal', 'Set to playhead')}
+                    >
+                      {start ? t('Inicio', 'In') : t('Fin', 'Out')}{' '}
+                      <span>{start ? '[I]' : '[O]'}</span>
+                    </button>
+                    <input
+                      aria-label={
+                        start
+                          ? t('Inicio en segundos', 'Start seconds')
+                          : t('Fin en segundos', 'End seconds')
+                      }
+                      type="number"
+                      step=".04"
+                      key={edge}
+                      defaultValue={+(edge / SECOND).toFixed(3)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') e.currentTarget.blur()
+                      }}
+                      onBlur={(e) => {
+                        if (
+                          Number.isFinite(e.target.valueAsNumber) &&
+                          e.target.valueAsNumber !== edge / SECOND
+                        )
+                          setEdge(start, e.target.valueAsNumber * SECOND)
+                        e.target.value = String(edge / SECOND)
+                      }}
+                    />
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+          <section>
+            <div className="row">
+              <Crop />
+              <h3>{frame}</h3>
+              <small>{pan}%</small>
+            </div>
+            <input
+              type="range"
+              aria-label={frame}
+              value={pan}
+              onChange={(e) => {
+                const x = +e.target.value
+                change(
+                  shot ? { shots: clip.shots!.map((s) => (s === shot ? { ...s, x } : s)) } : { x },
+                )
+              }}
+            />
+            <div className="row shot">
+              <button
+                disabled={!inside || clip.start === at || clip.shots?.some((s) => s.at === at)}
+                onClick={() =>
+                  change({
+                    shots: [...(clip.shots ?? []), { at, x: pan }].sort((a, b) => a.at - b.at),
+                  })
+                }
+              >
+                <Plus />
+                {t('Nuevo plano', 'New shot')}
+              </button>
+              {shot && (
+                <button
+                  title={t('Quitar plano actual', 'Remove current shot')}
+                  onClick={() => change({ shots: clip.shots?.filter((s) => s !== shot) })}
+                >
+                  <Trash2 />
+                </button>
+              )}
+              <small>
+                {(clip.shots?.length ?? 0) + 1} {t('planos', 'shots')}
+              </small>
+            </div>
+          </section>
+          <section>
+            <div className="row">
+              <Captions />
+              <h3>{t('Subtítulos', 'Captions')}</h3>
+            </div>
+            <div className="choices">
+              {(['gold', 'white', 'off'] as const).map((s) => (
+                <button
+                  key={s}
+                  className={clip.style === s ? 'chosen' : ''}
+                  onClick={() => change({ style: s })}
+                >
+                  {s !== 'off' && <i className={s} />}{' '}
+                  {s === 'gold'
+                    ? t('Oro', 'Gold')
+                    : s === 'white'
+                      ? t('Blanco', 'White')
+                      : t('Sin', 'Off')}
+                </button>
+              ))}
+            </div>
+            <label>
+              {t('Altura', 'Height')} · {clip.position}%
+              <input
+                type="range"
+                min="10"
+                max="45"
+                value={clip.position}
+                onChange={(e) => change({ position: +e.target.value })}
+              />
+            </label>
+          </section>
+          <section>
+            <div className="row">
+              <Type />
+              <h3>{t('Cartel inicial', 'Opening title')}</h3>
+              <small>3 s</small>
+            </div>
+            <textarea
+              aria-label={t('Cartel inicial', 'Opening title')}
+              rows={2}
+              maxLength={80}
+              value={clip.hook}
+              placeholder={t('Añade una frase breve', 'Add a short line')}
+              onChange={(e) => change({ hook: e.target.value })}
+            />
+          </section>
+        </aside>
+      </main>
+      <Timeline project={p} clip={clip} at={at} seek={seek} t={t} />
+    </>
+  )
+}
