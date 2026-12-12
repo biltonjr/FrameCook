@@ -140,10 +140,22 @@ export async function render(
       pan =
         'if(gte(t\\,' + (shot.at - clip.start) / SECOND + ')\\,' + shot.x / 100 + '\\,' + pan + ')'
   }
+  const zoom = clip.zoom ?? 100
+  const magnify =
+    zoom === 100 ? '' : ',crop=w=trunc(iw*50/' + zoom + ')*2:h=trunc(ih*50/' + zoom + ')*2'
+  const hold =
+    clip.holdAt === undefined
+      ? ''
+      : ',trim=end=' +
+        (clip.holdAt - clip.start) / SECOND +
+        ',tpad=stop_mode=clone:stop_duration=0.6'
   const base =
     'crop=w=trunc(min(iw\\,ih*9/16)/2)*2:h=trunc(min(ih\\,iw*16/9)/2)*2:x=(iw-ow)*' +
     pan +
-    ':y=(ih-oh)/2,scale=1080:1920,setsar=1,ass=clip.ass'
+    ':y=(ih-oh)/2' +
+    magnify +
+    hold +
+    ',scale=1080:1920,setsar=1,ass=clip.ass'
   const input = await probe(source)
   const file = join(dir, 'partial.mp4')
   for (const hw of existsSync(device) && process.env.FRAMECOOK_CPU !== '1'

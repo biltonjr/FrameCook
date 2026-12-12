@@ -10,6 +10,8 @@ export const edit = z.object({
   start: us,
   end: us,
   x: z.number().min(0).max(100),
+  zoom: z.number().int().min(100).max(130).optional(),
+  holdAt: us.optional(),
   shots: z
     .array(z.object({ at: us, x: z.number().min(0).max(100) }))
     .max(60)
@@ -33,7 +35,12 @@ function validate(p: Project) {
     if (c.end <= c.start || c.end > p.duration || c.start < (p.cues[i - 1]?.end ?? 0))
       throw Error('INVALID_CUE')
   for (const c of p.clips)
-    if (c.end > p.duration || c.end - c.start < 500000) throw Error('INVALID_RANGE')
+    if (
+      c.holdAt !== undefined &&
+      (c.holdAt < c.start + 200000 || c.holdAt >= c.end || c.end - c.holdAt > 500000)
+    )
+      throw Error('INVALID_RANGE')
+    else if (c.end > p.duration || c.end - c.start < 500000) throw Error('INVALID_RANGE')
   return p
 }
 export class Store {

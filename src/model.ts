@@ -4,6 +4,8 @@ export interface Edit {
   start: number
   end: number
   x: number
+  zoom?: number
+  holdAt?: number
   shots?: { at: number; x: number }[]
   style: 'gold' | 'white' | 'karaoke' | 'off'
   position: number
