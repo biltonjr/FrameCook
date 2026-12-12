@@ -80,6 +80,23 @@ Use the directory returned by `audio`. It contains a manifest and mono MP3 files
 
 `stitch` expects every SRT and writes a new file without changing the project. It reconciles matching phrases in the overlap. Review the reported join times for split or repeated sentences before importing. A pre-existing `joined.srt` must be moved aside before another run.
 
+## Direct and verify a batch
+
+The editor coordinates five local skills for [scouting](.agents/skills/framecook-scout/SKILL.md), [story structure](.agents/skills/framecook-storyteller/SKILL.md), [hooks](.agents/skills/framecook-hook/SKILL.md), [direction](.agents/skills/framecook-director/SKILL.md) and [final review](.agents/skills/framecook-critic/SKILL.md). These are instructions for an agent with access to this checkout. The server does not launch agents.
+
+Run the optional commands below from the checkout with the same `FRAMECOOK_HOME` as the server.
+
+```sh
+bash speech/install.sh
+npm run --silent fc -- align ID 0
+npm run --silent fc -- overlay /path/to/authorized-artwork.png
+npm run --silent fc -- audit JOB_ID
+```
+
+- Only `align` needs the speech installer. It uses uv, curl and FFmpeg to set up offline Spanish recognition. For clips up to 120 seconds the result pairs subtitle words with acoustic matches in source microseconds. A null `heard` means the suggested time is an estimate. Check word boundaries and pauses before applying changes with `edit`. Alignment leaves the project unchanged.
+- Import a 1080 × 1920 RGBA PNG with a transparent background. Set the clip's `overlay` field to the returned hash via `edit`. Keep the asset in the private library for future renders. Enable **Caption band** (`captionBand: true`) to reserve the bottom of the frame for text and artwork. Recheck the crop and any shots after changing this setting.
+- Run `audit` on a completed job. It decodes the MP4, measures loudness and peak level, reports potential black or silent intervals and writes `review.jpg` beside the export. Inspect the sampled frames, play fast passages and check the opening and closing words against the source before delivery.
+
 ## Local storage
 
 The default library is `.framecook/` inside this directory. Back up the entire directory with the service stopped. This single-user service binds to loopback and has no login. Keep it private. Avoid running multiple servers against one library.

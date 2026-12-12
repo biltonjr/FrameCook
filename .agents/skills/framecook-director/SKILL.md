@@ -11,4 +11,6 @@ FrameCook x is a percentage of the available horizontal travel. Use the face cen
 
 Check a caption at its longest word against the eyes, mouth, native graphics and any required brand. Use wordWindow 2 for rapid speech and 1 for isolated beats. Inspect estimated times against audio before rendering. Never silently transfer styling or branding between campaigns.
 
+For Spanish speech run `npm run --silent fc -- align ID INDEX` if installed. Listen around mismatches. A null heard field indicates an estimate. Keep the original wording and verify proposed starts within each cue. For authorized artwork run `npm run --silent fc -- overlay PATH` on a 1080 × 1920 transparent RGBA PNG. Assign the returned hash to the clip's overlay field. If using captionBand, recheck framing and margins in that layout.
+
 Apply authorized changes with `npm run --silent fc -- edit ID -` using the current version and complete changed arrays. Re-read on conflicts. Render with `npm run --silent fc -- render ID VERSION INDEX`, keep the job ID and verify completion via `jobs`. Hand off the revision, job, changes and unresolved visual issues. Keep publication separate.
