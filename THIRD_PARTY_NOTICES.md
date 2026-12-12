@@ -1,0 +1,22 @@
+# Third-party notices
+
+FrameCook's original code is available under the [MIT license](LICENSE).
+The web build ships the following upstream notices in `/licenses/`.
+
+| Component | Source package | Notice |
+| --- | --- | --- |
+| Manrope | @fontsource-variable/manrope | [SIL OFL 1.1](public/licenses/manrope.txt) |
+| IBM Plex Mono | @fontsource/ibm-plex-mono | [SIL OFL 1.1](public/licenses/ibm-plex-mono.txt) |
+| Lucide icons | lucide-react | [ISC and MIT](public/licenses/lucide.txt) |
+| React | react | [MIT](public/licenses/react.txt) |
+| React DOM | react-dom | [MIT](public/licenses/react-dom.txt) |
+| Scheduler | scheduler | [MIT](public/licenses/scheduler.txt) |
+
+The dependency graph, resolved versions and integrity hashes are in
+[package-lock.json](package-lock.json). Server and development tools are
+installed separately through npm. FFmpeg, FFprobe, system fonts for ASS
+rendering and optional hardware drivers come from the host system.
+
+No third-party clipping project, transcription service, model weights or
+sample footage are bundled. The project license covers original contributions.
+Check permissions for your source material and any external services you use.
