@@ -1,3 +1,4 @@
+import type { hookStyles } from './hooks.ts'
 import type { Cue } from './captions.ts'
 export interface Edit {
   title: string
@@ -13,6 +14,9 @@ export interface Edit {
   style: 'gold' | 'white' | 'karaoke' | 'off'
   position: number
   hook: string
+  hookStyle?: (typeof hookStyles)[number]
+  hookDuration?: number
+  hookTop?: number
 }
 export interface Project {
   container?: 'webm' | 'mp4'

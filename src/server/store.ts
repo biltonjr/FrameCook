@@ -1,3 +1,4 @@
+import { hookStyles } from '../hooks.ts'
 import { overlayId } from './overlay.ts'
 import { validStarts } from '../captions.ts'
 import { DatabaseSync } from 'node:sqlite'
@@ -32,6 +33,9 @@ export const edit = z.object({
   style: z.enum(['gold', 'white', 'karaoke', 'off']),
   position: z.number().min(10).max(45),
   hook: z.string().trim().max(80),
+  hookStyle: z.enum(hookStyles).optional(),
+  hookDuration: us.min(500000).max(5000000).optional(),
+  hookTop: z.number().min(3).max(40).optional(),
 })
 export const patch = z
   .object({

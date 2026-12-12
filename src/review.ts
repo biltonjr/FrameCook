@@ -1,3 +1,4 @@
+import { hookSpans } from './hooks.ts'
 import { highlights, within } from './captions.ts'
 import type { Project } from './model.ts'
 
@@ -5,7 +6,9 @@ import type { Project } from './model.ts'
 export function review(p: Project, index: number) {
   const clip = p.clips[index]
   if (!clip) throw Error('INVALID_CLIP')
-  const { start, end, hook } = clip
+  const { start, end } = clip
+  const openingTitle = hookSpans(clip)
+  const hook = openingTitle.map((s) => s.text).join(' ')
   const cues = p.cues.filter((c) => c.end > start && c.start < end)
   const first = cues.at(0)
   const last = cues.at(-1)
@@ -45,7 +48,12 @@ export function review(p: Project, index: number) {
     if (i === index) return []
     const overlap = Math.max(0, Math.min(end, other.end) - Math.max(start, other.start))
     const repeatedHook =
-      !!hook.trim() && hook.trim().toLowerCase() === other.hook.trim().toLowerCase()
+      !!hook &&
+      hook.toLowerCase() ===
+        hookSpans(other)
+          .map((s) => s.text)
+          .join(' ')
+          .toLowerCase()
     if (!overlap && !repeatedHook) return []
     return [{ index: i, title: other.title, overlap, repeatedHook }]
   })
@@ -57,6 +65,11 @@ export function review(p: Project, index: number) {
     start,
     end,
     hook,
+    openingTitle: {
+      timebase: 'clip microseconds',
+      style: clip.hookStyle ?? 'classic',
+      spans: openingTitle,
+    },
     flags,
     related,
     before: p.cues.filter((c) => c.end <= start).slice(-2),

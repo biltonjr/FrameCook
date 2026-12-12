@@ -32,6 +32,9 @@ test('surface context, split phrases and competing cuts without revising the sou
   assert.equal(evidence.related[0].overlap, 900000)
   assert.equal(evidence.related[0].repeatedHook, true)
   assert.throws(() => review(p, 3), /INVALID_CLIP/)
+  const hidden = review({ ...p, clips: [clip, { ...clip, hookStyle: 'off' }] }, 1)
+  assert.equal(hidden.hook, '')
+  assert.equal(hidden.related[0].repeatedHook, false)
   assert.equal(p.cues[1].start, 1e6)
 })
 

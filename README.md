@@ -67,6 +67,12 @@ The CLI returns JSON. `review` reports surrounding cues, boundary warnings and o
 For karaoke clips set `wordWindow` to 1, 2 or 4. For precise timing set a cue's `wordStarts` to one integer source timestamp per whitespace-separated word, starting at the cue start, strictly increasing and before the cue end. `get` returns the full cues. The `timing` section of `review` counts marked and estimated words. Its playback checks use clip-relative microseconds. Brief or prolonged highlights are prompts for review, not automatic edits.
 Clip indexes start at zero. Source times are integer microseconds except for the optional offset argument to `captions`, which uses seconds.
 
+## Opening titles
+
+Set a clip's `hook` text and optional `hookStyle` via `edit`. Choose `classic` (the default), `card` (dark type on gold), `split` (two successive phrases) or `off` (keep the draft hidden). Insert a line break in a split title to choose the transition. Otherwise FrameCook picks a word boundary near the middle. A single word stays on screen for the full interval.
+
+`hookDuration` is in microseconds, from 500000 through 5000000, default 3000000. A shorter clip limits the visible duration. `hookTop` sets the inset from the top as a percentage from 3 through 40. Omit it for automatic placement. The `openingTitle` field in `review` lists the visible phrases and their clip-relative times. Title styles leave speech and clip boundaries unchanged.
+
 ## Transcribe long recordings in blocks
 
 ```sh

@@ -1,3 +1,4 @@
+import { hookSpans, hookTop } from '../hooks.ts'
 import { spawn, execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { existsSync } from 'node:fs'
@@ -68,7 +69,10 @@ export function subtitles(clip: Edit, cues: Cue[]) {
       Math.round(19.2 * clip.position) +
       ',1',
     'Style: Hook,DejaVu Sans,73,&H00FFFFFF,&H00FFFFFF,&H00131010,&H60000000,-1,0,0,0,100,100,0,0,1,5,2,8,65,65,' +
-      (clip.captionBand ? 68 : 180) +
+      hookTop(clip) +
+      ',1',
+    'Style: Card,DejaVu Sans,70,&H00191411,&H00191411,&H0064D6FF,&H0064D6FF,-1,0,0,0,100,100,0,0,3,12,0,8,88,88,' +
+      hookTop(clip) +
       ',1',
     '[Events]',
     'Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text',
@@ -95,13 +99,24 @@ export function subtitles(clip: Edit, cues: Cue[]) {
         }
       } else line(c.start, c.end, plain(c.text))
     }
-  if (clip.hook)
+  for (const span of hookSpans(clip)) {
+    const style = span.look === 'card' ? 'Card' : 'Hook'
+    const accent = span.look === 'accent' ? '{\\1c&H64D6FF&}' : ''
     lines.push(
-      'Dialogue: 1,0:00:00.00,' +
-        assTime(Math.min(clip.end - clip.start, 3 * SECOND)) +
-        ',Hook,,0,0,0,,' +
-        plain(clip.hook),
+      [
+        'Dialogue: 1',
+        assTime(span.start),
+        assTime(span.end),
+        style,
+        '',
+        0,
+        0,
+        0,
+        '',
+        accent + plain(span.text),
+      ].join(','),
     )
+  }
   return lines.join('\n') + '\n'
 }
 function encode(args: string[], cwd: string, duration: number, progress: (n: number) => void) {
