@@ -840,3 +840,66 @@ progress {
 .preset button {
   font-size: 11px;
 }
+.review,
+.report {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.scan,
+.apply,
+.review summary {
+  font-size: 12px;
+  padding: 8px;
+  background: #272b32;
+}
+.scan {
+  color: var(--mint);
+  border: 1px solid #365052;
+  background: #1d3033;
+}
+.apply {
+  color: var(--gold);
+}
+.review svg {
+  width: 16px;
+  height: 16px;
+}
+.review summary {
+  cursor: pointer;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border-radius: 6px;
+}
+.review .view {
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  font-size: 12px;
+  padding: 6px 2px;
+}
+.view:not(.single) {
+  color: var(--gold);
+}
+.view small {
+  font-size: 11px;
+  margin-left: auto;
+}
+.report .hint {
+  padding: 4px;
+}
+.report {
+  max-height: 330px;
+  overflow: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spin {
+    animation: rotate 1.6s linear infinite;
+  }
+  @keyframes rotate {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}

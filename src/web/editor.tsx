@@ -1,3 +1,4 @@
+import { ShotReview } from './assistant.tsx'
 import { useEffect, useRef, useState } from 'react'
 import {
   Captions,
@@ -464,6 +465,17 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
               <h3>{frame}</h3>
               <small>{pan}%</small>
             </div>
+            <ShotReview
+              key={[p.id, p.version, idx, clip.start, clip.end].join('-')}
+              p={p}
+              clip={clip}
+              t={t}
+              change={change}
+              seek={(us) => {
+                vid.current?.pause()
+                seek(us)
+              }}
+            />
             <input
               type="range"
               aria-label={frame}
