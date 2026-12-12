@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { highlights, srt, within, type Cue } from '../captions.ts'
 import { clock, SECOND } from '../time.ts'
+import { loadOverlay } from './overlay.ts'
 import { panSegments, type Edit } from '../model.ts'
 
 const run = promisify(execFile)
@@ -126,8 +127,10 @@ export async function render(
   clip: Edit,
   track: Cue[],
   progress: (n: number) => void,
+  home = process.env.FRAMECOOK_HOME || '.framecook',
 ) {
   await mkdir(dir, { recursive: true })
+  if (clip.overlay) await writeFile(join(dir, 'overlay.png'), await loadOverlay(home, clip.overlay))
   const cues = within(track, clip.start, clip.end)
   await writeFile(join(dir, 'clip.ass'), subtitles(clip, cues))
   await writeFile(join(dir, 'clip.srt'), srt(cues))
@@ -165,7 +168,8 @@ export async function render(
     ':y=(ih-oh)/2' +
     magnify +
     hold +
-    ',scale=1080:1920,setsar=1,ass=clip.ass'
+    ',scale=1080:1920,setsar=1,ass=clip.ass' +
+    (clip.overlay ? '[picture];movie=overlay.png[mark];[picture][mark]overlay=repeatlast=1' : '')
   const input = await probe(source)
   const file = join(dir, 'partial.mp4')
   for (const hw of existsSync(device) && process.env.FRAMECOOK_CPU !== '1'

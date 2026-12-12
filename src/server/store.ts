@@ -1,3 +1,4 @@
+import { overlayId } from './overlay.ts'
 import { validStarts } from '../captions.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
@@ -18,6 +19,7 @@ export const edit = z.object({
   start: us,
   end: us,
   x: z.number().min(0).max(100),
+  overlay: overlayId.optional(),
   wordWindow: z.union([z.literal(1), z.literal(2), z.literal(4)]).optional(),
   zoom: z.number().int().min(100).max(130).optional(),
   holdAt: us.optional(),

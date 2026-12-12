@@ -1,3 +1,4 @@
+import { registerOverlay } from './server/overlay.ts'
 import { review } from './review.ts'
 import { audio, stitch } from './blocks.ts'
 import { openAsBlob } from 'node:fs'
@@ -22,6 +23,7 @@ async function request(path: string, method = 'GET', data?: unknown) {
 }
 async function main() {
   if (op === 'projects' || op === 'jobs') return request(op)
+  if (op === 'overlay' && id) return registerOverlay(id)
   if (op === 'import' && id) {
     const data = new FormData()
     data.append('video', await openAsBlob(id), basename(id))
@@ -32,6 +34,7 @@ async function main() {
       commands: [
         'projects',
         'import FILE',
+        'overlay PNG',
         'audio ID',
         'stitch ID DIRECTORY',
         'get ID [VERSION]',

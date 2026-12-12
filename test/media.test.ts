@@ -1,3 +1,5 @@
+import { registerOverlay, loadOverlay, overlayPath } from '../src/server/overlay.ts'
+import { writeFile } from 'node:fs/promises'
 import { highlights } from '../src/captions.ts'
 import { audio } from '../src/blocks.ts'
 import { test } from 'node:test'
@@ -62,19 +64,40 @@ test('render a real vertical mp4 from synthetic picture and sound', async () => 
     const peaks = await waveform(file, 0, 1e6)
     assert.equal(peaks.length, 40)
     assert.equal(Math.max(...peaks), 100)
+    const png = join(dir, 'badge.png')
+    await assert.rejects(registerOverlay(file, dir), /EXPECTED_RGBA/)
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=red@0.3:s=1080x1920,format=rgba',
+      '-frames:v',
+      '1',
+      '-threads',
+      '1',
+      png,
+    ])
+    const { overlay } = await registerOverlay(png, dir)
+    assert.deepEqual(await registerOverlay(png, dir), { overlay })
     await render(
       file,
       dir,
       {
         ...clip,
         zoom: 110,
+        overlay,
         holdAt: 700000,
         style: 'karaoke',
         shots: [{ at: 400000, x: 85, smooth: true }],
       },
       [{ start: 0, end: 900000, text: 'First line' }],
       () => {},
+      dir,
     )
+    await writeFile(overlayPath(dir, overlay), 'modified')
+    await assert.rejects(loadOverlay(dir, overlay), /CHANGED_OVERLAY/)
     const out = await probe(join(dir, 'clip.mp4'))
     assert.equal(out.height, 1920)
     assert.equal(out.audio, 'aac')

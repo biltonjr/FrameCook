@@ -307,6 +307,7 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
                       end: Math.min(start + 30e6, p.duration),
                       title: 'Clip ' + (p.clips.length + 1),
                       hook: '',
+                      overlay: undefined,
                       shots: [],
                       holdAt: undefined,
                     },
@@ -359,6 +360,20 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
               )}
               {!original && inside && (
                 <>
+                  {clip.overlay && (
+                    <img
+                      alt=""
+                      src={'/api/overlays/' + clip.overlay}
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        width: '100%',
+                        height: '100%',
+                        pointerEvents: 'none',
+                        zIndex: 1,
+                      }}
+                    />
+                  )}
                   {at - clip.start < 3e6 && clip.hook && <b className="hook">{clip.hook}</b>}
                   {clip.style !== 'off' && (
                     <b className={'caption ' + clip.style} style={{ bottom: clip.position + '%' }}>

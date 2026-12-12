@@ -1,3 +1,4 @@
+import { loadOverlay } from './overlay.ts'
 import { inspect } from './vision.ts'
 import { edit } from './store.ts'
 import express, { type ErrorRequestHandler, type Response } from 'express'
@@ -49,6 +50,7 @@ export function application(home: string, port: number) {
         (n) => {
           if (n !== job.progress) update({ progress: n })
         },
+        root,
       )
       update({ status: 'done', progress: 100, encoder })
     } catch (e) {
@@ -83,6 +85,9 @@ export function application(home: string, port: number) {
     next()
   })
   app.use(express.json({ limit: '10mb' }))
+  app.get('/api/overlays/:id', async (req, res) => {
+    res.type('image/png').send(await loadOverlay(root, req.params.id))
+  })
   app.get('/api/events', (req, res) => {
     res.set('Content-Type', 'text/event-stream')
     res.flushHeaders()

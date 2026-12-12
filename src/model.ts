@@ -5,6 +5,7 @@ export interface Edit {
   end: number
   x: number
   wordWindow?: 1 | 2 | 4
+  overlay?: string
   zoom?: number
   holdAt?: number
   shots?: { at: number; x: number; smooth?: boolean }[]
