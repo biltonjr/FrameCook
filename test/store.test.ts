@@ -37,3 +37,16 @@ test('reject prolonged stills and out-of-range magnification', () => {
   }
   db.db.close()
 })
+
+test('preserve complete source word timing and reject stale or reversed marks', () => {
+  const db = new Store(':memory:')
+  db.create(project)
+  const cue = { start: 500000, end: 2500000, text: 'one two' }
+  for (const wordStarts of [[500000], [0, 1000000], [500000, 500000], [500000, 2500000]]) {
+    assert.throws(() => db.change('a', { version: 1, cues: [{ ...cue, wordStarts }] }))
+  }
+  const wordStarts = [500000, 2100000]
+  db.change('a', { version: 1, cues: [{ ...cue, wordStarts }] })
+  assert.deepEqual(db.read('a').cues[0].wordStarts, wordStarts)
+  db.db.close()
+})

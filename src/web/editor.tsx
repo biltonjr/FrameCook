@@ -137,10 +137,11 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
     }
   }
   const cue = p.cues[activeIndex]
-  const text = cue?.text
-  const local = cue && clip.style === 'karaoke' ? within([cue], clip.start, clip.end)[0] : undefined
+  const local = cue ? within([cue], clip.start, clip.end)[0] : undefined
   const highlighted =
-    local && highlights(local).find((s) => s.start <= at - clip.start && s.end > at - clip.start)
+    clip.style === 'karaoke' &&
+    local &&
+    highlights(local).find((s) => s.start <= at - clip.start && s.end > at - clip.start)
   const zoom = clip.zoom ?? 100
   const [preset, setPreset] = useState(() => localStorage.getItem('caption-look'))
   const videoStyle = {
@@ -243,7 +244,7 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
                           update({
                             ...p,
                             cues: p.cues.map((q, n) =>
-                              n === i ? { ...q, text: e.target.value } : q,
+                              n === i ? { ...q, text: e.target.value, wordStarts: undefined } : q,
                             ),
                           })
                         }
@@ -366,7 +367,7 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
                               {word}
                             </span>
                           ))
-                        : text}
+                        : local?.text}
                     </b>
                   )}
                 </>

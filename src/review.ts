@@ -36,7 +36,7 @@ export function review(p: Project, index: number) {
     opening: cues.slice(0, 2),
     closing: cues.slice(-2),
     after: p.cues.filter((c) => c.start >= end).slice(0, 2),
-    estimatedWordTiming: clip.style === 'karaoke',
+    estimatedWordTiming: clip.style === 'karaoke' && cues.some((c) => !c.wordStarts),
     heldImageFrom: clip.holdAt ?? null,
   }
 }

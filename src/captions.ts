@@ -1,5 +1,5 @@
 import { clock, SECOND } from './time.ts'
-export type Cue = { start: number; end: number; text: string }
+export type Cue = { start: number; end: number; text: string; wordStarts?: number[] }
 
 function readTime(value: string) {
   const match = /^(?:(\d+):)?([0-5]\d):([0-5]\d)[.,](\d{3})$/.exec(value)
@@ -27,38 +27,76 @@ export function parseCaptions(raw: string, duration: number, offset = 0): Cue[] 
       end = readTime(match[2]) + offset
     if (end <= start) throw Error('INVALID_TIME')
     const parts = lines
-      .map((l) =>
-        l
+      .map((raw) => ({
+        raw,
+        plain: raw
           .replace(/<[^>]*>/g, '')
           .replace(/&lt;/g, '<')
           .replace(/&gt;/g, '>')
           .replace(/&amp;/g, '&')
           .trim(),
-      )
-      .filter(Boolean)
+      }))
+      .filter((l) => l.plain)
     // YouTube VTT repeats the last displayed line before the next phrase.
-    if (vtt && parts[0] === lastLine && (parts.length > 1 || end - start < 100000)) parts.shift()
+    if (vtt && parts[0]?.plain === lastLine && (parts.length > 1 || end - start < 100000))
+      parts.shift()
     if (!parts.length) continue
-    lastLine = parts.at(-1)!
+    lastLine = parts.at(-1)!.plain
     if (end <= 0 || start >= duration) continue
-    const text = parts.join(' ').replace(/\s+/g, ' ')
+    const text = parts
+      .map((l) => l.plain)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+    const cue: Cue = { start, end, text }
+    if (vtt) {
+      const starts = [start]
+      const raw = parts.map((l) => l.raw).join(' ')
+      for (const match of raw.matchAll(/<((?:\d+:)?[0-5]\d:[0-5]\d\.\d{3})>/g)) {
+        starts.push(readTime(match[1]) + offset)
+      }
+      if (starts.length > 1 && validStarts(cue, starts)) cue.wordStarts = starts
+    }
     const prev = cues.at(-1)
     if (prev && start < prev.start) throw Error('UNSORTED_CUES')
     if (prev && start < prev.end) prev.end = Math.max(start, prev.start)
-    cues.push({ start: Math.max(0, start), end: Math.min(end, duration), text })
+    cues.push(cue)
   }
   const valid = cues.filter((c) => c.end > c.start)
   if (!valid.length) throw Error('EMPTY_TRANSCRIPT')
-  return valid
+  return within(valid, 0, duration)
 }
-export function within(cues: Cue[], start: number, end: number) {
+
+export function validStarts(cue: Cue, starts: number[]) {
+  return (
+    starts.length === cue.text.trim().split(/\s+/).length &&
+    starts[0] === cue.start &&
+    starts.every((time, i) => time < cue.end && (!i || time > starts[i - 1]))
+  )
+}
+
+// Cut timed words on the source clock, then translate into clip time.
+// In particular, never stretch surviving words over a shortened interval.
+export function within(cues: Cue[], start: number, end: number): Cue[] {
   return cues
     .filter((c) => c.start < end && c.end > start)
-    .map((c) => ({
-      ...c,
-      start: Math.max(start, c.start) - start,
-      end: Math.min(end, c.end) - start,
-    }))
+    .map((c) => {
+      const local: Cue = {
+        start: Math.max(start, c.start) - start,
+        end: Math.min(end, c.end) - start,
+        text: c.text,
+      }
+      if (c.wordStarts) {
+        const first = Math.max(
+          0,
+          c.wordStarts.findLastIndex((t) => t <= start),
+        )
+        const stop = c.wordStarts.findIndex((t) => t >= Math.min(end, c.end))
+        const limit = stop < 0 ? undefined : stop
+        local.text = c.text.split(/\s+/).slice(first, limit).join(' ')
+        local.wordStarts = c.wordStarts.slice(first, limit).map((t) => Math.max(0, t - start))
+      }
+      return local
+    })
 }
 function srtTime(t: number) {
   const time = clock(t, true).replace('.', ',')
@@ -80,9 +118,9 @@ export function highlights(cue: Cue) {
   let weight = 0
   const time = () => cue.start + Math.round(((cue.end - cue.start) * weight) / total)
   return words.map((_, i) => {
-    const start = time()
+    const start = cue.wordStarts?.[i] ?? time()
     weight += weights[i]
-    const end = i === words.length - 1 ? cue.end : time()
+    const end = cue.wordStarts?.[i + 1] ?? (i === words.length - 1 ? cue.end : time())
     const offset = Math.floor(i / size) * size
     return { start, end, words: words.slice(offset, offset + size), active: i - offset }
   })

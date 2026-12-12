@@ -1,10 +1,18 @@
+import { validStarts } from '../captions.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { Project, Job, Summary } from '../model.ts'
 
 const us = z.number().int().nonnegative()
-const cue = z.object({ start: us, end: us, text: z.string().trim().min(1).max(1500) })
+const cue = z
+  .object({
+    start: us,
+    end: us,
+    text: z.string().trim().min(1).max(1500),
+    wordStarts: z.array(us).max(1500).optional(),
+  })
+  .refine((c) => !c.wordStarts || validStarts(c, c.wordStarts))
 export const edit = z.object({
   title: z.string().trim().min(1).max(120),
   start: us,

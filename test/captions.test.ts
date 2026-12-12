@@ -33,3 +33,25 @@ test('ignore YouTube spacer rows and fleeting roll-up duplicates', () => {
     ['uno', 'dos'],
   )
 })
+
+test('preserve inline VTT timing through rolling rows, offsets, gaps and partial cuts', () => {
+  const track = parseCaptions(
+    'WEBVTT\n\n00:10.000 --> 00:11.000\nFirst\n\n00:11.000 --> 00:14.000\nFirst\nno<00:12.300><c> te</c><00:12.620><c> olvides</c>',
+    5 * s,
+    -10 * s,
+  )
+  assert.deepEqual(track[1].wordStarts, [1e6, 2300000, 2620000])
+  assert.deepEqual(within(track, 2100000, 2600000), [
+    { text: 'no te', start: 0, end: 500000, wordStarts: [0, 200000] },
+  ])
+  assert.deepEqual(within(track, 2300000, 4e6)[0].wordStarts, [0, 320000])
+  assert.equal(within(track, 2300000, 4e6)[0].text, 'te olvides')
+  assert.equal(track[1].text, 'no te olvides')
+})
+test('incomplete or out-of-order word cues fall back to phrase timing', () => {
+  for (const line of ['a b<00:00.800> c', 'a<00:01.500> b<00:00.300> c']) {
+    const [cue] = parseCaptions('WEBVTT\n\n00:00.000 --> 00:02.000\n' + line, 2e6)
+    assert.equal(cue.wordStarts, undefined)
+    assert.equal(cue.text, 'a b c')
+  }
+})
