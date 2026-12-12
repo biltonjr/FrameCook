@@ -1,0 +1,74 @@
+import { openAsBlob } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { basename } from 'node:path'
+import { stdin } from 'node:process'
+import { text } from 'node:stream/consumers'
+import type { Project } from './model.ts'
+const [op, id, arg, extra] = process.argv.slice(2)
+const base = 'http://127.0.0.1:' + Number(process.env.PORT || 3210) + '/api/'
+async function request(path: string, method = 'GET', data?: unknown) {
+  const form = data instanceof FormData
+  const res = await fetch(base + path, {
+    method,
+    headers: form ? {} : { 'Content-Type': 'application/json' },
+    body: form ? data : JSON.stringify(data),
+    redirect: 'error',
+  })
+  const result = await res.json()
+  if (!res.ok) throw Error(result.error || 'HTTP ' + res.status)
+  return result
+}
+async function main() {
+  if (op === 'projects' || op === 'jobs') return request(op)
+  if (op === 'import' && id) {
+    const data = new FormData()
+    data.append('video', await openAsBlob(id), basename(id))
+    return request('projects', 'POST', data)
+  }
+  if (!id)
+    return {
+      commands: [
+        'projects',
+        'import FILE',
+        'get ID [VERSION]',
+        'captions ID FILE [OFFSET_SECONDS]',
+        'context ID',
+        'edit ID FILE_OR_STDIN_DASH',
+        'render ID VERSION INDEX',
+        'jobs',
+      ],
+    }
+  if (!/^[\da-f-]{36}$/.test(id)) throw Error('INVALID_ID')
+  const path = 'projects/' + id
+  if (op === 'get') return request(path + (arg ? '?version=' + Number(arg) : ''))
+  if (op === 'render')
+    return request(path + '/render', 'POST', { version: Number(arg), index: Number(extra) })
+  if (op === 'edit')
+    return request(
+      path,
+      'PATCH',
+      JSON.parse(arg === '-' ? await text(stdin) : await readFile(arg, 'utf8')),
+    )
+  const p: Project = await request(path)
+  if (op === 'captions')
+    return request(path + '/captions', 'POST', {
+      version: p.version,
+      offset: Math.round(Number(extra || 0) * 1e6),
+      text: await readFile(arg, 'utf8'),
+    })
+  if (op === 'context')
+    return {
+      version: p.version,
+      duration: p.duration,
+      timebase: 'microseconds',
+      clips: p.clips,
+      cues: p.cues.map((c, index) => [index, c.start, c.end, c.text]),
+    }
+  throw Error('UNKNOWN_COMMAND')
+}
+try {
+  console.log(JSON.stringify(await main()))
+} catch (e) {
+  console.error(JSON.stringify({ error: e instanceof Error ? e.message : 'FAILED' }))
+  process.exitCode = 1
+}
