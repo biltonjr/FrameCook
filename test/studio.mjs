@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -62,6 +63,17 @@ try {
   await page.locator('.cue .edit').first().click()
   await page.locator('.cue textarea').fill('Una frase corregida')
   await page.locator('.cue .edit').first().click()
+  await page.getByRole('button', { name: 'Karaoke' }).click()
+  await page.getByRole('button', { name: 'Guardar estilo' }).click()
+  await page.getByRole('button', { name: 'Blanco' }).click()
+  await page.getByRole('button', { name: 'Usar mi estilo' }).click()
+  assert.equal(await page.locator('.looks .chosen').innerText(), 'Karaoke')
+  await page.locator('.scan').click()
+  if (existsSync('.framecook-tools/yunet.onnx')) {
+    await page.locator('.report .view').first().waitFor()
+  } else {
+    await page.getByText('Para activar el análisis', { exact: false }).waitFor()
+  }
   await page.locator('.save').click()
   await page.waitForFunction(
     () => document.querySelector('.save').disabled && !document.querySelector('fieldset').disabled,
@@ -69,6 +81,7 @@ try {
   await page.reload()
   await page.locator('.phrase').first().waitFor()
   assert.equal(await page.locator('.phrase').first().textContent(), 'Una frase corregida')
+  await page.locator('.caption .gold').first().waitFor()
   await page.locator('.play').click()
   await page.waitForFunction(() => document.querySelector('video').currentTime > 0.1)
   await page.locator('.play').click()
