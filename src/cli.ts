@@ -1,3 +1,4 @@
+import { review } from './review.ts'
 import { audio, stitch } from './blocks.ts'
 import { openAsBlob } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -37,6 +38,7 @@ async function main() {
         'captions ID FILE [OFFSET_SECONDS]',
         'context ID',
         'analyze ID INDEX',
+        'review ID INDEX',
         'edit ID FILE_OR_STDIN_DASH',
         'render ID VERSION INDEX',
         'jobs',
@@ -54,6 +56,7 @@ async function main() {
       JSON.parse(arg === '-' ? await text(stdin) : await readFile(arg, 'utf8')),
     )
   const p: Project = await request(path)
+  if (op === 'review') return review(p, Number(arg))
   if (op === 'analyze')
     return request(path + '/analyze', 'POST', { version: p.version, clip: p.clips[Number(arg)] })
   if (op === 'audio') return audio(p)
