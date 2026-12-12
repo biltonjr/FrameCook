@@ -34,3 +34,29 @@ test('surface context, split phrases and competing cuts without revising the sou
   assert.throws(() => review(p, 3), /INVALID_CLIP/)
   assert.equal(p.cues[1].start, 1e6)
 })
+
+test('review reports timing provenance and rapid highlights on the clip clock', () => {
+  const p = {
+    id: 'test',
+    name: 'Review',
+    version: 2,
+    width: 320,
+    height: 180,
+    duration: 4e6,
+    clips: [{ ...clip, wordWindow: 2 as const }],
+    cues: [
+      { start: 1.2e6, end: 2.9e6, text: 'Wait a moment', wordStarts: [1.2e6, 2.35e6, 2.41e6] },
+    ],
+  }
+  const evidence = review(p, 0)
+  assert.equal(evidence.estimatedWordTiming, false)
+  assert.equal(evidence.timing?.marked, 3)
+  assert.deepEqual(
+    evidence.timing?.checks.map((c) => [c.start, c.reason]),
+    [
+      [0, 'LONG_HIGHLIGHT'],
+      [1150000, 'BRIEF_HIGHLIGHT'],
+    ],
+  )
+  assert.equal(review({ ...p, clips: [{ ...clip, style: 'white' }] }, 0).timing, null)
+})

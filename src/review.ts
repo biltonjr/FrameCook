@@ -1,3 +1,4 @@
+import { highlights, within } from './captions.ts'
 import type { Project } from './model.ts'
 
 // Provide evidence for editorial review, leaving the recommendation to a person or agent.
@@ -14,6 +15,32 @@ export function review(p: Project, index: number) {
   if (last && last.end > end) flags.push('PARTIAL_LAST_CUE')
   if (first && first.start - start > 1e6) flags.push('CHECK_OPENING_GAP')
   if (last && end - last.end > 1e6) flags.push('CHECK_ENDING_GAP')
+  const track = within(cues, start, end)
+  const spans =
+    clip.style === 'karaoke'
+      ? track.flatMap((c) =>
+          highlights(c, clip.wordWindow).map((s) => ({ ...s, estimated: !c.wordStarts })),
+        )
+      : []
+  const timing = spans.length
+    ? {
+        timebase: 'clip microseconds',
+        visibleWords: clip.wordWindow ?? 4,
+        marked: spans.filter((s) => !s.estimated).length,
+        estimated: spans.filter((s) => s.estimated).length,
+        // Inspect very brief flashes and words held through potential pauses.
+        // Both thresholds are review prompts, never automatic cuts.
+        checks: spans
+          .filter((s) => s.end - s.start < 100000 || s.end - s.start > 1000000)
+          .map((s) => ({
+            word: s.words[s.active],
+            start: s.start,
+            end: s.end,
+            estimated: s.estimated,
+            reason: s.end - s.start < 100000 ? 'BRIEF_HIGHLIGHT' : 'LONG_HIGHLIGHT',
+          })),
+      }
+    : null
   const related = p.clips.flatMap((other, i) => {
     if (i === index) return []
     const overlap = Math.max(0, Math.min(end, other.end) - Math.max(start, other.start))
@@ -37,6 +64,7 @@ export function review(p: Project, index: number) {
     closing: cues.slice(-2),
     after: p.cues.filter((c) => c.start >= end).slice(0, 2),
     estimatedWordTiming: clip.style === 'karaoke' && cues.some((c) => !c.wordStarts),
+    timing,
     heldImageFrom: clip.holdAt ?? null,
   }
 }
