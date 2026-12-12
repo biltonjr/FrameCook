@@ -22,3 +22,6 @@ playwright-report/
 test-results/
 .DS_Store
 .framecook-smoke-*/
+
+.framecook-tools/
+__pycache__/

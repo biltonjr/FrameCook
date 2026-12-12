@@ -20,3 +20,11 @@ rendering and optional hardware drivers come from the host system.
 No third-party clipping project, transcription service, model weights or
 sample footage are bundled. The project license covers original contributions.
 Check permissions for your source material and any external services you use.
+
+## Optional local vision tools
+
+[OpenCV](https://github.com/opencv/opencv-python) and NumPy are installed
+in an isolated environment by `vision/install.sh`. The script verifies the
+SHA-256 of [YuNet 2023mar](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet)
+before use. See the [model license](https://github.com/opencv/opencv_zoo/blob/main/models/face_detection_yunet/LICENSE)
+for Shiqi Yu's MIT notice. The model and Python environment stay on the host.
