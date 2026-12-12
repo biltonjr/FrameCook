@@ -132,13 +132,7 @@ export async function render(
     if (shot.at <= clip.start) pan = String(shot.x / 100)
     else if (shot.at < clip.end)
       pan =
-        'if(gte(t\\,' +
-        (shot.at - clip.start) / SECOND +
-        ')\\,' +
-        shot.x / 100 +
-        '\\,' +
-        pan +
-        ')'
+        'if(gte(t\\,' + (shot.at - clip.start) / SECOND + ')\\,' + shot.x / 100 + '\\,' + pan + ')'
   }
   const base =
     'crop=w=trunc(min(iw\\,ih*9/16)/2)*2:h=trunc(min(ih\\,iw*16/9)/2)*2:x=(iw-ow)*' +
@@ -222,4 +216,41 @@ export async function render(
     }
   }
   throw Error('NO_ENCODER')
+}
+
+// Fetch just the visible span. One peak per ~25ms, regardless of source sample rate.
+export async function waveform(source: string, start: number, end: number) {
+  const { stdout } = await run(
+    'ffmpeg',
+    [
+      '-v',
+      'error',
+      '-nostdin',
+      ...restrict,
+      '-ss',
+      String(start / SECOND),
+      '-i',
+      source,
+      '-t',
+      String((end - start) / SECOND),
+      '-vn',
+      '-ac',
+      '1',
+      '-ar',
+      '2000',
+      '-f',
+      's16le',
+      'pipe:1',
+    ],
+    { encoding: 'buffer', maxBuffer: 2_000_000, timeout: 20000 },
+  )
+  const peaks: number[] = []
+  for (let i = 0; i < stdout.length; i += 100) {
+    let peak = 0
+    for (let k = i; k < Math.min(stdout.length, i + 100); k += 2)
+      peak = Math.max(peak, Math.abs(stdout.readInt16LE(k)))
+    peaks.push(peak)
+  }
+  const max = Math.max(1, ...peaks)
+  return peaks.map((n) => Math.round((100 * n) / max))
 }

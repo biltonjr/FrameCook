@@ -6,7 +6,7 @@ import { mkdirSync, statfsSync } from 'node:fs'
 import { rename, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { Store } from './store.ts'
-import { render, probe } from './media.ts'
+import { render, probe, waveform } from './media.ts'
 import { parseCaptions } from '../captions.ts'
 import type { Job } from '../model.ts'
 
@@ -147,6 +147,17 @@ export function application(home: string, port: number) {
   app.get('/api/projects/:id', (req, res) => {
     const v = req.query.version
     res.json(store.read(req.params.id, v ? z.coerce.number().int().positive().parse(v) : undefined))
+  })
+  app.get('/api/projects/:id/waveform', async (req, res) => {
+    const p = store.read(req.params.id)
+    const { start, end } = z
+      .object({
+        start: z.coerce.number().int().nonnegative(),
+        end: z.coerce.number().int().positive(),
+      })
+      .parse(req.query)
+    if (end <= start || end > p.duration || end - start > 300e6) throw Error('INVALID_RANGE')
+    res.json(await waveform(source(p.id), start, end).catch(() => []))
   })
   app.get('/api/projects/:id/video', (req, res) => {
     const p = store.read(req.params.id)

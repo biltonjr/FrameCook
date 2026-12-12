@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
-import { render, subtitles, probe } from '../src/server/media.ts'
+import { render, subtitles, probe, waveform } from '../src/server/media.ts'
 const clip = {
   title: 'Check',
   start: 100000,
@@ -40,6 +40,9 @@ test('render a real vertical mp4 from synthetic picture and sound', async () => 
       'aac',
       file,
     ])
+    const peaks = await waveform(file, 0, 1e6)
+    assert.equal(peaks.length, 40)
+    assert.equal(Math.max(...peaks), 100)
     await render(
       file,
       dir,
