@@ -1,3 +1,4 @@
+import { panAt } from '../src/model.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { analyze, type Scan } from '../src/analysis.ts'
@@ -57,4 +58,20 @@ test('hold manual framing without faces and trim only edges with padding', () =>
   assert.deepEqual(result.trim, { start: 1.36e6, end: 3.6e6 })
   assert.equal(result.pauses.length, 3)
   assert.equal(analyze({ ...scan, pauses: [[1e6, 4e6]] }, clip, 1280, 720).trim, null)
+})
+
+test('follow a continuous single face with smooth anchors but reject a sudden switch', () => {
+  const moving: Scan = {
+    ...scan,
+    samples: scan.samples.map((_, i) => [[0.25 + 0.035 * i, 0.08, 0.25, 0.18]]),
+  }
+  const plan = analyze(moving, clip, 1280, 720)
+  assert.equal(plan.views[0].reason, 'tracking')
+  assert.equal(plan.framing.shots.length, 1)
+  const track = { ...clip, ...plan.framing }
+  assert.equal(panAt(track, 2.4e6), (track.x + track.shots[0].x) / 2)
+  assert.equal(panAt(clip, 2.99e6), 40)
+  assert.equal(panAt(clip, 3e6), 94)
+  moving.samples[7][0][0] = 0.86
+  assert.equal(analyze(moving, clip, 1280, 720).views[0].reason, 'motion')
 })

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { highlights, srt, within, type Cue } from '../captions.ts'
 import { clock, SECOND } from '../time.ts'
-import type { Edit } from '../model.ts'
+import { panSegments, type Edit } from '../model.ts'
 
 const run = promisify(execFile)
 const restrict = ['-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,webm']
@@ -133,12 +133,22 @@ export async function render(
   await writeFile(join(dir, 'clip.srt'), srt(cues))
   const duration = clip.end - clip.start
   const device = '/dev/dri/renderD128'
-  let pan = String(clip.x / 100)
-  for (const shot of clip.shots ?? []) {
-    if (shot.at <= clip.start) pan = String(shot.x / 100)
-    else if (shot.at < clip.end)
-      pan =
-        'if(gte(t\\,' + (shot.at - clip.start) / SECOND + ')\\,' + shot.x / 100 + '\\,' + pan + ')'
+  let pan = ''
+  for (const s of panSegments(clip)) {
+    const at = (s.at - clip.start) / SECOND
+    const target =
+      s.x === s.to
+        ? String(s.x / 100)
+        : '(' +
+          s.x / 100 +
+          '+(' +
+          (s.to - s.x) / 100 +
+          ')*(t-' +
+          at +
+          ')/' +
+          (s.until - s.at) / SECOND +
+          ')'
+    pan = pan ? 'if(gte(t\\,' + at + ')\\,' + target + '\\,' + pan + ')' : target
   }
   const zoom = clip.zoom ?? 100
   const magnify =

@@ -30,6 +30,7 @@ export function ShotReview({
   const stale = report && report.before !== fingerprint(clip)
   const applied = plan && fingerprint({ ...clip, ...plan.framing }) === fingerprint(clip)
   const labels = {
+    tracking: t('Seguimiento', 'Tracking'),
     single: t('Un rostro', 'One face'),
     group: t('Varios rostros', 'Multiple faces'),
     missing: t('Revisar plano', 'Review shot'),
@@ -107,7 +108,7 @@ export function ShotReview({
               <ChevronRight />
             </button>
           ))}
-          {plan.views.some((v) => v.reason !== 'single') && (
+          {plan.views.some((v) => v.reason !== 'single' && v.reason !== 'tracking') && (
             <p className="hint">
               {t(
                 'Revisa los planos en amarillo. Mantendrán su encuadre actual.',

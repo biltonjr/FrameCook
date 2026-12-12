@@ -65,7 +65,13 @@ test('render a real vertical mp4 from synthetic picture and sound', async () => 
     await render(
       file,
       dir,
-      { ...clip, zoom: 110, holdAt: 700000, style: 'karaoke', shots: [{ at: 400000, x: 85 }] },
+      {
+        ...clip,
+        zoom: 110,
+        holdAt: 700000,
+        style: 'karaoke',
+        shots: [{ at: 400000, x: 85, smooth: true }],
+      },
       [{ start: 0, end: 900000, text: 'First line' }],
       () => {},
     )

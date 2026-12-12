@@ -879,7 +879,7 @@ progress {
   font-size: 12px;
   padding: 6px 2px;
 }
-.view:not(.single) {
+.view:not(.single, .tracking) {
   color: var(--gold);
 }
 .view small {

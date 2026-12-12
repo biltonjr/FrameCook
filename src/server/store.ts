@@ -13,7 +13,7 @@ export const edit = z.object({
   zoom: z.number().int().min(100).max(130).optional(),
   holdAt: us.optional(),
   shots: z
-    .array(z.object({ at: us, x: z.number().min(0).max(100) }))
+    .array(z.object({ at: us, x: z.number().min(0).max(100), smooth: z.boolean().optional() }))
     .max(60)
     .refine((a) => a.every((s, i) => !i || s.at > a[i - 1].at))
     .optional(),

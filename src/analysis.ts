@@ -2,11 +2,51 @@ import { shotAt, type Edit } from './model.ts'
 
 type Box = [center: number, width: number, top: number, height: number]
 export type Scan = { samples: Box[][]; step: number; cuts: number[]; pauses: [number, number][] }
-type View = { at: number; x: number; reason: 'single' | 'group' | 'missing' | 'motion' }
+type View = {
+  at: number
+  x: number
+  reason: 'single' | 'group' | 'missing' | 'motion' | 'tracking'
+}
 export type Analysis = ReturnType<typeof analyze>
 
 function median(values: number[]) {
   return values.sort((a, b) => a - b)[Math.floor(values.length / 2)]
+}
+
+// Approximate a continuous path with as few keyframes as possible.
+// Reject gaps, jumps and tight crops where one bad detection would move the camera.
+function follow(frames: Box[][], at: number, step: number, crop: number, limit: number) {
+  if (crop >= 1 || frames.length < 5 || limit < 1) return
+  const points = []
+  for (const [i, faces] of frames.entries()) {
+    if (faces.length !== 1 || faces[0][1] > 0.7 * crop) return
+    const center = faces[0][0]
+    if (i && Math.abs(center - frames[i - 1][0][0]) > crop * 0.21) return
+    const x = Math.round(100 * Math.max(0, Math.min(1, (center - crop / 2) / (1 - crop))))
+    points.push({ at: at + step * i, x, smooth: true })
+  }
+  const keep = new Set([0, points.length - 1])
+  const ranges = [[0, points.length - 1]]
+  while (ranges.length) {
+    const [start, end] = ranges.pop()!
+    let worst = 0,
+      max = 0.09 * crop
+    for (let i = start + 1; i < end; i++) {
+      const expected =
+        points[start].x + ((points[end].x - points[start].x) * (i - start)) / (end - start)
+      const error = (Math.abs(points[i].x - expected) * (1 - crop)) / 100
+      if (error > max) {
+        worst = i
+        max = error
+      }
+    }
+    if (worst) {
+      keep.add(worst)
+      if (keep.size > limit + 1) return
+      ranges.push([start, worst], [worst, end])
+    }
+  }
+  return points.filter((_, i) => keep.has(i))
 }
 
 export function analyze(scan: Scan, clip: Edit, width: number, height: number) {
@@ -15,7 +55,7 @@ export function analyze(scan: Scan, clip: Edit, width: number, height: number) {
   const cuts = scan.cuts.filter((c) => c > start && c < end)
   const views: View[] = []
   let zoom = 115
-  const shots: { at: number; x: number }[] = []
+  const shots: NonNullable<Edit['shots']> = []
   for (const [index, at] of [start, ...cuts].entries()) {
     const until = cuts[index] ?? end
     const frames = scan.samples.slice(
@@ -38,10 +78,17 @@ export function analyze(scan: Scan, clip: Edit, width: number, height: number) {
           : extent.filter((e) => e > crop * 0.94).length > single.length * 0.06
             ? 'motion'
             : 'single'
-    const x = reason === 'single' ? pan : fallback
-    views.push({ at, x, reason })
+    const path =
+      reason === 'motion'
+        ? follow(frames, at, scan.step, crop, 60 - cuts.length - shots.length)
+        : undefined
+    const x = path?.[0].x ?? (reason === 'single' ? pan : fallback)
+    views.push({ at, x, reason: path ? 'tracking' : reason })
     if (at > start) shots.push({ at, x })
-    if (reason !== 'single') {
+    if (path) {
+      shots.push(...path.slice(1))
+      zoom = 100
+    } else if (reason !== 'single') {
       zoom = 100
       for (const s of clip.shots ?? []) if (s.at > at && s.at < until) shots.push(s)
     } else {

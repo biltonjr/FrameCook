@@ -6,7 +6,7 @@ export interface Edit {
   x: number
   zoom?: number
   holdAt?: number
-  shots?: { at: number; x: number }[]
+  shots?: { at: number; x: number; smooth?: boolean }[]
   style: 'gold' | 'white' | 'karaoke' | 'off'
   position: number
   hook: string
@@ -37,4 +37,21 @@ export type Summary = Pick<Project, 'id' | 'name' | 'version' | 'duration'>
 
 export function shotAt(clip: Edit, time: number) {
   return clip.shots?.findLast((s) => s.at <= time)
+}
+
+// A smooth keyframe interpolates from the preceding anchor. Camera cuts snap.
+export function panSegments(clip: Edit) {
+  const points = [
+    { at: clip.start, x: shotAt(clip, clip.start)?.x ?? clip.x },
+    ...(clip.shots ?? []).filter((s) => s.at > clip.start && s.at < clip.end),
+  ]
+  return points.map((point, i) => {
+    const next = points[i + 1]
+    return { ...point, until: next?.at ?? clip.end, to: next?.smooth ? next.x : point.x }
+  })
+}
+export function panAt(clip: Edit, time: number) {
+  if (time < clip.start) return shotAt(clip, time)?.x ?? clip.x
+  const s = panSegments(clip).findLast((s) => s.at <= time)!
+  return s.x + (s.to - s.x) * Math.min(1, (time - s.at) / (s.until - s.at))
 }

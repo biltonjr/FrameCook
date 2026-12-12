@@ -25,7 +25,7 @@ import {
 } from 'lucide-react'
 import { highlights, within } from '../captions.ts'
 import { clock, SECOND } from '../time.ts'
-import { shotAt, type Edit, type Project } from '../model.ts'
+import { panAt, shotAt, type Edit, type Project } from '../model.ts'
 import { Timeline, type Translate } from './timeline.tsx'
 
 interface Props {
@@ -53,7 +53,7 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
   const activeIndex = p.cues.findIndex((c) => c.start <= at && c.end > at)
   const current = activeIndex < 0 ? p.cues.findIndex((c) => c.start > at) : activeIndex
   const shot = shotAt(clip, at)
-  const pan = shot?.x ?? clip.x
+  const pan = Math.round(panAt(clip, at))
   function change(part: Partial<Edit>) {
     update({ ...p, clips: p.clips.map((c, i) => (i === idx ? { ...c, ...part } : c)) })
   }
@@ -518,7 +518,7 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
                 </button>
               )}
               <small>
-                {(clip.shots?.length ?? 0) + 1} {t('planos', 'shots')}
+                {(clip.shots?.filter((s) => !s.smooth).length ?? 0) + 1} {t('planos', 'shots')}
               </small>
             </div>
           </section>
