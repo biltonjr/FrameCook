@@ -1,0 +1,212 @@
+import { spawn, execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { existsSync } from 'node:fs'
+import { mkdir, writeFile, rename, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+import { srt, within, type Cue } from '../captions.ts'
+import { clock, SECOND } from '../time.ts'
+import type { Edit } from '../model.ts'
+
+const run = promisify(execFile)
+const restrict = ['-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,webm']
+export async function probe(path: string) {
+  const { stdout } = await run(
+    'ffprobe',
+    [
+      '-v',
+      'error',
+      ...restrict,
+      '-show_entries',
+      'format=duration:stream=codec_type,width,height,codec_name,sample_aspect_ratio:stream_side_data=rotation',
+      '-of',
+      'json',
+      path,
+    ],
+    { timeout: 30000 },
+  )
+  const { streams, format } = JSON.parse(stdout)
+  const video = streams.find((v: { codec_type: string }) => v.codec_type === 'video')
+  const duration = Math.round(Number(format.duration) * SECOND)
+  if (!video?.width || !video.height || !Number.isSafeInteger(duration) || duration < 500000)
+    throw Error('INVALID_MEDIA')
+  const rotate = !!(Number(video.side_data_list?.[0]?.rotation) % 180)
+  const audio = streams.find((s: { codec_type: string }) => s.codec_type === 'audio')
+  return {
+    width: rotate ? video.height : video.width,
+    height: rotate ? video.width : video.height,
+    duration,
+    codec: video.codec_name,
+    sar: video.sample_aspect_ratio,
+    audio: audio?.codec_name,
+  }
+}
+
+function assTime(us: number) {
+  const t = clock(Math.round(us / 10000) * 10000, true).slice(0, -1)
+  return t.length === 8 ? '0:' + t : t
+}
+function plain(s: string) {
+  return s.replaceAll('\\', '＼').replaceAll('{', '｛').replaceAll('}', '｝').replace(/\s+/g, ' ')
+}
+export function subtitles(clip: Edit, cues: Cue[]) {
+  const ink = clip.style === 'gold' ? '&H0064D6FF' : '&H00FFFFFF'
+  const lines = [
+    '[Script Info]',
+    'ScriptType: v4.00+',
+    'PlayResX: 1080',
+    'PlayResY: 1920',
+    'ScaledBorderAndShadow: yes',
+    '[V4+ Styles]',
+    'Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding',
+    'Style: Caption,DejaVu Sans,71,' +
+      ink +
+      ',&H00FFFFFF,&H00131010,&H60000000,-1,0,0,0,100,100,0,0,1,5,2,2,72,72,' +
+      Math.round(19.2 * clip.position) +
+      ',1',
+    'Style: Hook,DejaVu Sans,73,&H00FFFFFF,&H00FFFFFF,&H00131010,&H60000000,-1,0,0,0,100,100,0,0,1,5,2,8,65,65,180,1',
+    '[Events]',
+    'Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text',
+  ]
+  if (clip.style !== 'off')
+    for (const c of cues)
+      lines.push(
+        [
+          'Dialogue: 0',
+          assTime(c.start),
+          assTime(c.end),
+          'Caption',
+          '',
+          0,
+          0,
+          0,
+          '',
+          plain(c.text),
+        ].join(','),
+      )
+  if (clip.hook)
+    lines.push(
+      'Dialogue: 1,0:00:00.00,' +
+        assTime(Math.min(clip.end - clip.start, 3 * SECOND)) +
+        ',Hook,,0,0,0,,' +
+        plain(clip.hook),
+    )
+  return lines.join('\n') + '\n'
+}
+function encode(args: string[], cwd: string, duration: number, progress: (n: number) => void) {
+  return new Promise<void>((resolve, reject) => {
+    const child = spawn('ffmpeg', args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
+    let tail = ''
+    child.stderr.on('data', (b) => {
+      tail = (tail + b).slice(-1200)
+    })
+    createInterface({ input: child.stdout }).on('line', (line) => {
+      if (line.startsWith('out_time_us=')) {
+        const n = Number(line.slice(12))
+        if (Number.isFinite(n))
+          progress(Math.max(0, Math.min(99, Math.floor((n * 100) / duration))))
+      }
+    })
+    child.on('error', reject)
+    child.on('close', (code) =>
+      code === 0 ? resolve() : reject(Error('ffmpeg ' + code + ' ' + tail)),
+    )
+  })
+}
+
+export async function render(
+  source: string,
+  dir: string,
+  clip: Edit,
+  track: Cue[],
+  progress: (n: number) => void,
+) {
+  await mkdir(dir, { recursive: true })
+  const cues = within(track, clip.start, clip.end)
+  await writeFile(join(dir, 'clip.ass'), subtitles(clip, cues))
+  await writeFile(join(dir, 'clip.srt'), srt(cues))
+  const duration = clip.end - clip.start
+  const device = '/dev/dri/renderD128'
+  const base =
+    'crop=w=trunc(min(iw\\,ih*9/16)/2)*2:h=trunc(min(ih\\,iw*16/9)/2)*2:x=(iw-ow)*' +
+    clip.x / 100 +
+    ':y=(ih-oh)/2,scale=1080:1920,setsar=1,ass=clip.ass'
+  const input = await probe(source)
+  const file = join(dir, 'partial.mp4')
+  for (const hw of existsSync(device) && process.env.FRAMECOOK_CPU !== '1'
+    ? [true, false]
+    : [false]) {
+    try {
+      await encode(
+        [
+          '-v',
+          'error',
+          '-y',
+          '-nostdin',
+          '-threads',
+          '2',
+          '-filter_threads',
+          '2',
+          ...(hw ? ['-vaapi_device', device] : []),
+          ...restrict,
+          '-ss',
+          String(clip.start / SECOND),
+          '-i',
+          source,
+          '-t',
+          String(duration / SECOND),
+          '-map',
+          '0:v:0',
+          '-map',
+          '0:a:0?',
+          '-map_metadata',
+          '-1',
+          '-vf',
+          base + (hw ? ',format=nv12,hwupload' : ''),
+          ...(hw
+            ? ['-c:v', 'h264_vaapi', '-qp', '21']
+            : [
+                '-c:v',
+                'libx264',
+                '-threads',
+                '4',
+                '-preset',
+                'veryfast',
+                '-crf',
+                '20',
+                '-pix_fmt',
+                'yuv420p',
+              ]),
+          '-c:a',
+          'aac',
+          '-b:a',
+          '160k',
+          '-movflags',
+          '+faststart',
+          '-progress',
+          'pipe:1',
+          'partial.mp4',
+        ],
+        dir,
+        duration,
+        progress,
+      )
+      const out = await probe(file)
+      if (
+        out.width !== 1080 ||
+        out.height !== 1920 ||
+        out.sar !== '1:1' ||
+        out.codec !== 'h264' ||
+        (input.audio && out.audio !== 'aac') ||
+        Math.abs(out.duration - duration) > 200000
+      )
+        throw Error('INVALID_OUTPUT')
+      await rename(file, join(dir, 'clip.mp4'))
+      return hw ? 'h264_vaapi' : 'libx264'
+    } catch (e) {
+      await rm(file, { force: true })
+      if (!hw) throw e
+    }
+  }
+  throw Error('NO_ENCODER')
+}
