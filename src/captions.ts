@@ -17,7 +17,7 @@ export function parseCaptions(raw: string, duration: number, offset = 0): Cue[] 
   const vtt = input.startsWith('WEBVTT')
   const cues: Cue[] = []
   let lastLine = ''
-  for (const group of input.split(/\n[ \t]*\n/)) {
+  for (const group of input.split(vtt ? /\n{2,}/ : /\n[ \t]*\n/)) {
     const lines = group.trim().split('\n')
     if (vtt && /^(WEBVTT|STYLE|REGION|NOTE)\b/.test(lines[0])) continue
     if (!lines[0].includes('-->')) lines.shift()

@@ -24,3 +24,12 @@ test('reject invalid or empty subtitle tracks', () => {
   for (const str of ['junk', '1\n00:02.000 --> 00:01.000\na', '1\n00:03.000 --> 00:04.000\na'])
     assert.throws(() => parseCaptions(str, 2 * s))
 })
+
+test('ignore YouTube spacer rows and fleeting roll-up duplicates', () => {
+  const raw =
+    'WEBVTT\n\n00:00.100 --> 00:01.000\n \nuno\n\n00:01.000 --> 00:01.010\nuno\n \n\n00:01.010 --> 00:02.000\nuno\ndos'
+  assert.deepEqual(
+    parseCaptions(raw, 2 * s).map((c) => c.text),
+    ['uno', 'dos'],
+  )
+})
