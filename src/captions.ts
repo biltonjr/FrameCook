@@ -1,0 +1,71 @@
+import { clock, SECOND } from './time.ts'
+export type Cue = { start: number; end: number; text: string }
+
+function readTime(value: string) {
+  const match = /^(?:(\d+):)?([0-5]\d):([0-5]\d)[.,](\d{3})$/.exec(value)
+  if (!match) throw Error('INVALID_TIME')
+  return (
+    (+match[2] * 60 + +match[3] + Number(match[1] || 0) * 3600) * SECOND + Number(match[4]) * 1000
+  )
+}
+
+export function parseCaptions(raw: string, duration: number, offset = 0): Cue[] {
+  const input = raw
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n')
+    .trim()
+  const vtt = input.startsWith('WEBVTT')
+  const cues: Cue[] = []
+  let lastLine = ''
+  for (const group of input.split(/\n[ \t]*\n/)) {
+    const lines = group.trim().split('\n')
+    if (vtt && /^(WEBVTT|STYLE|REGION|NOTE)\b/.test(lines[0])) continue
+    if (!lines[0].includes('-->')) lines.shift()
+    const match = /^(\S+)\s+-->\s+(\S+)/.exec(lines.shift() || '')
+    if (!match) throw Error('INVALID_SUBTITLES')
+    const start = readTime(match[1]) + offset,
+      end = readTime(match[2]) + offset
+    if (end <= start) throw Error('INVALID_TIME')
+    const parts = lines
+      .map((l) =>
+        l
+          .replace(/<[^>]*>/g, '')
+          .replace(/&lt;/g, '<')
+          .replace(/&gt;/g, '>')
+          .replace(/&amp;/g, '&')
+          .trim(),
+      )
+      .filter(Boolean)
+    // YouTube VTT repeats the last displayed line before the next phrase.
+    if (vtt && parts[0] === lastLine && (parts.length > 1 || end - start < 100000)) parts.shift()
+    if (!parts.length) continue
+    lastLine = parts.at(-1)!
+    if (end <= 0 || start >= duration) continue
+    const text = parts.join(' ').replace(/\s+/g, ' ')
+    const prev = cues.at(-1)
+    if (prev && start < prev.start) throw Error('UNSORTED_CUES')
+    if (prev && start < prev.end) prev.end = Math.max(start, prev.start)
+    cues.push({ start: Math.max(0, start), end: Math.min(end, duration), text })
+  }
+  const valid = cues.filter((c) => c.end > c.start)
+  if (!valid.length) throw Error('EMPTY_TRANSCRIPT')
+  return valid
+}
+export function within(cues: Cue[], start: number, end: number) {
+  return cues
+    .filter((c) => c.start < end && c.end > start)
+    .map((c) => ({
+      ...c,
+      start: Math.max(start, c.start) - start,
+      end: Math.min(end, c.end) - start,
+    }))
+}
+function srtTime(t: number) {
+  const time = clock(t, true).replace('.', ',')
+  return time.length === 9 ? '00:' + time : time
+}
+export function srt(cues: Cue[]) {
+  return cues
+    .map((c, i) => [i + 1, srtTime(c.start) + ' --> ' + srtTime(c.end), c.text, ''].join('\n'))
+    .join('\n')
+}
