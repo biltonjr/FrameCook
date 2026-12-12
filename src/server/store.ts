@@ -5,7 +5,7 @@ import type { Project, Job, Summary } from '../model.ts'
 
 const us = z.number().int().nonnegative()
 const cue = z.object({ start: us, end: us, text: z.string().trim().min(1).max(1500) })
-const edit = z.object({
+export const edit = z.object({
   title: z.string().trim().min(1).max(120),
   start: us,
   end: us,

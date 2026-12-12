@@ -1,3 +1,5 @@
+import { inspect } from './vision.ts'
+import { edit } from './store.ts'
 import express, { type ErrorRequestHandler, type Response } from 'express'
 import multer from 'multer'
 import { z } from 'zod'
@@ -150,6 +152,12 @@ export function application(home: string, port: number) {
   app.get('/api/projects/:id', (req, res) => {
     const v = req.query.version
     res.json(store.read(req.params.id, v ? z.coerce.number().int().positive().parse(v) : undefined))
+  })
+  app.post('/api/projects/:id/analyze', async (req, res) => {
+    const p = store.read(req.params.id)
+    const data = z.object({ version: z.number().int(), clip: edit }).parse(req.body)
+    if (p.version !== data.version) throw Error('CONFLICT')
+    res.json(await inspect(source(p.id), p, data.clip))
   })
   app.get('/api/projects/:id/waveform', async (req, res) => {
     const p = store.read(req.params.id)

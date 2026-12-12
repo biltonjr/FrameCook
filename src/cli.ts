@@ -36,6 +36,7 @@ async function main() {
         'get ID [VERSION]',
         'captions ID FILE [OFFSET_SECONDS]',
         'context ID',
+        'analyze ID INDEX',
         'edit ID FILE_OR_STDIN_DASH',
         'render ID VERSION INDEX',
         'jobs',
@@ -53,6 +54,8 @@ async function main() {
       JSON.parse(arg === '-' ? await text(stdin) : await readFile(arg, 'utf8')),
     )
   const p: Project = await request(path)
+  if (op === 'analyze')
+    return request(path + '/analyze', 'POST', { version: p.version, clip: p.clips[Number(arg)] })
   if (op === 'audio') return audio(p)
   if (op === 'stitch' && arg) return stitch(p, arg)
   if (op === 'captions')
