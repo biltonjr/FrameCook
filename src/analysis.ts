@@ -51,7 +51,7 @@ function follow(frames: Box[][], at: number, step: number, crop: number, limit: 
 
 export function analyze(scan: Scan, clip: Edit, width: number, height: number) {
   const { start, end } = clip
-  const crop = Math.min(1, (height * 9) / (16 * width))
+  const crop = Math.min(1, (height * 1080) / ((clip.captionBand ? 1296 : 1920) * width))
   const cuts = scan.cuts.filter((c) => c > start && c < end)
   const views: View[] = []
   let zoom = 115

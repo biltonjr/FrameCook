@@ -88,6 +88,7 @@ test('render a real vertical mp4 from synthetic picture and sound', async () => 
         ...clip,
         zoom: 110,
         overlay,
+        captionBand: true,
         holdAt: 700000,
         style: 'karaoke',
         shots: [{ at: 400000, x: 85, smooth: true }],

@@ -321,35 +321,37 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
           </div>
           <div className="stage">
             <div
-              className={'preview ' + (original ? 'original' : '')}
+              className={'preview ' + (original ? 'original' : clip.captionBand ? 'band' : '')}
               style={original ? { aspectRatio: p.width + '/' + p.height } : undefined}
             >
-              <video
-                ref={vid}
-                src={'/api/projects/' + p.id + '/video'}
-                playsInline
-                muted={muted}
-                onClick={toggle}
-                onError={() => fail(true)}
-                onLoadedMetadata={() => seek(clip.start)}
-                onPlay={() => play(true)}
-                onPause={() => play(false)}
-                style={videoStyle}
-              />
-              {clip.holdAt !== undefined && (
+              <div className="picture">
                 <video
-                  className="hold"
-                  muted
+                  ref={vid}
+                  src={'/api/projects/' + p.id + '/video'}
                   playsInline
-                  preload="auto"
-                  src={'/api/projects/' + p.id + '/video#t=' + (clip.holdAt - 1000) / SECOND}
-                  style={{
-                    ...videoStyle,
-                    visibility:
-                      !original && at >= clip.holdAt && at <= clip.end ? 'visible' : 'hidden',
-                  }}
+                  muted={muted}
+                  onClick={toggle}
+                  onError={() => fail(true)}
+                  onLoadedMetadata={() => seek(clip.start)}
+                  onPlay={() => play(true)}
+                  onPause={() => play(false)}
+                  style={videoStyle}
                 />
-              )}
+                {clip.holdAt !== undefined && (
+                  <video
+                    className="hold"
+                    muted
+                    playsInline
+                    preload="auto"
+                    src={'/api/projects/' + p.id + '/video#t=' + (clip.holdAt - 1000) / SECOND}
+                    style={{
+                      ...videoStyle,
+                      visibility:
+                        !original && at >= clip.holdAt && at <= clip.end ? 'visible' : 'hidden',
+                    }}
+                  />
+                )}
+              </div>
               {failed && (
                 <p>
                   {t(
@@ -545,6 +547,22 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
               <Captions />
               <h3>{t('Subtítulos', 'Captions')}</h3>
             </div>
+            <div className="choices" role="group" aria-label={t('Composición', 'Layout')}>
+              <button
+                aria-pressed={!clip.captionBand}
+                className={!clip.captionBand ? 'chosen' : ''}
+                onClick={() => change({ captionBand: false })}
+              >
+                {t('Pantalla completa', 'Full frame')}
+              </button>
+              <button
+                aria-pressed={!!clip.captionBand}
+                className={clip.captionBand ? 'chosen' : ''}
+                onClick={() => change({ captionBand: true, position: 16 })}
+              >
+                {t('Franja inferior', 'Caption band')}
+              </button>
+            </div>
             <div className="choices looks">
               {(['gold', 'white', 'karaoke', 'off'] as const).map((s) => (
                 <button
@@ -629,6 +647,7 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
                     style: clip.style,
                     position: clip.position,
                     wordWindow: clip.wordWindow,
+                    captionBand: clip.captionBand,
                   })
                   localStorage.setItem('caption-look', data)
                   setPreset(data)
@@ -640,8 +659,8 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
                 disabled={!preset}
                 onClick={() => {
                   if (!preset) return
-                  const { style, position, wordWindow } = JSON.parse(preset)
-                  change({ style, position, wordWindow })
+                  const { style, position, wordWindow, captionBand } = JSON.parse(preset)
+                  change({ style, position, wordWindow, captionBand })
                 }}
               >
                 {t('Usar mi estilo', 'Use my style')}

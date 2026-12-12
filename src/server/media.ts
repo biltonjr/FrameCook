@@ -60,12 +60,16 @@ export function subtitles(clip: Edit, cues: Cue[]) {
     'ScaledBorderAndShadow: yes',
     '[V4+ Styles]',
     'Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding',
-    'Style: Caption,DejaVu Sans,71,' +
+    'Style: Caption,DejaVu Sans,' +
+      (clip.captionBand ? 83 : 71) +
+      ',' +
       ink +
       ',&H00FFFFFF,&H00131010,&H60000000,-1,0,0,0,100,100,0,0,1,5,2,2,72,72,' +
       Math.round(19.2 * clip.position) +
       ',1',
-    'Style: Hook,DejaVu Sans,73,&H00FFFFFF,&H00FFFFFF,&H00131010,&H60000000,-1,0,0,0,100,100,0,0,1,5,2,8,65,65,180,1',
+    'Style: Hook,DejaVu Sans,73,&H00FFFFFF,&H00FFFFFF,&H00131010,&H60000000,-1,0,0,0,100,100,0,0,1,5,2,8,65,65,' +
+      (clip.captionBand ? 68 : 180) +
+      ',1',
     '[Events]',
     'Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text',
   ]
@@ -162,13 +166,22 @@ export async function render(
       : ',trim=end=' +
         (clip.holdAt - clip.start) / SECOND +
         ',tpad=stop_mode=clone:stop_duration=0.6'
+  const picture = clip.captionBand ? 1296 : 1920
   const base =
-    'crop=w=trunc(min(iw\\,ih*9/16)/2)*2:h=trunc(min(ih\\,iw*16/9)/2)*2:x=(iw-ow)*' +
+    'crop=w=trunc(min(iw\\,ih*1080/' +
+    picture +
+    ')/2)*2:h=trunc(min(ih\\,iw*' +
+    picture +
+    '/1080)/2)*2:x=(iw-ow)*' +
     pan +
     ':y=(ih-oh)/2' +
     magnify +
     hold +
-    ',scale=1080:1920,setsar=1,ass=clip.ass' +
+    ',scale=1080:' +
+    picture +
+    ',setsar=1' +
+    (clip.captionBand ? ',pad=1080:1920:0:0:color=0x111419' : '') +
+    ',ass=clip.ass' +
     (clip.overlay ? '[picture];movie=overlay.png[mark];[picture][mark]overlay=repeatlast=1' : '')
   const input = await probe(source)
   const file = join(dir, 'partial.mp4')

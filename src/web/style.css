@@ -922,3 +922,20 @@ progress {
   font-weight: 800;
   text-align: center;
 }
+.preview.band {
+  background: #111419;
+}
+.preview .picture {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+.preview.band .picture {
+  height: 67.5%;
+}
+.band .hook {
+  top: 3.54%;
+}
+.preview.band .caption {
+  font-size: 6.6cqw;
+}

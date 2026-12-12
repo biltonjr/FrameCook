@@ -20,6 +20,7 @@ export const edit = z.object({
   end: us,
   x: z.number().min(0).max(100),
   overlay: overlayId.optional(),
+  captionBand: z.boolean().optional(),
   wordWindow: z.union([z.literal(1), z.literal(2), z.literal(4)]).optional(),
   zoom: z.number().int().min(100).max(130).optional(),
   holdAt: us.optional(),

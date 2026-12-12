@@ -6,6 +6,7 @@ export interface Edit {
   x: number
   wordWindow?: 1 | 2 | 4
   overlay?: string
+  captionBand?: boolean
   zoom?: number
   holdAt?: number
   shots?: { at: number; x: number; smooth?: boolean }[]
