@@ -1,3 +1,5 @@
+import { audit } from './audit.ts'
+import type { Job } from './model.ts'
 import { alignClip } from './align.ts'
 import { registerOverlay } from './server/overlay.ts'
 import { review } from './review.ts'
@@ -46,10 +48,16 @@ async function main() {
         'review ID INDEX',
         'edit ID FILE_OR_STDIN_DASH',
         'render ID VERSION INDEX',
+        'audit JOB_ID',
         'jobs',
       ],
     }
   if (!/^[\da-f-]{36}$/.test(id)) throw Error('INVALID_ID')
+  if (op === 'audit') {
+    const job = (await request('jobs')).find((j: Job) => j.id === id)
+    if (!job) throw Error('NOT_FOUND')
+    return audit(job)
+  }
   const path = 'projects/' + id
   if (op === 'get') return request(path + (arg ? '?version=' + Number(arg) : ''))
   if (op === 'render')
