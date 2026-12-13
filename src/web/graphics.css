@@ -1,0 +1,138 @@
+.graphic-preview svg {
+  width: 100%;
+  height: 100%;
+}
+.graphics-tools {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+.graphics-tools .engine button {
+  min-width: 0;
+}
+.engine svg,
+.scrub-title svg {
+  width: 15px;
+  height: 15px;
+}
+.template-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.template-list button {
+  display: grid;
+  background: #15171c;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  padding: 10px 4px;
+  gap: 7px;
+}
+.template-list button[aria-pressed='true'] {
+  border-color: var(--mint);
+  box-shadow: inset 0 -2px 0 var(--mint);
+}
+.type-sample {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -1.2px;
+  position: relative;
+  justify-self: center;
+}
+.type-sample.sample-marker::after {
+  content: '';
+  height: 5px;
+  position: absolute;
+  top: 90%;
+  left: -3px;
+  right: -3px;
+  border-radius: 50%;
+  border-top: 3px solid var(--gold);
+  transform: rotate(-4deg);
+}
+.type-sample.sample-impact {
+  background: #c1fa52;
+  line-height: 1.1;
+  align-self: center;
+  color: #14161b;
+  padding: 1px 4px;
+  transform: skewX(-10deg);
+  font-size: 20px;
+}
+.type-sample.sample-editorial {
+  font-size: 19px;
+  border-left: 3px solid var(--mint);
+  padding-left: 6px;
+  align-self: center;
+  color: var(--mint);
+}
+.graphics-tools .swatches {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+}
+.swatches button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+}
+.swatches button[aria-pressed='true'] {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.swatches input[type='color'] {
+  padding: 1px;
+  width: 32px;
+  height: 28px;
+  cursor: pointer;
+}
+.accent-field {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.accent-field label {
+  min-width: 0;
+}
+.accent-field select {
+  background: #15171c;
+  appearance: auto;
+  color: var(--ink);
+  font-size: 13px;
+  border: 1px solid var(--line);
+  padding: 8px;
+  margin-top: 6px;
+}
+.accent-field .match-captions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.accent-field input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--mint);
+  cursor: pointer;
+}
+.scrub-title {
+  background: #14161b;
+  border-radius: 7px;
+  padding: 10px 9px 3px;
+}
+.scrub-title output {
+  font: 12px var(--mono);
+  color: var(--mint);
+}
+.scrub-title button {
+  padding: 8px 5px;
+}
+.scrub-title input[type='range']:not(.scrub) {
+  accent-color: var(--mint);
+}
+.missing-renderer {
+  color: var(--gold);
+}

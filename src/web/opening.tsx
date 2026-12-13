@@ -1,3 +1,4 @@
+import { GraphicsPanel } from './graphics.tsx'
 import { defaultLevel, hookSounds } from '../sound.ts'
 import { EyeOff, RotateCcw, Type } from 'lucide-react'
 import type { Edit } from '../model.ts'
@@ -10,9 +11,11 @@ interface Props {
   t: Translate
   change: (patch: Partial<Edit>) => void
   replay: () => void
+  elapsed: number
+  seek: (frame: number) => void
   children: React.ReactNode
 }
-export function Opening({ clip, t, change, replay, children }: Props) {
+export function Opening({ clip, t, change, replay, children, elapsed, seek }: Props) {
   const style = clip.hookStyle ?? 'classic'
   const names = {
     classic: t('Clásico', 'Classic'),
@@ -81,7 +84,14 @@ export function Opening({ clip, t, change, replay, children }: Props) {
             maxLength={80}
             value={clip.hook}
             placeholder={t('Añade una frase breve', 'Add a short line')}
-            onChange={(e) => change({ hook: e.target.value })}
+            onChange={(e) =>
+              change({
+                hook: e.target.value,
+                ...(clip.graphics?.focus !== undefined
+                  ? { graphics: { ...clip.graphics, focus: undefined } }
+                  : {}),
+              })
+            }
           />
           {style === 'split' && (
             <small>
@@ -91,28 +101,31 @@ export function Opening({ clip, t, change, replay, children }: Props) {
               )}
             </small>
           )}
-          <div className="hook-motion">
-            <b>{t('Entrada del texto', 'Text entrance')}</b>
-            <div
-              className="choices"
-              role="group"
-              aria-label={t('Entrada del texto', 'Text entrance')}
-            >
-              {hookMotions.map((mode) => {
-                const active = mode === (clip.hookMotion ?? 'still')
-                return (
-                  <button
-                    key={mode}
-                    aria-pressed={active}
-                    className={active ? 'chosen' : ''}
-                    onClick={() => change({ hookMotion: mode })}
-                  >
-                    {motions[mode]}
-                  </button>
-                )
-              })}
+          <GraphicsPanel {...{ clip, t, change, elapsed, seek }} />
+          {!clip.graphics && (
+            <div className="hook-motion">
+              <b>{t('Entrada del texto', 'Text entrance')}</b>
+              <div
+                className="choices"
+                role="group"
+                aria-label={t('Entrada del texto', 'Text entrance')}
+              >
+                {hookMotions.map((mode) => {
+                  const active = mode === (clip.hookMotion ?? 'still')
+                  return (
+                    <button
+                      key={mode}
+                      aria-pressed={active}
+                      className={active ? 'chosen' : ''}
+                      onClick={() => change({ hookMotion: mode })}
+                    >
+                      {motions[mode]}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
-          </div>
+          )}
           <label>
             {t('Duración', 'Duration')} · {duration / SECOND} s
             <input

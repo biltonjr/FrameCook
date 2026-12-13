@@ -1,3 +1,5 @@
+import { GraphicPreview, titleTime } from './graphics.tsx'
+import { captionColor, graphicPlan } from '../graphics.ts'
 import { CopyEditor } from './delivery.tsx'
 import { MusicPanel } from './music.tsx'
 import { useHookAudio } from './sound.ts'
@@ -97,6 +99,18 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
     ) {
       vid.current?.pause()
       seek(clip.start)
+    }
+    if ('graphics' in patch) {
+      const plan = graphicPlan({ ...clip, ...patch })
+      if (plan) {
+        const focus = patch.graphics?.focus
+        const phrase =
+          focus !== undefined && focus >= plan.phrases[0].words.length
+            ? plan.phrases.at(-1)!
+            : plan.phrases[0]
+        vid.current?.pause()
+        seek(clip.start + titleTime(phrase.from + Math.floor((phrase.to - phrase.from) * 0.75)))
+      }
     }
     change(patch)
   }
@@ -420,19 +434,35 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
                       }}
                     />
                   )}
-                  {opening && (
-                    <b
-                      className={'hook ' + opening.look}
-                      style={hookFrame(clip, opening, at - clip.start)}
-                    >
-                      <span>{opening.text}</span>
-                    </b>
+                  {clip.graphics ? (
+                    <GraphicPreview clip={clip} elapsed={at - clip.start} />
+                  ) : (
+                    opening && (
+                      <b
+                        className={'hook ' + opening.look}
+                        style={hookFrame(clip, opening, at - clip.start)}
+                      >
+                        <span>{opening.text}</span>
+                      </b>
+                    )
                   )}
                   {clip.style !== 'off' && (
-                    <b className={'caption ' + clip.style} style={{ bottom: clip.position + '%' }}>
+                    <b
+                      className={'caption ' + clip.style}
+                      style={{
+                        bottom: clip.position + '%',
+                        color: clip.style === 'gold' ? captionColor(clip) : undefined,
+                      }}
+                    >
                       {highlighted
                         ? highlighted.words.map((word, i) => (
-                            <span key={i} className={highlighted.active === i ? 'gold' : 'white'}>
+                            <span
+                              key={i}
+                              style={{
+                                color: i === highlighted.active ? captionColor(clip) : undefined,
+                              }}
+                              className={highlighted.active === i ? 'gold' : 'white'}
+                            >
                               {i ? ' ' : ''}
                               {word}
                             </span>
@@ -730,7 +760,18 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
               </button>
             </div>
           </section>
-          <Opening clip={clip} t={t} change={changeOpening} replay={replayOpening}>
+          <Opening
+            clip={clip}
+            t={t}
+            change={changeOpening}
+            replay={replayOpening}
+            elapsed={at - clip.start}
+            seek={(frame) => {
+              vid.current?.pause()
+              source(false)
+              seek(clip.start + titleTime(frame))
+            }}
+          >
             <SpokenOpening
               key={[idx, clip.start, clip.end].join('-')}
               t={t}

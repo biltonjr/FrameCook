@@ -448,18 +448,37 @@ function App() {
                             </a>
                           ))}
                           <small>{j.encoder}</small>
+                          {j.motion && (
+                            <small>
+                              {j.motion === 'cached' ? t('Caché', 'Cached') : 'Remotion'}
+                            </small>
+                          )}
                         </div>
                       ) : j.status === 'failed' ? (
                         <p>
-                          {t(
-                            'Error de exportación. Revisa FFmpeg y vuelve a intentarlo.',
-                            'Export failed. Check FFmpeg and try again.',
-                          )}
+                          {j.error === 'MOTION_UNAVAILABLE'
+                            ? t(
+                                'Falta Remotion o Chromium. Elige Básico en Gancho o instala el módulo.',
+                                'Missing Remotion or Chromium. Choose Basic under Hook or set up the module.',
+                              )
+                            : j.error === 'MOTION_FAILED'
+                              ? t(
+                                  'Falló la animación. Reintenta o elige Básico en Gancho.',
+                                  'Animation failed. Retry or choose Basic under Hook.',
+                                )
+                              : t(
+                                  'Error de exportación. Revisa FFmpeg y vuelve a intentarlo.',
+                                  'Export failed. Check FFmpeg and try again.',
+                                )}
                         </p>
                       ) : (
                         <div className="row">
                           <progress value={j.progress} max={100} />
-                          {j.status === 'waiting' ? t('En cola', 'Queued') : j.progress + '%'}
+                          {j.status === 'waiting'
+                            ? t('En cola', 'Queued')
+                            : j.motion === 'animating'
+                              ? t('Animando…', 'Animating…')
+                              : j.progress + '%'}
                         </div>
                       )}
                     </article>

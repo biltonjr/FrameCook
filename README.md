@@ -89,6 +89,8 @@ A clip can store a `music` object with `track` (library ID), `enabled`, `start` 
 
 For independent word reveals and custom colors, install the [optional Remotion renderer](motion/README.md) and review its license. Run `npm run motion:setup` from the checkout after installing the main packages. The lightweight title path remains the default. Preview and export use the same 30 fps title clock.
 
+In Studio, open **Hook → Remotion** and choose Marker for a hand-drawn underline, Impact for bold angled lettering or Editorial for line reveals. Choose the emphasis word, accent, caption matching and entrance speed. Use the frame controls to inspect an entrance or replay the opening with sound. Two beats splits the animation at a line break. Choose Basic to return to the lightweight renderer. The export queue indicates when it reuses a cached animation.
+
 On a clip, set `graphics` to an object such as `{"template":"marker","color":"#ffd364","pace":1,"matchCaptions":true,"focus":1}`. Choose `marker`, `impact` or `editorial`. The optional focus is a zero-based word index across the full title. Each phrase without the specified word emphasizes its last word. Pace accepts 0.6–1.6 and controls entrance speed within the existing title duration. Matching uses the accent for gold subtitles or active karaoke words. Omit `graphics` for the original renderer.
 
 ### Basic controls
