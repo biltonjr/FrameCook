@@ -47,7 +47,7 @@ import { overlayRoles, overlayStatus } from '../campaign.ts'
 import { layouts, platforms, safeAreaWarnings, safeZone } from '../layout.ts'
 import { cueGaps, cueSource, highlights, nudgeWordStart, type TimingSource } from '../captions.ts'
 import { clock, SECOND } from '../time.ts'
-import { panAt, shotAt, type Edit, type Project } from '../model.ts'
+import { layoutAt, panAt, shotAt, splitXAt, type Edit, type Project } from '../model.ts'
 import { Timeline, type Translate } from './timeline.tsx'
 
 interface Props {
@@ -350,7 +350,8 @@ export function Editor({
   const effect = highlighted && wordEffect(playback, highlighted)
   const zoom = clip.zoom ?? 100
   const [preset, setPreset] = useState(() => localStorage.getItem('caption-look'))
-  const layout = clip.layout ?? 'fill'
+  const layout = layoutAt(clip, at)
+  const currentSplitX = splitXAt(clip, at)
   const safe = clip.safePlatform ? safeZone(clip.safePlatform) : undefined
   const safeWarnings = safeAreaWarnings(clip)
   useEffect(() => {
@@ -736,7 +737,7 @@ export function Editor({
                     playsInline
                     muted
                     aria-hidden="true"
-                    style={{ objectPosition: (clip.splitX ?? 75) + '% center' }}
+                    style={{ objectPosition: currentSplitX + '% center' }}
                   />
                 )}
                 {clip.holdAt !== undefined && (
@@ -984,10 +985,28 @@ export function Editor({
                   aria-pressed={layout === mode}
                   className={layout === mode ? 'chosen' : ''}
                   onClick={() =>
-                    change({
-                      layout: mode === 'fill' ? undefined : mode,
-                      ...(mode === 'split' && clip.splitX === undefined ? { splitX: 75 } : {}),
-                    })
+                    change(
+                      shot
+                        ? {
+                            shots: clip.shots!.map((s) =>
+                              s === shot
+                                ? {
+                                    ...s,
+                                    layout: mode,
+                                    ...(mode === 'split' && s.splitX === undefined
+                                      ? { splitX: currentSplitX }
+                                      : {}),
+                                  }
+                                : s,
+                            ),
+                          }
+                        : {
+                            layout: mode === 'fill' ? undefined : mode,
+                            ...(mode === 'split' && clip.splitX === undefined
+                              ? { splitX: 75 }
+                              : {}),
+                          },
+                    )
                   }
                 >
                   {mode === 'fill'
@@ -1022,12 +1041,19 @@ export function Editor({
             />
             {layout === 'split' && (
               <label>
-                {t('Plano inferior', 'Bottom pane')} · {clip.splitX ?? 75}%
+                {t('Plano inferior', 'Bottom pane')} · {currentSplitX}%
                 <input
                   type="range"
                   aria-label={t('Plano inferior', 'Bottom pane')}
-                  value={clip.splitX ?? 75}
-                  onChange={(e) => change({ splitX: +e.target.value })}
+                  value={currentSplitX}
+                  onChange={(e) => {
+                    const splitX = +e.target.value
+                    change(
+                      shot
+                        ? { shots: clip.shots!.map((s) => (s === shot ? { ...s, splitX } : s)) }
+                        : { splitX },
+                    )
+                  }}
                 />
               </label>
             )}
@@ -1113,6 +1139,38 @@ export function Editor({
                 {(clip.shots?.filter((s) => !s.smooth).length ?? 0) + 1} {t('planos', 'shots')}
               </small>
             </div>
+            {!!clip.shots?.filter((s) => !s.smooth).length && (
+              <div className="shot-pills">
+                <button className={!shot ? 'chosen' : ''} onClick={() => seek(segs[0].start)}>
+                  {clock(0, true)} ·{' '}
+                  {(clip.layout ?? 'fill') === 'split'
+                    ? t('Dividida', 'Split')
+                    : (clip.layout ?? 'fill') === 'fit'
+                      ? t('Ancho', 'Fit')
+                      : t('Vertical', 'Fill')}
+                </button>
+                {clip.shots
+                  .filter((s) => !s.smooth)
+                  .map((s) => {
+                    const m = s.layout ?? layoutAt(clip, s.at)
+                    const out = sourceToOutput(clip, s.at)
+                    return (
+                      <button
+                        key={s.at}
+                        className={shot === s ? 'chosen' : ''}
+                        onClick={() => seek(s.at)}
+                      >
+                        {clock(out ?? s.at - clip.start, true)} ·{' '}
+                        {m === 'split'
+                          ? t('Dividida', 'Split')
+                          : m === 'fit'
+                            ? t('Ancho', 'Fit')
+                            : t('Vertical', 'Fill')}
+                      </button>
+                    )
+                  })}
+              </div>
+            )}
           </section>
           <StyleLibrary
             cues={p.cues}

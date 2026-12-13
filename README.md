@@ -59,10 +59,14 @@ npm run --silent fc -- import /path/to/interview.mp4
 npm run --silent fc -- captions ID /path/to/interview.srt
 npm run --silent fc -- context ID
 npm run --silent fc -- review ID 0
+npm run --silent fc -- frames ID 0 6
+npm run --silent fc -- tighten ID 0
 npm run --silent fc -- post ID 0 shorts
 npm run --silent fc -- analyze ID 0
 npm run --silent fc -- get ID VERSION
 npm run --silent fc -- render ID VERSION 0
+npm run --silent fc -- audit JOB_ID
+npm run --silent fc -- safe-sheet JOB_ID tiktok
 npm run --silent fc -- jobs
 ```
 

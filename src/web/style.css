@@ -457,6 +457,22 @@ input[type='range']:not(.scrub) {
 .shot svg {
   width: 14px;
 }
+.shot-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.shot-pills button {
+  padding: 4px 8px;
+  font: 11px var(--mono);
+  border: 1px solid var(--line);
+  color: var(--dim);
+}
+.shot-pills button.chosen {
+  color: var(--ink);
+  border-color: var(--mint);
+}
 .choices {
   gap: 5px;
 }

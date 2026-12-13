@@ -127,6 +127,30 @@ export function ShotReview({
                 : t('Aplicar encuadres', 'Apply framing')}
             </button>
           )}
+          {plan.speakerShots?.length ? (
+            <button
+              className="apply"
+              onClick={() => {
+                const [first, ...rest] = plan.speakerShots!
+                change({
+                  x: first.x,
+                  layout: first.layout === 'fill' ? undefined : first.layout,
+                  ...(first.splitX !== undefined ? { splitX: first.splitX } : {}),
+                  shots: rest.length
+                    ? rest.map(({ at, x, layout, splitX }) => ({
+                        at,
+                        x,
+                        layout,
+                        ...(splitX !== undefined ? { splitX } : {}),
+                      }))
+                    : undefined,
+                })
+              }}
+            >
+              {t('Seguir al hablante activo', 'Follow active speaker')} · {plan.speakerShots.length}{' '}
+              {t('planos', 'shots')}
+            </button>
+          ) : null}
           {plan.recommendedLayout && plan.recommendedLayout !== (clip.layout ?? 'fill') && (
             <button
               className="apply"

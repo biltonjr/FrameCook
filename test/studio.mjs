@@ -600,6 +600,15 @@ try {
   await overlayPage.waitForFunction(() => document.querySelector('.save').disabled)
   await overlayPage.locator('.seg-tighten').click()
   await overlayPage.locator('.seg-note, .seg-proposal').first().waitFor()
+  // Per-shot dynamic layout switch: keep opening as Split, switch a later shot to Vertical.
+  await overlayPage.locator('.phrase').nth(2).click()
+  await overlayPage.getByRole('button', { name: 'New shot' }).click()
+  await overlayPage.locator('.layout-choices').getByRole('button', { name: 'Vertical' }).click()
+  assert.equal(await overlayPage.locator('.picture.split-view').count(), 0)
+  await overlayPage.locator('.shot-pills button').first().click()
+  await overlayPage.locator('.picture.split-view').waitFor()
+  await overlayPage.locator('.save').click()
+  await overlayPage.waitForFunction(() => document.querySelector('.save').disabled)
   await overlayPage.setViewportSize({ width: 390, height: 820 })
   assert.equal(
     await overlayPage.evaluate(() => document.body.scrollWidth <= window.innerWidth),
