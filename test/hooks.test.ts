@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { hookSpans, hookTop } from '../src/hooks.ts'
+import { hookFrame, hookSpans, hookTop } from '../src/hooks.ts'
 import { subtitles } from '../src/server/media.ts'
 import { edit } from '../src/server/store.ts'
 import type { Edit } from '../src/model.ts'
@@ -61,4 +61,23 @@ test('accept saved controls and reject unsupported hook settings', () => {
     { hookTop: 41 },
   ])
     assert.equal(edit.safeParse({ ...clip, ...field }).success, false)
+})
+test('entrances run on each phrase clock and finish before a short phrase expires', () => {
+  const c: Edit = {
+    ...clip,
+    hookMotion: 'rise',
+    hookStyle: 'split',
+    hookDuration: 500000,
+    hookTop: 10,
+  }
+  const [first, second] = hookSpans(c)
+  assert.deepEqual(hookFrame(c, first, 0), hookFrame(c, second, 250000))
+  assert.equal(hookFrame(c, second, 334000).top, '10%')
+  assert.ok(subtitles(c, []).includes('\\move(540,236,540,192,0,83)'))
+  const fade: Edit = { ...c, hookMotion: 'fade' }
+  assert.ok(hookFrame(fade, first, 0).opacity < 0.5)
+  assert.equal(hookFrame(fade, first, 83000).opacity, 1)
+  assert.ok(subtitles(fade, []).includes('\\alpha&Ha8&\\t(0,83,\\alpha&H00&)'))
+  assert.ok(subtitles({ ...c, hookMotion: 'pop' }, []).includes('\\fscx90\\fscy90'))
+  assert.equal(edit.safeParse({ ...c, hookMotion: 'bounce' }).success, false)
 })

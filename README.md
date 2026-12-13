@@ -75,6 +75,8 @@ Set a clip's `hook` text and optional `hookStyle` via `edit`. Choose `classic` (
 
 `hookDuration` is in microseconds, from 500000 through 5000000, default 3000000. A shorter clip limits the visible duration. `hookTop` sets the inset from the top as a percentage from 3 through 40. Omit it for automatic placement. The `openingTitle` field in `review` lists the visible phrases and their clip-relative times. Title styles leave speech and clip boundaries unchanged.
 
+Use **Text entrance** to animate each phrase independently. The optional `hookMotion` is `still` (default), `fade`, `rise` or `pop`. The effect runs for up to 210 ms and at most one third of each phrase. Scrubbing, pausing and replaying use the clip clock.
+
 ## Transcribe long recordings in blocks
 
 ```sh

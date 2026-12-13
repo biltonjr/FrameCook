@@ -42,3 +42,28 @@ export function hookSpans(clip: Edit) {
       }) as const,
   )
 }
+
+// All motion runs from the current phrase, including after a seek or a split.
+export const hookMotions = ['still', 'fade', 'rise', 'pop'] as const
+type Phrase = Pick<Edit, 'start' | 'end'>
+export function hookMotion(clip: Edit, phrase: Phrase) {
+  const kind = clip.hookMotion ?? 'still'
+  const ms = Math.min(210, Math.floor((phrase.end - phrase.start) / 3000))
+  return {
+    ms,
+    scale: kind === 'pop' ? 90 : 100,
+    shift: kind === 'rise' ? 44 : 0,
+    alpha: kind === 'fade' ? 168 : 0,
+  }
+}
+
+export function hookFrame(clip: Edit, phrase: Phrase, elapsed: number) {
+  const { ms, scale, shift, alpha } = hookMotion(clip, phrase)
+  const left = 1 - Math.min(1, Math.max(0, (elapsed - phrase.start) / (ms * 1000)))
+  return {
+    top: (hookTop(clip) + shift * left) / 19.2 + '%',
+    opacity: 1 - (alpha / 255) * left,
+    transform: 'scale(' + (1 - ((100 - scale) * left) / 100) + ')',
+    transformOrigin: 'center top',
+  }
+}

@@ -1,6 +1,6 @@
 import { EyeOff, RotateCcw, Type } from 'lucide-react'
 import type { Edit } from '../model.ts'
-import { hookDefault, hookStyles, hookTop } from '../hooks.ts'
+import { hookMotions, hookDefault, hookStyles, hookTop } from '../hooks.ts'
 import { SECOND } from '../time.ts'
 import type { Translate } from './timeline.tsx'
 
@@ -17,6 +17,12 @@ export function Opening({ clip, t, change, replay }: Props) {
     card: t('Cartela', 'Card'),
     split: t('Dos tiempos', 'Two beats'),
     off: t('Sin título', 'No title'),
+  }
+  const motions = {
+    still: t('Fijo', 'Still'),
+    fade: t('Fundido', 'Fade'),
+    rise: t('Subir', 'Rise'),
+    pop: t('Pulso', 'Pop'),
   }
   const duration = clip.hookDuration ?? hookDefault
   const top = clip.hookTop ?? Math.round(hookTop(clip) / 19.2)
@@ -82,6 +88,28 @@ export function Opening({ clip, t, change, replay }: Props) {
               )}
             </small>
           )}
+          <div className="hook-motion">
+            <b>{t('Entrada del texto', 'Text entrance')}</b>
+            <div
+              className="choices"
+              role="group"
+              aria-label={t('Entrada del texto', 'Text entrance')}
+            >
+              {hookMotions.map((mode) => {
+                const active = mode === (clip.hookMotion ?? 'still')
+                return (
+                  <button
+                    key={mode}
+                    aria-pressed={active}
+                    className={active ? 'chosen' : ''}
+                    onClick={() => change({ hookMotion: mode })}
+                  >
+                    {motions[mode]}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
           <label>
             {t('Duración', 'Duration')} · {duration / SECOND} s
             <input

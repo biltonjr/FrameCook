@@ -1,4 +1,4 @@
-import { hookSpans, hookTop } from '../hooks.ts'
+import { hookMotion, hookSpans, hookTop } from '../hooks.ts'
 import { spawn, execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { existsSync } from 'node:fs'
@@ -51,6 +51,15 @@ function assTime(us: number) {
 function plain(s: string) {
   return s.replaceAll('\\', '＼').replaceAll('{', '｛').replaceAll('}', '｝').replace(/\s+/g, ' ')
 }
+function hookTags(clip: Edit, span: { start: number; end: number }) {
+  const { ms, shift, scale, alpha } = hookMotion(clip, span)
+  const y = hookTop(clip)
+  if (shift) return `{\\move(540,${y + shift},540,${y},0,${ms})}`
+  if (alpha) return `{\\alpha&H${alpha.toString(16)}&\\t(0,${ms},\\alpha&H00&)}`
+  if (scale !== 100) return `{\\fscx${scale}\\fscy${scale}\\t(0,${ms},\\fscx100\\fscy100)}`
+  return ''
+}
+
 export function subtitles(clip: Edit, cues: Cue[]) {
   const ink = clip.style === 'gold' ? '&H0064D6FF' : '&H00FFFFFF'
   const lines = [
@@ -113,7 +122,7 @@ export function subtitles(clip: Edit, cues: Cue[]) {
         0,
         0,
         '',
-        accent + plain(span.text),
+        accent + hookTags(clip, span) + plain(span.text),
       ].join(','),
     )
   }

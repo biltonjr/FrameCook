@@ -1,5 +1,5 @@
 import { Opening } from './opening.tsx'
-import { hookSpans, hookTop, hookDefault } from '../hooks.ts'
+import { hookSpans, hookFrame, hookDefault } from '../hooks.ts'
 import { ShotReview } from './assistant.tsx'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -81,6 +81,7 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
     source(false)
     if (
       patch.hookStyle !== undefined ||
+      patch.hookMotion !== undefined ||
       elapsed < 0 ||
       at >= clip.end ||
       elapsed >= (patch.hookDuration ?? clip.hookDuration ?? hookDefault)
@@ -410,7 +411,7 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
                   {opening && (
                     <b
                       className={'hook ' + opening.look}
-                      style={{ top: hookTop(clip) / 19.2 + '%' }}
+                      style={hookFrame(clip, opening, at - clip.start)}
                     >
                       <span>{opening.text}</span>
                     </b>

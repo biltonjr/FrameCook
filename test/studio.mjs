@@ -84,11 +84,15 @@ try {
   await style('Sin título').click()
   assert.equal(await page.locator('.hook').count(), 0)
   await style('Dos tiempos').click()
+  await style('Subir').click()
+  assert.equal(await page.locator('.hook').evaluate((el) => parseFloat(el.style.top) > 5), true)
   assert.equal(await page.locator('.hook').innerText(), '¿Hay demanda?')
   await opening.locator('input').first().press('ArrowLeft')
+  await style('Fijo').click()
   await page.locator('#hook-top').press('End')
   assert.equal(await page.locator('.hook').evaluate((e) => e.style.top), '40%')
   await style('Restablecer').click()
+  await style('Pulso').click()
   await page.locator('.scan').click()
   if (existsSync('.framecook-tools/yunet.onnx')) {
     await page.locator('.report .view').first().waitFor()
@@ -106,12 +110,14 @@ try {
   await page.locator('.preview.band').waitFor()
   assert.equal(await page.locator('.window .chosen').innerText(), '2')
   assert.equal(await page.locator('.caption').innerText(), 'Una')
+  assert.equal(await style('Pulso').getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.locator('.hook').evaluate((el) => el.style.transform), 'scale(0.9)')
   await page.locator('.play').click()
   await page.waitForFunction(() => document.querySelector('video').currentTime > 0.1)
   await page.locator('.play').click()
   assert.equal(
     await opening
-      .locator('.chosen')
+      .locator('.hook-choices .chosen')
       .innerText()
       .then((v) => v.endsWith('Dos tiempos')),
     true,
@@ -139,6 +145,8 @@ try {
   await page.locator('.lang').click()
   await page.getByText('Transcript', { exact: true }).waitFor()
   await style('Card').click()
+  await style('Fade').click()
+  assert.equal(await page.locator('.hook').evaluate((el) => parseFloat(el.style.opacity) < 1), true)
   await page.locator('.hook.card').waitFor()
   await style('Replay opening').click()
   await page.waitForFunction(() => document.querySelector('video').currentTime > 0.05)

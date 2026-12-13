@@ -1,4 +1,4 @@
-import type { hookStyles } from './hooks.ts'
+import type { hookMotions, hookStyles } from './hooks.ts'
 import type { Cue } from './captions.ts'
 export interface Edit {
   title: string
@@ -14,6 +14,7 @@ export interface Edit {
   style: 'gold' | 'white' | 'karaoke' | 'off'
   position: number
   hook: string
+  hookMotion?: (typeof hookMotions)[number]
   hookStyle?: (typeof hookStyles)[number]
   hookDuration?: number
   hookTop?: number

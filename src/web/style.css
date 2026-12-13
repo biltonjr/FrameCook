@@ -995,3 +995,11 @@ progress {
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
+.hook-motion b {
+  font-weight: 600;
+  color: #b7bcc9;
+  font-size: 13px;
+}
+.hook-motion .choices {
+  margin-top: 8px;
+}
