@@ -3,6 +3,11 @@ import { test } from 'node:test'
 import { accentSamples, soundAt } from '../src/sound.ts'
 import { edit } from '../src/server/store.ts'
 import type { Edit } from '../src/model.ts'
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { probe, render } from '../src/server/media.ts'
 const clip: Edit = {
   title: 'Cut',
   start: 1e6,
@@ -27,4 +32,51 @@ test('a single local accent follows the visible reveal and respects the configur
     assert.equal(soundAt({ ...opts, hookStyle: 'classic' }), 40000)
   }
   assert.equal(edit.safeParse({ ...clip, hookLevel: -5 }).success, false)
+})
+
+test('mixing a tap keeps stereo and the effect lands in the second beat', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'fc-accent-'))
+  try {
+    const source = join(dir, 'input.mp4')
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=size=160x90:duration=1:r=10',
+      '-f',
+      'lavfi',
+      '-i',
+      'anullsrc=cl=stereo:r=48000:d=1',
+      '-c:v',
+      'libx264',
+      '-c:a',
+      'aac',
+      source,
+    ])
+    await render(source, dir, { ...clip, start: 0, end: 1000000, hookSound: 'tap' }, [], () => {})
+    const file = join(dir, 'clip.mp4')
+    assert.equal((await probe(file)).channels, 2)
+    const pcm = execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-i',
+      file,
+      '-ar',
+      '8000',
+      '-ac',
+      '1',
+      '-f',
+      's16le',
+      '-',
+    ])
+    assert.equal(
+      pcm.subarray(0, 7200).every((v) => v === 0),
+      true,
+    )
+    assert.ok(pcm.subarray(8640, 9600).some((v) => v > 10))
+  } finally {
+    await rm(dir, { force: true, recursive: true })
+  }
 })

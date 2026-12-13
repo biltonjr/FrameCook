@@ -22,7 +22,7 @@ export async function probe(path: string) {
       'error',
       ...restrict,
       '-show_entries',
-      'format=duration:stream=codec_type,width,height,codec_name,sample_aspect_ratio:stream_side_data=rotation',
+      'format=duration:stream=codec_type,width,height,codec_name,channels,sample_aspect_ratio:stream_side_data=rotation',
       '-of',
       'json',
       path,
@@ -43,6 +43,7 @@ export async function probe(path: string) {
     codec: video.codec_name,
     sar: video.sample_aspect_ratio,
     audio: audio?.codec_name,
+    channels: Number(audio?.channels) || 1,
   }
 }
 
@@ -226,7 +227,9 @@ export async function render(
     : input.audio
       ? [
           '-filter_complex',
-          '[0:a:0][1:a:0]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=0:latency=1[mixed]',
+          // Constrain the effect before amix negotiates its output. A mono effect
+          // can otherwise collapse a stereo interview to a single channel.
+          `[1:a:0]aformat=channel_layouts=${input.channels}c[fx];[0:a:0][fx]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=0:latency=1[mixed]`,
           '-map',
           '[mixed]',
         ]
@@ -299,6 +302,7 @@ export async function render(
         out.sar !== '1:1' ||
         out.codec !== 'h264' ||
         ((input.audio || accent) && out.audio !== 'aac') ||
+        (accent && out.channels !== input.channels) ||
         Math.abs(out.duration - duration) > 200000
       )
         throw Error('INVALID_OUTPUT')
