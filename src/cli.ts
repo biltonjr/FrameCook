@@ -34,6 +34,7 @@ async function main() {
   }
   if (op === 'profiles') return request('profiles')
   if (op === 'projects' || op === 'jobs') return request(op)
+  if (op === 'resume') return request('jobs/resume', 'POST', id ? { project: id } : {})
   if (op === 'overlay' && id) return registerOverlay(id)
   if (op === 'import' && id) {
     const data = new FormData()
@@ -66,6 +67,8 @@ async function main() {
         'deliver ID',
         'deliver ID VERSION INDEX,INDEX',
         'outcomes ID [FILE_OR_STDIN_DASH]',
+        'proxy ID',
+        'resume [ID]',
         'batch ID',
         'batch ID VERSION INDEX,INDEX',
         'profiles',
@@ -87,6 +90,7 @@ async function main() {
       indices: extra.split(',').map(Number),
     })
   }
+  if (op === 'proxy') return request(path + '/proxy', 'POST')
   if (op === 'outcomes') {
     if (!arg) return request(path + '/outcomes')
     return request(

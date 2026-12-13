@@ -19,6 +19,7 @@ import { mkdirSync, statfsSync } from 'node:fs'
 import { rename, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { Store } from './store.ts'
+import { ensureProxy, proxyPath, proxyStatus } from './proxy.ts'
 import { render, probe, waveform, detectEmbeddedText } from './media.ts'
 import { summarizeOutcomes } from '../outcomes.ts'
 import { parseCaptions } from '../captions.ts'
@@ -53,6 +54,7 @@ export function application(home: string, port: number) {
     try {
       update({ status: 'running' })
       const p = store.read(job.project, job.version)
+      let metrics: Job['metrics']
       const encoder = await render(
         source(p.id),
         output(job.id),
@@ -63,8 +65,11 @@ export function application(home: string, port: number) {
         },
         root,
         (motion) => update({ motion }),
+        (m) => {
+          metrics = m
+        },
       )
-      update({ status: 'done', progress: 100, encoder })
+      update({ status: 'done', progress: 100, encoder, metrics })
     } catch (e) {
       console.error(e)
       const code = e instanceof Error ? e.message : ''
@@ -328,6 +333,18 @@ export function application(home: string, port: number) {
     if (end <= start || end > p.duration || end - start > 300e6) throw Error('INVALID_RANGE')
     res.json(await waveform(source(p.id), start, end).catch(() => []))
   })
+  app.get('/api/projects/:id/proxy', async (req, res) => {
+    store.read(req.params.id)
+    res.json(await proxyStatus(root, req.params.id))
+  })
+  app.post('/api/projects/:id/proxy', async (req, res) => {
+    const p = store.read(req.params.id)
+    res.status(201).json(await ensureProxy(root, p.id, source(p.id)))
+  })
+  app.get('/api/projects/:id/proxy/video', (req, res) => {
+    const p = store.read(req.params.id)
+    res.type('video/mp4').sendFile(proxyPath(root, p.id), { dotfiles: 'allow' })
+  })
   app.get('/api/projects/:id/video', (req, res) => {
     const p = store.read(req.params.id)
     res
@@ -437,6 +454,15 @@ export function application(home: string, port: number) {
     res.json(await delivery.inspect(job))
   })
   app.get('/api/jobs', (_, res) => res.json(store.jobs()))
+  app.post('/api/jobs/resume', (req, res) => {
+    const { project } = z.object({ project: z.string().optional() }).parse(req.body ?? {})
+    const resumed = store.resumeFailed(project)
+    if (resumed.length) {
+      signal('jobs')
+      setImmediate(next)
+    }
+    res.json({ resumed })
+  })
   app.post('/api/projects/:id/render', (req, res) => {
     const { version, index } = z
       .object({ version: z.number().int(), index: z.number().int().nonnegative() })

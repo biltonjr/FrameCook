@@ -74,6 +74,14 @@ export interface Job {
   error?: string
   encoder?: string
   motion?: 'animating' | 'cached' | 'rendered'
+  metrics?: {
+    elapsedMs: number
+    diskBytes: number
+    syncDeltaMs?: number
+    cachedSegments?: number
+    totalSegments?: number
+    peakRssKiB?: number
+  }
 }
 export type Summary = Pick<Project, 'id' | 'name' | 'version' | 'duration'>
 

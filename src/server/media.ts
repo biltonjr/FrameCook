@@ -17,10 +17,11 @@ import {
 import { mixAccents, sampleRate } from '../sound.ts'
 import { zoomExpression } from '../zoom.ts'
 import { hookMotion, hookSpans, hookTop } from '../hooks.ts'
+import { createHash } from 'node:crypto'
 import { spawn, execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { existsSync } from 'node:fs'
-import { open, mkdir, writeFile, rename, rm } from 'node:fs/promises'
+import { open, mkdir, writeFile, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { highlights, srt, type Cue } from '../captions.ts'
@@ -38,7 +39,7 @@ export async function probe(path: string) {
       'error',
       ...restrict,
       '-show_entries',
-      'format=duration:stream=codec_type,width,height,codec_name,channels,sample_aspect_ratio:stream_side_data=rotation',
+      'format=duration:stream=codec_type,width,height,codec_name,channels,sample_aspect_ratio,duration:stream_side_data=rotation',
       '-of',
       'json',
       path,
@@ -52,6 +53,8 @@ export async function probe(path: string) {
     throw Error('INVALID_MEDIA')
   const rotate = !!(Number(video.side_data_list?.[0]?.rotation) % 180)
   const audio = streams.find((s: { codec_type: string }) => s.codec_type === 'audio')
+  const videoDur = Number(video.duration)
+  const audioDur = Number(audio?.duration)
   return {
     width: rotate ? video.height : video.width,
     height: rotate ? video.width : video.height,
@@ -60,6 +63,10 @@ export async function probe(path: string) {
     sar: video.sample_aspect_ratio,
     audio: audio?.codec_name,
     channels: Number(audio?.channels) || 1,
+    syncDeltaMs:
+      Number.isFinite(videoDur) && Number.isFinite(audioDur)
+        ? Math.round(Math.abs(videoDur - audioDur) * 1000)
+        : undefined,
   }
 }
 
@@ -195,15 +202,17 @@ export async function render(
   progress: (n: number) => void,
   home = process.env.FRAMECOOK_HOME || '.framecook',
   onMotion: (phase: 'animating' | 'cached' | 'rendered') => void = () => {},
+  onMetrics: (metrics: NonNullable<import('../model.ts').Job['metrics']>) => void = () => {},
 ) {
   const resolved = direct(clip, track)
   if (resolved.marks.some((m) => !m.step.disabled && m.issue)) throw Error('STALE_DIRECTION')
   clip = resolved.edit
   await mkdir(dir, { recursive: true })
+  const started = Date.now()
   try {
     const plan = graphicPlan(clip)
     if (plan) await layer(home, dir, plan, onMotion)
-    return await renderProject(source, dir, clip, track, progress, home)
+    return await renderProject(source, dir, clip, track, progress, home, started, onMetrics)
   } finally {
     for (const i of (clip.inserts ?? []).keys())
       await rm(join(dir, 'insert' + i + '.mp4'), { force: true })
@@ -293,6 +302,8 @@ async function renderProject(
   track: Cue[],
   progress: (n: number) => void,
   home: string,
+  started: number,
+  onMetrics: (metrics: NonNullable<import('../model.ts').Job['metrics']>) => void,
 ) {
   if (clip.overlay) await writeFile(join(dir, 'overlay.png'), await loadOverlay(home, clip.overlay))
   if (clip.brandOverlay)
@@ -379,28 +390,83 @@ async function renderProject(
   if (accents.length) addLayer('accent.pcm', 'f32le', 1)
   const sourceInputs: string[] = []
   const multiAudio: string[] = []
+  let cachedSegments = 0
+  const segCacheFiles: string[] = []
   if (multi) {
+    const srcInfo = await stat(source)
+    const stamp = `${srcInfo.ino}-${srcInfo.size}-${srcInfo.mtimeMs}`
+    const cacheDir = join(home, 'cache', 'segments')
+    await mkdir(cacheDir, { recursive: true, mode: 0o700 })
+    let cursor = 0,
+      prevFrame = 0
     for (const [i, s] of segs.entries()) {
       const sec = (s.end - s.start) / SECOND
-      sourceInputs.push(
-        ...restrict,
-        '-ss',
-        String(s.start / SECOND),
-        '-t',
-        String(sec + 0.1),
-        '-i',
-        source,
-      )
-      if (input.audio) {
-        const fade = Math.min(0.004, sec / 4)
-        multiAudio.push(
-          `[${i}:a:0]aresample=48000:first_pts=0,apad,atrim=duration=${sec},asetpts=N/SR/TB,afade=t=in:d=${fade},afade=t=out:st=${Math.max(0, sec - fade)}:d=${fade}[a${i}]`,
+      cursor += s.end - s.start
+      const nextFrame = (i === segs.length - 1 ? Math.ceil : Math.round)((cursor * 30) / SECOND)
+      const frames = Math.max(1, nextFrame - prevFrame)
+      prevFrame = nextFrame
+      const chain = cropChain(segmentClip(clip, s), picture, input.width, input.height, 0)
+      const key = createHash('sha256')
+        .update(
+          JSON.stringify([stamp, s.start, s.end, frames, chain, !!input.audio, input.channels]),
         )
+        .digest('hex')
+      const cached = join(cacheDir, key + '.mkv')
+      if (existsSync(cached)) {
+        cachedSegments++
+      } else {
+        const tmp = join(cacheDir, '.' + key + '.mkv')
+        const fade = Math.min(0.004, sec / 4)
+        const af = `[0:a:0]aresample=48000:first_pts=0,apad,atrim=duration=${sec},asetpts=N/SR/TB,afade=t=in:d=${fade},afade=t=out:st=${Math.max(0, sec - fade)}:d=${fade}[a0]`
+        const vf = `[0:v:0]${chain},setpts=PTS-STARTPTS,fps=30,tpad=stop_mode=clone:stop_duration=0.2,trim=end_frame=${frames},setpts=PTS-STARTPTS[v0]`
+        await run(
+          'ffmpeg',
+          [
+            '-v',
+            'error',
+            '-y',
+            '-nostdin',
+            '-threads',
+            '2',
+            '-filter_threads',
+            '2',
+            ...restrict,
+            '-ss',
+            String(s.start / SECOND),
+            '-t',
+            String(sec + 0.1),
+            '-i',
+            source,
+            '-filter_complex',
+            input.audio ? vf + ';' + af : vf,
+            '-map',
+            '[v0]',
+            ...(input.audio ? ['-map', '[a0]'] : []),
+            '-c:v',
+            'libx264',
+            '-preset',
+            'veryfast',
+            '-crf',
+            '16',
+            '-pix_fmt',
+            'yuv420p',
+            '-r',
+            '30',
+            ...(input.audio ? ['-c:a', 'pcm_s16le', '-ar', '48000'] : []),
+            '-map_metadata',
+            '-1',
+            tmp,
+          ],
+          { timeout: 300000 },
+        )
+        await rename(tmp, cached)
       }
+      segCacheFiles.push(cached)
+      sourceInputs.push(...restrict, '-i', cached)
     }
     if (input.audio) {
       multiAudio.push(
-        `${segs.map((_, i) => `[a${i}]`).join('')}concat=n=${segs.length}:v=0:a=1[srca]`,
+        `${segs.map((_, i) => `[${i}:a:0]`).join('')}concat=n=${segs.length}:v=0:a=1[srca]`,
       )
     }
   } else {
@@ -431,21 +497,9 @@ async function renderProject(
     try {
       const graphArgs: string[] = []
       if (multi) {
-        const vFilters: string[] = []
-        let cursor = 0,
-          prevFrame = 0
-        for (const [i, s] of segs.entries()) {
-          cursor += s.end - s.start
-          const nextFrame = (i === segs.length - 1 ? Math.ceil : Math.round)((cursor * 30) / SECOND)
-          const frames = Math.max(1, nextFrame - prevFrame)
-          vFilters.push(
-            `[${i}:v:0]${cropChain(segmentClip(clip, s), picture, input.width, input.height, i)},setpts=PTS-STARTPTS,fps=30,tpad=stop_mode=clone:stop_duration=0.2,trim=end_frame=${frames},setpts=PTS-STARTPTS[v${i}]`,
-          )
-          prevFrame = nextFrame
-        }
-        vFilters.push(
-          `${segs.map((_, i) => `[v${i}]`).join('')}concat=n=${segs.length}:v=1:a=0,setpts=N/(30*TB)${hold}${finish}${hw ? ',format=nv12,hwupload' : ''}[vout]`,
-        )
+        const vFilters: string[] = [
+          `${segs.map((_, i) => `[${i}:v:0]`).join('')}concat=n=${segs.length}:v=1:a=0,setpts=N/(30*TB)${hold}${finish}${hw ? ',format=nv12,hwupload' : ''}[vout]`,
+        ]
         graphArgs.push(
           '-filter_complex',
           [...vFilters, ...audioFilters].join(';'),
@@ -525,7 +579,16 @@ async function renderProject(
         Math.abs(out.duration - duration) > 200000
       )
         throw Error('INVALID_OUTPUT')
-      await rename(file, join(dir, 'clip.mp4'))
+      const finalFile = join(dir, 'clip.mp4')
+      await rename(file, finalFile)
+      const finalStat = await stat(finalFile)
+      onMetrics({
+        elapsedMs: Date.now() - started,
+        diskBytes: finalStat.size,
+        ...(out.syncDeltaMs !== undefined ? { syncDeltaMs: out.syncDeltaMs } : {}),
+        ...(multi ? { cachedSegments, totalSegments: segs.length } : {}),
+        peakRssKiB: process.resourceUsage().maxRSS,
+      })
       return hw ? 'h264_vaapi' : 'libx264'
     } catch (e) {
       await rm(file, { force: true })

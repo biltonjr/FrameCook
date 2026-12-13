@@ -239,4 +239,25 @@ export class Store {
     const res = this.db.prepare('DELETE FROM outcomes WHERE id=? AND project=?').run(id, project)
     if (!res.changes) throw Error('NOT_FOUND')
   }
+  resumeFailed(project?: string): Job[] {
+    const all = this.jobs()
+    const requeued: Job[] = []
+    for (const j of all) {
+      if (j.status !== 'failed') continue
+      if (project && j.project !== project) continue
+      const superseded = all.some(
+        (o) =>
+          o.id !== j.id &&
+          o.project === j.project &&
+          o.version === j.version &&
+          o.index === j.index &&
+          o.status !== 'failed',
+      )
+      if (superseded) continue
+      const next: Job = { ...j, status: 'waiting', progress: 0, error: undefined }
+      this.record(next)
+      requeued.push(next)
+    }
+    return requeued
+  }
 }
