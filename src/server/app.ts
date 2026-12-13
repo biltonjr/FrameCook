@@ -1,3 +1,4 @@
+import { deliveries } from './delivery.ts'
 import { batch, decide, queueBatch } from './batch.ts'
 import { importMusic, listMusic, activity, trackFile } from './music.ts'
 import { moods, maxMusicDuration } from '../music.ts'
@@ -315,6 +316,16 @@ export function application(home: string, port: number) {
     signal('jobs')
     res.status(202).json(jobs)
     setImmediate(next)
+  })
+  const delivery = deliveries(store, root)
+  app.post('/api/projects/:id/deliveries', async (req, res) => {
+    res.status(201).json(await delivery.prepare(req.params.id, req.body))
+  })
+  app.get('/api/deliveries/:id', async (req, res) => delivery.download(req.params.id, res))
+  app.post('/api/jobs/:id/audit', async (req, res) => {
+    const job = store.jobs().find((j) => j.id === req.params.id)
+    if (!job) throw Error('NOT_FOUND')
+    res.json(await delivery.inspect(job))
   })
   app.get('/api/jobs', (_, res) => res.json(store.jobs()))
   app.post('/api/projects/:id/render', (req, res) => {

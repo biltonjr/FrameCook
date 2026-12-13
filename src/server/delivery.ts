@@ -1,0 +1,208 @@
+import { randomUUID } from 'node:crypto'
+import { copyFile, mkdir, rename, rm, lstat, readdir, statfs, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { ZipFile } from 'yazl'
+import type { Response } from 'express'
+import { z } from 'zod'
+import { audit } from '../audit.ts'
+import { review } from '../review.ts'
+import { clock } from '../time.ts'
+import type { Job } from '../model.ts'
+import { batch, selection } from './batch.ts'
+import type { Store } from './store.ts'
+
+export type Report = Omit<Awaited<ReturnType<typeof audit>>, 'sheet'>
+const mediaFiles = ['clip.mp4', 'clip.ass', 'clip.srt']
+const included = [...mediaFiles, 'review.jpg', 'post.txt', 'source.txt']
+const stringify = (v: unknown) => JSON.stringify(v, null, 2) + '\n'
+async function fileStamp(path: string) {
+  const s = await lstat(path, { bigint: true })
+  if (!s.isFile()) throw Error('MISSING_EXPORT')
+  return [s.ino, s.size, s.mtimeNs, s.ctimeNs].join('-')
+}
+
+// Serialize the costly decodes on a small laptop. Reuse only an unchanged MP4.
+export function deliveries(store: Store, home: string) {
+  const root = join(home, 'deliveries')
+  const output = (job: Job) => join(home, 'exports', job.id)
+  let queue = Promise.resolve()
+  const pending = new Map<string, Promise<Report>>()
+  function inspect(job: Job) {
+    if (job.status !== 'done') throw Error('JOB_NOT_READY')
+    const existing = pending.get(job.id)
+    if (existing) return existing
+    const task = queue
+      .then(async () => {
+        const file = join(output(job), 'clip.mp4')
+        const stamp = await fileStamp(file)
+        const row = store.db
+          .prepare('SELECT body FROM audits WHERE job=? AND stamp=?')
+          .get(job.id, stamp)
+        if (
+          row &&
+          (await lstat(join(output(job), 'review.jpg')).then(
+            (s) => s.isFile(),
+            () => false,
+          ))
+        )
+          return JSON.parse(String(row.body)) as Report
+        const { sheet, ...report } = await audit(job, home)
+        if ((await fileStamp(file)) !== stamp) throw Error('CHANGED_EXPORT')
+        store.db
+          .prepare('INSERT OR REPLACE INTO audits(job,stamp,body) VALUES(?,?,?)')
+          .run(job.id, stamp, JSON.stringify(report))
+        return report
+      })
+      .finally(() => pending.delete(job.id))
+    pending.set(job.id, task)
+    queue = task.then(
+      () => {},
+      () => {},
+    )
+    return task
+  }
+  let preparing = false
+  async function prepare(project: string, raw: unknown) {
+    const { version, indices } = selection.parse(raw)
+    const p = store.read(project)
+    if (version !== p.version) throw Error('CONFLICT')
+    if (preparing) throw Error('DELIVERY_BUSY')
+    const { rows } = batch(store, project)
+    const jobs = store.jobs()
+    const chosen = [...new Set(indices)].map((index) => {
+      const row = rows[index]
+      if (!row) throw Error('INVALID_RANGE')
+      const job = jobs.find((j) => j.id === row.job)
+      if (!job) throw Error('JOB_NOT_READY')
+      return { index, row, job }
+    })
+    const id = randomUUID(),
+      temp = join(root, '.' + id),
+      folder = join(root, id)
+    preparing = true
+    try {
+      let bytes = 0
+      for (const { job } of chosen)
+        for (const name of mediaFiles) {
+          const s = await lstat(join(output(job), name)).catch(() => null)
+          if (!s?.isFile()) throw Error('MISSING_EXPORT')
+          bytes += s.size
+        }
+      const { bavail, bsize } = await statfs(home)
+      if (bavail * bsize < bytes + 512 * 1024 ** 2) throw Error('LOW_SPACE')
+      await mkdir(temp, { recursive: true, mode: 0o700 })
+      const items = []
+      for (const { index, row, job } of chosen) {
+        const clip = p.clips[index]
+        const number = String(index + 1).padStart(3, '0')
+        const target = join(temp, number)
+        await mkdir(target, { mode: 0o700 })
+        const original = join(output(job), 'clip.mp4')
+        const stamp = await fileStamp(original)
+        const report = await inspect(job)
+        for (const file of [...mediaFiles, 'review.jpg']) {
+          const from = join(output(job), file)
+          await fileStamp(from)
+          await copyFile(from, join(target, file))
+        }
+        if ((await fileStamp(original)) !== stamp) throw Error('CHANGED_EXPORT')
+        const details = review(p, index)
+        const post = clip.post ?? { title: clip.title, description: details.hook, hashtags: '' }
+        const checks = [...row.flags, ...report.flags, ...details.flags]
+        if (details.estimatedWordTiming) checks.push('ESTIMATED_TIMING')
+        if (report.quietAtSeconds.length) checks.push('CHECK_PAUSES')
+        if (!clip.post) checks.push('DRAFT_COPY')
+        const item = {
+          index,
+          folder: number,
+          job: job.id,
+          renderVersion: job.version,
+          title: clip.title,
+          start: clip.start,
+          end: clip.end,
+          hook: details.hook,
+          post,
+          checks,
+          decision: row.decision ?? { state: 'pending' },
+          timing: details.timing,
+          related: details.related,
+          report,
+        }
+        items.push(item)
+        await writeFile(
+          join(target, 'post.txt'),
+          [post.title, post.description, post.hashtags].filter(Boolean).join('\n\n') + '\n',
+        )
+        await writeFile(
+          join(target, 'source.txt'),
+          [
+            p.name + ' · v' + version,
+            clock(clip.start, true) + ' – ' + clock(clip.end, true),
+            job.id + ' · v' + job.version,
+            p.campaign?.name,
+            p.campaign?.notes,
+            row.decision?.note,
+            checks.join(' · '),
+            ...p.cues
+              .filter((c) => c.end > clip.start && c.start < clip.end)
+              .map((c) => clock(c.start, true) + '  ' + c.text),
+          ]
+            .filter(Boolean)
+            .join('\n') + '\n',
+        )
+      }
+      const manifest = {
+        id,
+        created: new Date().toISOString(),
+        project,
+        version,
+        name: p.name,
+        origin: p.origin,
+        campaign: p.campaign,
+        timebase: 'source microseconds',
+        items,
+      }
+      await writeFile(join(temp, 'manifest.json'), stringify(manifest))
+      // Never present a stale edit or review snapshot as the current selection.
+      const latest = batch(store, project)
+      if (
+        latest.version !== version ||
+        chosen.some(({ row, index }) => JSON.stringify(latest.rows[index]) !== JSON.stringify(row))
+      )
+        throw Error('CONFLICT')
+      await rename(temp, folder)
+      return {
+        id,
+        folder,
+        version,
+        items: items.map(({ index, checks, report }) => ({ index, checks, report })),
+      }
+    } catch (e) {
+      await rm(temp, { recursive: true, force: true })
+      throw e
+    } finally {
+      preparing = false
+    }
+  }
+  async function download(id: string, res: Response) {
+    const folder = join(root, z.uuid().parse(id))
+    const dirs = await readdir(folder, { withFileTypes: true }).catch(() => {
+      throw Error('NOT_FOUND')
+    })
+    const files = [
+      'manifest.json',
+      ...dirs
+        .filter((d) => d.isDirectory() && /^\d{3}$/.test(d.name))
+        .flatMap((d) => included.map((f) => d.name + '/' + f)),
+    ]
+    for (const name of files) await fileStamp(join(folder, name))
+    const zip = new ZipFile()
+    zip.on('error', () => res.destroy())
+    res.attachment('FrameCook-' + id.slice(0, 8) + '.zip')
+    zip.outputStream.on('error', () => res.destroy()).pipe(res)
+    for (const name of files)
+      zip.addFile(join(folder, name), name, { compress: !name.endsWith('.mp4') })
+    zip.end()
+  }
+  return { prepare, inspect, download }
+}

@@ -31,7 +31,7 @@ const ballot = z.object({
   note: z.string().trim().max(1200),
   seconds: z.number().int().min(0).max(86400),
 })
-const enqueue = z.object({ version, indices: z.array(index).min(1).max(100) })
+export const selection = z.object({ version, indices: z.array(index).min(1).max(100) })
 
 // Include only the cues used by this clip. Render reuse ignores unrelated edits
 // and human notes. A changed brief must invalidate the review even if pixels match.
@@ -47,7 +47,8 @@ function digest(data: unknown) {
     .digest('hex')
 }
 function cutKey(p: Project, i: number) {
-  const c = p.clips[i]
+  // Publication copy is separate from the picture, audio and cut review.
+  const { post, ...c } = p.clips[i]
   return digest([c, within(p.cues, c.start, c.end)])
 }
 function decisionKey(p: Project, i: number) {
@@ -97,7 +98,7 @@ export function batch(store: Store, id: string) {
   return { version: p.version, rows }
 }
 export function queueBatch(store: Store, id: string, data: unknown) {
-  const d = enqueue.parse(data)
+  const d = selection.parse(data)
   const p = current(store, id, d.version)
   const indices = [...new Set(d.indices)]
   if (indices.some((i) => !p.clips[i])) throw Error('INVALID_RANGE')

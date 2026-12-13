@@ -32,7 +32,13 @@ export const musicMix = z
     enabled: z.boolean(),
   })
   .refine((m) => m.end - m.start >= 500000)
+export const publication = z.object({
+  title: z.string().trim().min(1).max(250),
+  description: z.string().trim().max(4000),
+  hashtags: z.string().trim().max(600),
+})
 export const edit = z.object({
+  post: publication.optional(),
   music: musicMix.optional(),
   title: z.string().trim().min(1).max(120),
   start: us,
@@ -100,6 +106,7 @@ export class Store {
     this.db.exec(`
  PRAGMA journal_mode = WAL;
  CREATE TABLE IF NOT EXISTS revisions(id TEXT, version INTEGER, body TEXT NOT NULL, PRIMARY KEY(id,version));
+ CREATE TABLE IF NOT EXISTS audits(job TEXT PRIMARY KEY,stamp TEXT NOT NULL,body TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS decisions(fingerprint TEXT NOT NULL,body TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS for_cut ON decisions(fingerprint);
  CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, body TEXT NOT NULL);

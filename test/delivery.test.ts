@@ -1,0 +1,97 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdir, readFile, writeFile, rm, readdir, mkdtemp } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { once } from 'node:events'
+import { application } from '../src/server/app.ts'
+import { batch, decide } from '../src/server/batch.ts'
+import { deliveries } from '../src/server/delivery.ts'
+
+test('a private delivery follows rendered cuts and the latest copy, keeping warnings and notes', async () => {
+  const temp = await mkdtemp(join(tmpdir(), 'fc-pack-'))
+  const home = join(temp, '.framecook')
+  const { store, app } = application(home, 0)
+  const server = app.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  try {
+    const address = server.address()
+    assert(address && typeof address === 'object')
+    const base = 'http://127.0.0.1:' + address.port + '/api/'
+    const clip = {
+      title: 'Interview',
+      start: 0,
+      end: 1e6,
+      hook: '',
+      position: 20,
+      x: 50,
+      style: 'off' as const,
+    }
+    const id = 'demo'
+    store.create({
+      id,
+      version: 1,
+      name: '../Private',
+      duration: 4e6,
+      width: 320,
+      height: 180,
+      cues: [],
+      clips: [clip, { ...clip, start: 1e6, end: 2e6 }],
+    })
+    const job = store.record({ ...store.enqueue(id, 1, 0), status: 'done' })
+    const dir = join(home, 'exports', job.id)
+    await mkdir(dir, { recursive: true })
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=black:s=320x180:r=10:d=1',
+      '-c:v',
+      'libx264',
+      join(dir, 'clip.mp4'),
+    ])
+    for (const ext of ['srt', 'ass']) await writeFile(join(dir, 'clip.' + ext), '')
+    const { prepare } = deliveries(store, home)
+    await assert.rejects(prepare(id, { version: 1, indices: [0, 1] }), /JOB_NOT_READY/)
+    decide(store, id, { state: 'changes', index: 0, version: 1, note: 'Check', seconds: 2 })
+    const post = { title: 'A title', description: 'A draft', hashtags: '#example' }
+    const p = store.change(id, { version: 1, clips: [{ ...clip, post }, store.read(id).clips[1]] })
+    await assert.rejects(prepare(id, { version: 1, indices: [0] }), /CONFLICT/)
+    const res = await fetch(base + 'projects/demo/deliveries', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ indices: [0, 0], version: 2 }),
+    })
+    assert.equal(res.status, 201)
+    const result = await res.json()
+    const manifest = JSON.parse(await readFile(join(result.folder, 'manifest.json'), 'utf8'))
+    assert.equal(manifest.items.length, 1)
+    assert.equal(manifest.items[0].decision.note, 'Check')
+    assert.equal(manifest.items[0].renderVersion, 1)
+    assert.equal(manifest.items[0].report.sheet, undefined)
+    assert(manifest.items[0].checks.includes('NO_AUDIO'))
+    assert.equal(
+      await readFile(join(result.folder, '001/post.txt'), 'utf8'),
+      'A title\n\nA draft\n\n#example\n',
+    )
+    const zip = await fetch(base + 'deliveries/' + result.id)
+    const bytes = Buffer.from(await zip.arrayBuffer())
+    assert.equal(bytes.subarray(0, 2).toString(), 'PK')
+    assert(bytes.includes('001/clip.mp4'))
+    assert(!bytes.includes('002/clip.mp4'))
+    assert.equal((await fetch(base + 'deliveries/invalid')).status, 400)
+    await rm(join(dir, 'clip.srt'))
+    await assert.rejects(prepare(id, { version: 2, indices: [0] }), /MISSING_EXPORT/)
+    assert.deepEqual(await readdir(join(home, 'deliveries')), [result.id])
+    store.change(id, { version: 2, clips: [{ ...p.clips[0], x: 40 }] })
+    assert.equal(batch(store, id).rows[0].job, undefined)
+    await assert.rejects(prepare(id, { version: 3, indices: [0] }), /JOB_NOT_READY/)
+  } finally {
+    server.close()
+    store.db.close()
+    await rm(temp, { recursive: true, force: true })
+  }
+})

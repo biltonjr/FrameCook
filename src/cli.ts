@@ -59,6 +59,7 @@ async function main() {
         'lead ID VERSION INDEX FIRST_US LAST_US',
         'render ID VERSION INDEX',
         'audit JOB_ID',
+        'deliver ID VERSION INDEX,INDEX',
         'batch ID',
         'batch ID VERSION INDEX,INDEX',
         'profiles',
@@ -72,10 +73,10 @@ async function main() {
     return audit(job)
   }
   const path = 'projects/' + id
-  if (op === 'batch') {
-    if (!arg && !extra) return request(path + '/batch')
+  if (op === 'batch' || op === 'deliver') {
+    if (op === 'batch' && !arg && !extra) return request(path + '/batch')
     if (!arg || !extra || !/^\d+(,\d+)*$/.test(extra)) throw Error('INVALID_RANGE')
-    return request(path + '/batch', 'POST', {
+    return request(path + (op === 'deliver' ? '/deliveries' : '/batch'), 'POST', {
       version: Number(arg),
       indices: extra.split(',').map(Number),
     })
