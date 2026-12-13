@@ -571,3 +571,55 @@ export async function waveform(source: string, start: number, end: number) {
   const max = Math.max(1, ...peaks)
   return peaks.map((n) => Math.round((100 * n) / max))
 }
+
+// Heuristic edge-density check across top/bottom caption zones vs middle band.
+// Flags likely burned-in captions for human inspection without modifying footage.
+export async function detectEmbeddedText(source: string, start: number, end: number) {
+  const duration = Math.max(0.5, (end - start) / SECOND)
+  const rate = Math.min(2, 4 / duration)
+  const measure = async (band: string) => {
+    const { stderr } = await run(
+      'ffmpeg',
+      [
+        '-v',
+        'info',
+        '-nostdin',
+        '-hide_banner',
+        '-nostats',
+        ...restrict,
+        '-ss',
+        String(start / SECOND),
+        '-t',
+        String(duration),
+        '-i',
+        source,
+        '-vf',
+        `fps=${rate},scale=360:-2,${band},sobel,signalstats,metadata=print:key=lavfi.signalstats.YAVG`,
+        '-f',
+        'null',
+        '-',
+      ],
+      { timeout: 30000, maxBuffer: 2_000_000 },
+    )
+    const vals = Array.from(stderr.matchAll(/YAVG=([\d.]+)/g), (m) => Number(m[1])).filter(
+      Number.isFinite,
+    )
+    return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0
+  }
+  const [topEdge, midEdge, bottomEdge] = await Promise.all([
+    measure('crop=iw:trunc(ih*0.22/2)*2:0:0'),
+    measure('crop=iw:trunc(ih*0.34/2)*2:0:trunc(ih*0.30)'),
+    measure('crop=iw:trunc(ih*0.26/2)*2:0:trunc(ih*0.68)'),
+  ])
+  const topHit = topEdge >= 3 && topEdge > midEdge * 1.45 + 2
+  const bottomHit = bottomEdge >= 3 && bottomEdge > midEdge * 1.45 + 2
+  const region: 'top' | 'bottom' | 'both' | null =
+    topHit && bottomHit ? 'both' : bottomHit ? 'bottom' : topHit ? 'top' : null
+  return {
+    suspect: !!region,
+    region,
+    topEdge: Number(topEdge.toFixed(1)),
+    midEdge: Number(midEdge.toFixed(1)),
+    bottomEdge: Number(bottomEdge.toFixed(1)),
+  }
+}

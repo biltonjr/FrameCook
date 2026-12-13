@@ -4,7 +4,7 @@ import { soundAt } from './sound.ts'
 import { direct } from './direction.ts'
 import { zoomSpans, suggestBeat } from './zoom.ts'
 import { hookSpans } from './hooks.ts'
-import { highlights } from './captions.ts'
+import { cueGaps, cueSource, highlights } from './captions.ts'
 import { clipCues, clipDuration, clipSegments } from './segments.ts'
 import type { Project } from './model.ts'
 
@@ -72,6 +72,9 @@ export function review(p: Project, index: number) {
     if (!overlap && !repeatedHook) return []
     return [{ index: i, title: other.title, overlap, repeatedHook }]
   })
+  const provenance = { vtt: 0, aligned: 0, estimated: 0, manual: 0 }
+  for (const c of track) provenance[cueSource(c)]++
+  const gaps = cueGaps(track, 0, duration)
   const safeWarnings = safeAreaWarnings(clip)
   const manual = postManualChecks(p)
   return {
@@ -118,6 +121,8 @@ export function review(p: Project, index: number) {
     closing: track.slice(-2),
     after: p.cues.filter((c) => c.start >= lastSeg.end).slice(0, 2),
     estimatedWordTiming: clip.style === 'karaoke' && track.some((c) => !c.wordStarts),
+    timingProvenance: provenance,
+    gaps,
     timing,
     zoomSpans: zoomSpans(clip),
     suggestedZoom: suggestBeat(clip, cues) ?? null,

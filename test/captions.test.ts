@@ -1,6 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseCaptions, srt, within } from '../src/captions.ts'
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  cueGaps,
+  cueSource,
+  figureUnits,
+  highlights,
+  nudgeWordStart,
+  parseCaptions,
+  srt,
+  within,
+} from '../src/captions.ts'
+import { detectEmbeddedText } from '../src/server/media.ts'
 import { SECOND as s } from '../src/time.ts'
 test('normalize rolling VTT lines and rebase a source interval', () => {
   const raw =
@@ -53,5 +67,89 @@ test('incomplete or out-of-order word cues fall back to phrase timing', () => {
     const [cue] = parseCaptions('WEBVTT\n\n00:00.000 --> 00:02.000\n' + line, 2e6)
     assert.equal(cue.wordStarts, undefined)
     assert.equal(cue.text, 'a b c')
+  }
+})
+
+test('track timing provenance, mark uncaptioned gaps, nudge word times and keep figures with units', () => {
+  assert.equal(cueSource({ start: 0, end: s, text: 'Hi' }), 'estimated')
+  assert.equal(cueSource({ start: 0, end: s, text: 'Hi', wordStarts: [0] }), 'vtt')
+  assert.equal(
+    cueSource({ start: 0, end: s, text: 'Hi', wordStarts: [0], timingSource: 'aligned' }),
+    'aligned',
+  )
+  const nudged = nudgeWordStart({ start: 0, end: 2 * s, text: 'One two three' }, 1, 150000)!
+  assert.equal(nudged.timingSource, 'manual')
+  assert.equal(cueSource(nudged), 'manual')
+  assert.equal(nudged.wordStarts![0], 0)
+  assert.ok(nudged.wordStarts![1] > 0 && nudged.wordStarts![1] < nudged.wordStarts![2])
+  // Keep figures paired with units in 4-word grouped highlights.
+  const line = { start: 0, end: 3 * s, text: 'Wind reached 150 km/h and 20 %' }
+  assert.deepEqual(figureUnits(line.text), ['150 km/h', '20 %'])
+  const grouped = highlights(line, 4)
+  assert.ok(grouped.some((g) => g.words.includes('150') && g.words.includes('km/h')))
+  // Mark opening, internal and closing uncaptioned gaps without assuming dialogue is missing.
+  const gaps = cueGaps(
+    [
+      { start: 1.5 * s, end: 2.5 * s, text: 'First' },
+      { start: 4 * s, end: 5 * s, text: 'Second' },
+    ],
+    0,
+    6.5 * s,
+  )
+  assert.deepEqual(
+    gaps.map((g) => [g.position, g.start, g.end, g.reason]),
+    [
+      ['opening', 0, 1.5 * s, 'UNCAPTIONED_GAP'],
+      ['internal', 2.5 * s, 4 * s, 'UNCAPTIONED_GAP'],
+      ['closing', 5 * s, 6.5 * s, 'UNCAPTIONED_GAP'],
+    ],
+  )
+})
+
+test('detect burned-in text strips compared to clean footage', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'fc-txt-'))
+  try {
+    const clean = join(dir, 'clean.mp4')
+    const burned = join(dir, 'burned.mp4')
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=gray:s=360x640:r=10:d=1',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      clean,
+    ])
+    // Burn crisp high-contrast subtitle-like text bars in the bottom caption band (y=75%..85%).
+    const boxes = Array.from(
+      { length: 12 },
+      (_, i) => `drawbox=x=${30 + i * 24}:y=490:w=12:h=26:color=white:t=fill`,
+    ).join(',')
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=black:s=360x640:r=10:d=1',
+      '-vf',
+      boxes,
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      burned,
+    ])
+    const cleanRes = await detectEmbeddedText(clean, 0, s)
+    const burnedRes = await detectEmbeddedText(burned, 0, s)
+    assert.equal(cleanRes.suspect, false)
+    assert.equal(burnedRes.suspect, true)
+    assert.equal(burnedRes.region, 'bottom')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
   }
 })

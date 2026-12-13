@@ -177,4 +177,6 @@ test('review separates video checks from publication copy checks and flags click
   assert.deepEqual(good.campaignChecks, [])
   assert.deepEqual(good.postChecks, [])
   assert.deepEqual(good.postManualChecks, ['VERIFY_MENTION_CLICKABLE'])
+  assert.deepEqual(good.timingProvenance, { vtt: 0, aligned: 0, estimated: 1, manual: 0 })
+  assert.equal(good.gaps.length, 0)
 })

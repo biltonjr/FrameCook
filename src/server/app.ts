@@ -19,7 +19,7 @@ import { mkdirSync, statfsSync } from 'node:fs'
 import { rename, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { Store } from './store.ts'
-import { render, probe, waveform } from './media.ts'
+import { render, probe, waveform, detectEmbeddedText } from './media.ts'
 import { parseCaptions } from '../captions.ts'
 import type { Job } from '../model.ts'
 
@@ -297,6 +297,17 @@ export function application(home: string, port: number) {
     } finally {
       assembling = false
     }
+  })
+  app.post('/api/projects/:id/embedded-text', async (req, res) => {
+    const p = store.read(req.params.id)
+    const { start, end } = z
+      .object({
+        start: z.number().int().nonnegative(),
+        end: z.number().int().positive(),
+      })
+      .parse(req.body)
+    if (end <= start || end > p.duration || end - start > 120e6) throw Error('INVALID_RANGE')
+    res.json(await detectEmbeddedText(source(p.id), start, end))
   })
   app.post('/api/projects/:id/analyze', async (req, res) => {
     const p = store.read(req.params.id)

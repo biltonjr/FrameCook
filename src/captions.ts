@@ -1,5 +1,22 @@
 import { clock, SECOND } from './time.ts'
-export type Cue = { start: number; end: number; text: string; wordStarts?: number[] }
+export const timingSources = ['vtt', 'aligned', 'estimated', 'manual'] as const
+export type TimingSource = (typeof timingSources)[number]
+export type Cue = {
+  start: number
+  end: number
+  text: string
+  wordStarts?: number[]
+  timingSource?: TimingSource
+}
+export function cueSource(cue: Cue): TimingSource {
+  return cue.timingSource ?? (cue.wordStarts ? 'vtt' : 'estimated')
+}
+export interface CueGap {
+  start: number
+  end: number
+  position: 'opening' | 'internal' | 'closing'
+  reason: 'UNCAPTIONED_GAP'
+}
 
 function readTime(value: string) {
   const match = /^(?:(\d+):)?([0-5]\d):([0-5]\d)[.,](\d{3})$/.exec(value)
@@ -84,6 +101,7 @@ export function within(cues: Cue[], start: number, end: number): Cue[] {
         start: Math.max(start, c.start) - start,
         end: Math.min(end, c.end) - start,
         text: c.text,
+        ...(c.timingSource ? { timingSource: c.timingSource } : {}),
       }
       if (c.wordStarts) {
         const first = Math.max(
@@ -108,6 +126,49 @@ export function srt(cues: Cue[]) {
     .join('\n')
 }
 
+const figureToken = /^[$€£]?\d+(?:[.,]\d+)?$/u
+const unitToken =
+  /^(?:%|°c|°f|km\/h|m\/s|mph|km|cm|mm|m|kg|g|mg|lb|l|ml|ms|s|min|h|fps|hz|khz|db|dbfs|lufs|mb|gb|tb|usd|eur)[.,!?;:…]*$/iu
+
+export function isFigureUnit(word: string, next?: string) {
+  return !!next && figureToken.test(word) && unitToken.test(next)
+}
+
+export function figureUnits(text: string) {
+  const words = text.trim().split(/\s+/)
+  const out: string[] = []
+  for (let i = 0; i < words.length; i++) {
+    if (isFigureUnit(words[i], words[i + 1])) out.push(words[i] + ' ' + words[i + 1])
+  }
+  return out
+}
+
+// Mark uncaptioned spans for audio verification without assuming speech is missing.
+export function cueGaps(cues: Cue[], start: number, end: number, minGap = SECOND): CueGap[] {
+  if (end <= start) return []
+  const inside = cues.filter((c) => c.end > start && c.start < end)
+  if (!inside.length)
+    return end - start >= minGap
+      ? [{ start, end, position: 'opening', reason: 'UNCAPTIONED_GAP' }]
+      : []
+  const gaps: CueGap[] = []
+  if (inside[0].start - start >= minGap)
+    gaps.push({ start, end: inside[0].start, position: 'opening', reason: 'UNCAPTIONED_GAP' })
+  for (let i = 1; i < inside.length; i++) {
+    if (inside[i].start - inside[i - 1].end >= minGap)
+      gaps.push({
+        start: inside[i - 1].end,
+        end: inside[i].start,
+        position: 'internal',
+        reason: 'UNCAPTIONED_GAP',
+      })
+  }
+  const tail = inside.at(-1)!
+  if (end - tail.end >= minGap)
+    gaps.push({ start: tail.end, end, position: 'closing', reason: 'UNCAPTIONED_GAP' })
+  return gaps
+}
+
 // A phrase-level SRT gives no word timings. Weight by word length and
 // punctuation, keeping adjacent events on the same source clock.
 export function highlights(cue: Cue, windowSize: 1 | 2 | 4 = 4) {
@@ -115,6 +176,18 @@ export function highlights(cue: Cue, windowSize: 1 | 2 | 4 = 4) {
   const weights = words.map((word) => Math.sqrt(word.length) + (/[.!?,…]$/.test(word) ? 0.7 : 0))
   const total = weights.reduce((a, b) => a + b, 0)
   const size = Math.ceil(words.length / Math.ceil(words.length / 4))
+  // Keep figure + unit pairs together in grouped 4-word windows.
+  const groups: [number, number][] = []
+  if (windowSize === 4) {
+    let i = 0
+    while (i < words.length) {
+      let next = Math.min(words.length, i + size)
+      if (next < words.length && next - i > 1 && isFigureUnit(words[next - 1], words[next]))
+        next -= 1
+      groups.push([i, next])
+      i = next
+    }
+  }
   let weight = 0
   const time = () => cue.start + Math.round(((cue.end - cue.start) * weight) / total)
   return words.map((_, i) => {
@@ -126,7 +199,21 @@ export function highlights(cue: Cue, windowSize: 1 | 2 | 4 = 4) {
       const from = Math.max(0, i + 1 - windowSize)
       return { start, end, words: words.slice(from, i + 1), active: i - from }
     }
-    const offset = Math.floor(i / size) * size
-    return { start, end, words: words.slice(offset, offset + size), active: i - offset }
+    const [from, to] = groups.find(([a, b]) => i >= a && i < b)!
+    return { start, end, words: words.slice(from, to), active: i - from }
   })
+}
+
+export function nudgeWordStart(cue: Cue, index: number, deltaUs: number): Cue | undefined {
+  const words = cue.text.trim().split(/\s+/)
+  if (index <= 0 || index >= words.length) return
+  const starts = cue.wordStarts ? [...cue.wordStarts] : highlights(cue, 1).map((h) => h.start)
+  if (!validStarts(cue, starts)) return
+  const lo = starts[index - 1] + 1
+  const hi = (starts[index + 1] ?? cue.end) - 1
+  if (lo > hi) return
+  starts[index] = Math.max(lo, Math.min(hi, Math.round(starts[index] + deltaUs)))
+  return validStarts(cue, starts)
+    ? { ...cue, wordStarts: starts, timingSource: 'manual' }
+    : undefined
 }

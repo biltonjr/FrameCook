@@ -10,7 +10,7 @@ import { maxMusicDuration } from '../music.ts'
 import { hookSounds } from '../sound.ts'
 import { maxBeats } from '../zoom.ts'
 import { overlayId } from './overlay.ts'
-import { validStarts } from '../captions.ts'
+import { timingSources, validStarts } from '../captions.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
@@ -23,6 +23,7 @@ const cue = z
     end: us,
     text: z.string().trim().min(1).max(1500),
     wordStarts: z.array(us).max(1500).optional(),
+    timingSource: z.enum(timingSources).optional(),
   })
   .refine((c) => !c.wordStarts || validStarts(c, c.wordStarts))
 export const musicMix = z

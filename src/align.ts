@@ -61,7 +61,12 @@ export function align(cues: Cue[], heard: Heard[]) {
     start: starts[i],
     heard: anchors.get(i) ?? null,
   }))
-  return { timebase: 'source microseconds', matched: anchors.size, words }
+  return {
+    timebase: 'source microseconds',
+    timingSource: 'aligned' as const,
+    matched: anchors.size,
+    words,
+  }
 }
 
 export async function alignClip(p: Project, index: number) {

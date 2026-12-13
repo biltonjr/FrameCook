@@ -100,6 +100,7 @@ export function clipCues(clip: Timed, track: Cue[]): Cue[] {
         end: c.end + s.outStart,
         text: c.text,
         ...(c.wordStarts ? { wordStarts: c.wordStarts.map((t) => t + s.outStart) } : {}),
+        ...(c.timingSource ? { timingSource: c.timingSource } : {}),
       })
     }
   }
