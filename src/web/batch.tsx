@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { X, Pencil, Play, ListVideo } from 'lucide-react'
-import type { Campaign, BatchRow, Decision } from '../campaign.ts'
+import type { Campaign, BatchRow, Decision, PostRules } from '../campaign.ts'
 import { decisions } from '../campaign.ts'
 import type { Job, Project } from '../model.ts'
 import { moods } from '../music.ts'
 import type { Translate } from './timeline.tsx'
 import { Moments } from './moments.tsx'
-import { Delivery, AuditPanel } from './delivery.tsx'
+import { Delivery, AuditPanel, postRuleLabels } from './delivery.tsx'
 import type { Report } from '../server/delivery.ts'
 import './batch.css'
 
@@ -46,8 +46,46 @@ function Profile({
       notes: '',
     },
   )
+  const [verbs, setVerbs] = useState((p.campaign?.postRules?.allowedVerbs ?? []).join(', '))
+  const [tags, setTags] = useState((p.campaign?.postRules?.hashtags ?? []).join(' '))
+  useEffect(() => {
+    if (!p.campaign) return
+    set(p.campaign)
+    setVerbs((p.campaign.postRules?.allowedVerbs ?? []).join(', '))
+    setTags((p.campaign.postRules?.hashtags ?? []).join(' '))
+  }, [p.version, p.campaign])
   const overlay = p.clips[index].overlay
   const patch = (v: Partial<Campaign>) => set({ ...c, ...v })
+  const patchRules = (v: Partial<PostRules>) => set({ ...c, postRules: { ...c.postRules, ...v } })
+  function buildRules(): PostRules | undefined {
+    const r = c.postRules ?? {}
+    const titlePrefix = r.titlePrefix?.trim() || undefined
+    const allowedVerbs = verbs
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean)
+    const source = r.source?.trim() || undefined
+    const hashtags = tags
+      .split(/[\s,]+/)
+      .map((v) => v.trim())
+      .filter(Boolean)
+      .map((v) => (v.startsWith('#') ? v : '#' + v))
+    const rawMention = r.finalMention?.trim()
+    const finalMention = rawMention
+      ? rawMention.startsWith('@')
+        ? rawMention
+        : '@' + rawMention
+      : undefined
+    const next: PostRules = {
+      ...(r.requireTitle ? { requireTitle: true } : {}),
+      ...(titlePrefix ? { titlePrefix } : {}),
+      ...(allowedVerbs.length ? { allowedVerbs } : {}),
+      ...(source ? { source } : {}),
+      ...(hashtags.length ? { hashtags } : {}),
+      ...(finalMention ? { finalMention } : {}),
+    }
+    return Object.keys(next).length ? next : undefined
+  }
   return (
     <details className="brief">
       <summary>
@@ -57,7 +95,8 @@ function Profile({
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          save(c)
+          const postRules = buildRules()
+          save({ ...c, postRules })
         }}
       >
         {!!profiles.length && (
@@ -65,7 +104,12 @@ function Profile({
             className="wide"
             aria-label={t('Copiar perfil', 'Copy profile')}
             value=""
-            onChange={(e) => set(profiles[+e.target.value])}
+            onChange={(e) => {
+              const chosen = profiles[+e.target.value]
+              set(chosen)
+              setVerbs((chosen.postRules?.allowedVerbs ?? []).join(', '))
+              setTags((chosen.postRules?.hashtags ?? []).join(' '))
+            }}
           >
             <option value="" disabled>
               {t('Copiar de otra campaña…', 'Copy from another campaign…')}
@@ -182,6 +226,70 @@ function Profile({
             </select>
           </label>
         )}
+        <details className="wide post-rules">
+          <summary>{t('Reglas de publicación (opcional)', 'Post copy rules (optional)')}</summary>
+          <div className="post-rules-grid">
+            <label className="wide row">
+              <input
+                type="checkbox"
+                checked={!!c.postRules?.requireTitle}
+                onChange={(e) => patchRules({ requireTitle: e.target.checked })}
+              />
+              {t('Exigir texto de publicación', 'Require explicit post copy')}
+            </label>
+            <label>
+              {t('Prefijo del título del post', 'Post title prefix')}
+              <input
+                maxLength={80}
+                placeholder={t('Ej.: Autor:', 'e.g. Speaker:')}
+                value={c.postRules?.titlePrefix ?? ''}
+                onChange={(e) => patchRules({ titlePrefix: e.target.value })}
+              />
+            </label>
+            <label>
+              {t('Verbos permitidos', 'Allowed verbs')}
+              <input
+                maxLength={320}
+                placeholder={t('explica, revela', 'explains, reveals')}
+                value={verbs}
+                onChange={(e) => setVerbs(e.target.value)}
+              />
+            </label>
+            <label>
+              {t('Fuente obligatoria', 'Required source')}
+              <input
+                maxLength={120}
+                placeholder={t('Ej.: Podcast', 'e.g. Podcast')}
+                value={c.postRules?.source ?? ''}
+                onChange={(e) => patchRules({ source: e.target.value })}
+              />
+            </label>
+            <label>
+              {t('Etiquetas obligatorias', 'Required hashtags')}
+              <input
+                maxLength={320}
+                placeholder="#clips #entrevista"
+                value={tags}
+                onChange={(e) => setTags(e.target.value)}
+              />
+            </label>
+            <label className="wide">
+              {t('Mención final', 'Final mention')}
+              <input
+                maxLength={64}
+                placeholder={t('@cuenta', '@handle')}
+                value={c.postRules?.finalMention ?? ''}
+                onChange={(e) => patchRules({ finalMention: e.target.value })}
+              />
+            </label>
+            <small className="wide">
+              {t(
+                'El título del post es independiente del cartel en pantalla. El estado clicable de una mención se verifica en la red destino.',
+                'Post title is separate from the on-screen title. Clickable mention status must be verified on the destination platform.',
+              )}
+            </small>
+          </div>
+        </details>
         <label className="wide">
           {t('Revisión manual', 'Manual checks')}
           <textarea
@@ -311,6 +419,7 @@ export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
     NEEDS_MUSIC: t('Falta música', 'Missing music'),
     REMOVE_MUSIC: t('Quitar música', 'Remove music'),
   }
+  const copyLabels = postRuleLabels(t)
   const row = rows[i],
     d = drafts[i] ?? row?.decision ?? { state: 'pending', note: '' }
   const keeps = rows.filter((r) => r.decision?.state === 'keep')
@@ -427,7 +536,7 @@ export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
               </button>
             </div>
             <div className="cuts">
-              {rows.map(({ index: k, flags, job, decision }) => {
+              {rows.map(({ index: k, flags, postFlags, job, decision }) => {
                 const task = active.find((j) => j.index === k)
                 return (
                   <div key={k} className={'row cut' + (i === k ? ' current' : '')}>
@@ -469,6 +578,11 @@ export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
                               : ''}
                       </small>
                       {!!flags.length && <strong>{flags.map((f) => rules[f]).join(' · ')}</strong>}
+                      {!!postFlags.length && (
+                        <em className="copy-flags">
+                          {t('Texto', 'Post')}: {postFlags.map((f) => copyLabels[f]).join(' · ')}
+                        </em>
+                      )}
                     </button>
                   </div>
                 )
@@ -504,6 +618,28 @@ export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
                   index={i}
                   report={reports[row.job]}
                 />
+              )}
+              {(!!row.postFlags.length || p.campaign?.postRules?.finalMention) && (
+                <div className="copy-status">
+                  {!!row.postFlags.length && (
+                    <em className="copy-flags">
+                      {t('Texto de publicación', 'Post copy')}:{' '}
+                      {row.postFlags.map((f) => copyLabels[f]).join(' · ')}
+                    </em>
+                  )}
+                  {p.campaign?.postRules?.finalMention && (
+                    <small>
+                      {t(
+                        'Comprueba en la red que ' +
+                          p.campaign.postRules.finalMention +
+                          ' quede clicable.',
+                        'Verify on the platform that ' +
+                          p.campaign.postRules.finalMention +
+                          ' is clickable.',
+                      )}
+                    </small>
+                  )}
+                </div>
               )}
               <button onClick={() => close(i)}>
                 <Pencil />

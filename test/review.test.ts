@@ -124,3 +124,57 @@ test('review reports overlay declarations and invalidates stale hashes', () => {
   assert.deepEqual(stale.campaignChecks, ['TITLE', 'LOGO', 'OVERLAY_UNVERIFIED'])
   assert.deepEqual(stale.overlay, { id: second, status: 'stale', declaredFor: first })
 })
+
+test('review separates video checks from publication copy checks and flags clickable mentions', () => {
+  const p = {
+    id: 'test',
+    name: 'Copy review',
+    version: 1,
+    width: 320,
+    height: 180,
+    duration: 4e6,
+    cues: [{ start: 1.2e6, end: 2.9e6, text: 'Spoken line' }],
+    campaign: {
+      name: 'Series',
+      briefDate: '2026-01-01',
+      minSeconds: 1,
+      maxSeconds: 5,
+      requireTitle: true,
+      requireCaptions: true,
+      requireLogo: false,
+      audio: 'optional' as const,
+      mood: 'neutral' as const,
+      notes: '',
+      postRules: {
+        titlePrefix: 'Speaker',
+        allowedVerbs: ['shows'],
+        finalMention: '@speaker',
+      },
+    },
+    clips: [
+      {
+        ...clip,
+        post: { title: 'Out of template title', description: '', hashtags: '' },
+      },
+    ],
+  }
+  const bad = review(p, 0)
+  assert.deepEqual(bad.campaignChecks, [])
+  assert.deepEqual(bad.postChecks, ['POST_TITLE_PREFIX', 'POST_TITLE_VERB', 'POST_FINAL_MENTION'])
+  assert.deepEqual(bad.postManualChecks, ['VERIFY_MENTION_CLICKABLE'])
+  const good = review(
+    {
+      ...p,
+      clips: [
+        {
+          ...clip,
+          post: { title: 'Speaker shows the setup', description: '', hashtags: '#demo @speaker' },
+        },
+      ],
+    },
+    0,
+  )
+  assert.deepEqual(good.campaignChecks, [])
+  assert.deepEqual(good.postChecks, [])
+  assert.deepEqual(good.postManualChecks, ['VERIFY_MENTION_CLICKABLE'])
+})

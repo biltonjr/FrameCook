@@ -105,6 +105,60 @@ test('serve byte ranges and completed exports from a private dot directory', asy
     assert.equal(swapped.status, 200)
     const batchStale = await (await fetch(base + 'projects/p/batch')).json()
     assert.deepEqual(batchStale.rows[0].flags, ['TITLE', 'OVERLAY_UNVERIFIED'])
+    const badRules = await fetch(base + 'projects/p', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        version: 3,
+        campaign: { ...campaign, postRules: { finalMention: 'invalid' } },
+      }),
+    })
+    assert.equal(badRules.status, 400)
+    const withRules = await fetch(base + 'projects/p', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        version: 3,
+        campaign: {
+          ...campaign,
+          requireTitle: false,
+          postRules: { titlePrefix: 'Host', allowedVerbs: ['shares'], hashtags: ['#demo'] },
+        },
+        clips: [
+          {
+            ...clip,
+            post: { title: 'Wrong title', description: '', hashtags: '' },
+          },
+        ],
+      }),
+    })
+    assert.equal(withRules.status, 200)
+    const batchCopyBad = await (await fetch(base + 'projects/p/batch')).json()
+    assert.deepEqual(batchCopyBad.rows[0].flags, [])
+    assert.deepEqual(batchCopyBad.rows[0].postFlags, [
+      'POST_TITLE_PREFIX',
+      'POST_TITLE_VERB',
+      'POST_HASHTAGS',
+    ])
+    assert.equal(batchCopyBad.rows[0].job, job.id)
+    const fixedCopy = await fetch(base + 'projects/p', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        version: 4,
+        clips: [
+          {
+            ...clip,
+            post: { title: 'Host shares a tip', description: '', hashtags: '#demo' },
+          },
+        ],
+      }),
+    })
+    assert.equal(fixedCopy.status, 200)
+    const batchCopyGood = await (await fetch(base + 'projects/p/batch')).json()
+    assert.deepEqual(batchCopyGood.rows[0].flags, [])
+    assert.deepEqual(batchCopyGood.rows[0].postFlags, [])
+    assert.equal(batchCopyGood.rows[0].job, job.id)
   } finally {
     server.close()
     store.db.close()

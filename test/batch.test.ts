@@ -131,3 +131,90 @@ test('overlay declarations bind fixed title and logo roles to the overlay hash',
   assert.deepEqual(batch(s, p.id).rows[0].flags, [])
   s.db.close()
 })
+test('post copy rules validate current copy separately from video without invalidating renders', () => {
+  const s = new Store(':memory:')
+  const postRules = {
+    requireTitle: true,
+    titlePrefix: 'Host',
+    allowedVerbs: ['explains', 'reveals'],
+    source: 'Daily Show',
+    hashtags: ['#clips', '#sales'],
+    finalMention: '@host',
+  }
+  const base = { ...c, hook: 'Host explains Daily Show #clips #sales @host' }
+  s.create({
+    ...p,
+    campaign: { ...p.campaign!, requireTitle: true, requireCaptions: true, postRules },
+    clips: [base],
+  })
+  // Video passes, while on-screen hook text must not satisfy publication copy rules.
+  const initial = batch(s, p.id).rows[0]
+  assert.deepEqual(initial.flags, [])
+  assert.deepEqual(initial.postFlags, [
+    'POST_TITLE',
+    'POST_TITLE_PREFIX',
+    'POST_TITLE_VERB',
+    'POST_SOURCE',
+    'POST_HASHTAGS',
+    'POST_FINAL_MENTION',
+  ])
+  const job = s.record({ ...s.enqueue(p.id, 1, 0), status: 'done' })
+  decide(s, p.id, { state: 'keep', index: 0, version: 1, note: 'Video looks good', seconds: 4 })
+  // Partial token matches and non-final mentions must still fail.
+  s.change(p.id, {
+    version: 1,
+    clips: [
+      {
+        ...base,
+        post: {
+          title: 'Hostile explanation about pricing',
+          description: '@host on Daily Show today',
+          hashtags: '#clipping #sales',
+        },
+      },
+    ],
+  })
+  const partial = batch(s, p.id).rows[0]
+  assert.deepEqual(partial.flags, [])
+  assert.deepEqual(partial.postFlags, [
+    'POST_TITLE_PREFIX',
+    'POST_TITLE_VERB',
+    'POST_HASHTAGS',
+    'POST_FINAL_MENTION',
+  ])
+  assert.equal(partial.job, job.id)
+  assert.equal(partial.decision?.note, 'Video looks good')
+  // Fixing post copy clears copy flags while keeping the earlier MP4 render and cut review.
+  s.change(p.id, {
+    version: 2,
+    clips: [
+      {
+        ...base,
+        post: {
+          title: 'Host explains why pricing works',
+          description: 'From Daily Show @host',
+          hashtags: '#clips #sales',
+        },
+      },
+    ],
+  })
+  const fixed = batch(s, p.id).rows[0]
+  assert.deepEqual(fixed.flags, [])
+  assert.deepEqual(fixed.postFlags, [])
+  assert.equal(fixed.job, job.id)
+  assert.equal(fixed.decision?.note, 'Video looks good')
+  // Reject malformed campaign copy rules.
+  assert.throws(() =>
+    s.change(p.id, {
+      version: 3,
+      campaign: { ...p.campaign!, postRules: { hashtags: ['missinghash'] } },
+    }),
+  )
+  assert.throws(() =>
+    s.change(p.id, {
+      version: 3,
+      campaign: { ...p.campaign!, postRules: { finalMention: 'noat' } },
+    }),
+  )
+  s.db.close()
+})

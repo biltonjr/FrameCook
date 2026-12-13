@@ -166,6 +166,61 @@ test('delivery reflects verified fixed title overlays without forcing a re-rende
     assert(!manifest.items[0].checks.includes('TITLE'))
     assert(!manifest.items[0].checks.includes('LOGO'))
     assert.deepEqual(manifest.items[0].overlay, { id: hashA, status: 'verified', role: 'both' })
+    // Validate current publication copy rules separately while reusing the v1 render.
+    store.change(id, {
+      version: 2,
+      campaign: {
+        ...store.read(id).campaign!,
+        postRules: {
+          titlePrefix: 'Speaker',
+          allowedVerbs: ['explains'],
+          source: 'Interview',
+          hashtags: ['#clip'],
+          finalMention: '@speaker',
+        },
+      },
+      clips: [
+        {
+          ...store.read(id).clips[0],
+          post: { title: 'Generic title', description: 'Short note', hashtags: '' },
+        },
+      ],
+    })
+    const flagged = await prepare(id, { version: 3, indices: [0] })
+    const flaggedManifest = JSON.parse(
+      await readFile(join(flagged.folder, 'manifest.json'), 'utf8'),
+    )
+    assert.equal(flaggedManifest.items[0].renderVersion, 1)
+    assert(!flaggedManifest.items[0].videoChecks.includes('TITLE'))
+    assert.deepEqual(flaggedManifest.items[0].postChecks, [
+      'POST_TITLE_PREFIX',
+      'POST_TITLE_VERB',
+      'POST_SOURCE',
+      'POST_HASHTAGS',
+      'POST_FINAL_MENTION',
+    ])
+    assert.deepEqual(flaggedManifest.items[0].manualChecks, ['VERIFY_MENTION_CLICKABLE'])
+    const sourceText = await readFile(join(flagged.folder, '001/source.txt'), 'utf8')
+    assert(sourceText.includes('Post: POST_TITLE_PREFIX'))
+    assert(sourceText.includes('Manual: VERIFY_MENTION_CLICKABLE'))
+    store.change(id, {
+      version: 3,
+      clips: [
+        {
+          ...store.read(id).clips[0],
+          post: {
+            title: 'Speaker explains the rule',
+            description: 'From Interview @speaker',
+            hashtags: '#clip',
+          },
+        },
+      ],
+    })
+    const clean = await prepare(id, { version: 4, indices: [0] })
+    const cleanManifest = JSON.parse(await readFile(join(clean.folder, 'manifest.json'), 'utf8'))
+    assert.equal(cleanManifest.items[0].renderVersion, 1)
+    assert.deepEqual(cleanManifest.items[0].postChecks, [])
+    assert.deepEqual(cleanManifest.items[0].manualChecks, ['VERIFY_MENTION_CLICKABLE'])
   } finally {
     store.db.close()
     await rm(temp, { recursive: true, force: true })

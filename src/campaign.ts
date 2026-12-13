@@ -8,6 +8,14 @@ export interface OverlayDeclaration {
   role: OverlayRole
 }
 export type OverlayStatus = 'none' | 'undeclared' | 'verified' | 'stale'
+export interface PostRules {
+  requireTitle?: boolean
+  titlePrefix?: string
+  allowedVerbs?: string[]
+  source?: string
+  hashtags?: string[]
+  finalMention?: string
+}
 export interface Campaign {
   name: string
   briefDate: string
@@ -20,6 +28,7 @@ export interface Campaign {
   audio: 'optional' | 'required' | 'forbidden'
   mood: Mood
   notes: string
+  postRules?: PostRules
 }
 export const decisions = ['pending', 'changes', 'keep', 'skip'] as const
 export interface Decision {
@@ -31,6 +40,7 @@ export interface Decision {
 export interface BatchRow {
   index: number
   flags: string[]
+  postFlags: string[]
   job?: string
   decision?: Decision
 }
@@ -70,6 +80,78 @@ export function checks(p: Project, index: number) {
   if (profile.audio === 'required' && !c.music?.enabled) flags.push('NEEDS_MUSIC')
   if (profile.audio === 'forbidden' && c.music?.enabled) flags.push('REMOVE_MUSIC')
   return flags
+}
+const wordChar = /[\p{L}\p{N}]/u
+const normalize = (s: string) => s.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
+function afterPrefix(title: string, prefix: string) {
+  const t = normalize(title),
+    pre = normalize(prefix)
+  if (!t.startsWith(pre)) return null
+  const rest = t.slice(pre.length)
+  if (wordChar.test(pre.slice(-1)) && rest && wordChar.test(rest[0])) return null
+  return rest.trim()
+}
+function containsPhrase(text: string, phrase: string) {
+  const hay = normalize(text),
+    needle = normalize(phrase)
+  if (!needle) return false
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const start = wordChar.test(needle[0]) ? '(?<![\\p{L}\\p{N}])' : ''
+  const end = wordChar.test(needle.slice(-1)) ? '(?![\\p{L}\\p{N}])' : ''
+  return new RegExp(start + escaped + end, 'u').test(hay)
+}
+function endsWithMention(text: string, mention: string) {
+  const tokens = text.normalize('NFC').trim().split(/\s+/).filter(Boolean)
+  const last = tokens.at(-1)
+  if (!last) return false
+  const target = mention.normalize('NFC').toLowerCase()
+  const cleaned = last
+    .replace(/[,!?;:…)]+$/u, '')
+    .replace(target.endsWith('.') ? /^$/ : /\.+$/u, '')
+    .toLowerCase()
+  return cleaned === target
+}
+// Validate publication copy separately from on-screen text and rendered media.
+export function postChecks(p: Project, index: number) {
+  const rules = p.campaign?.postRules
+  if (!rules) return []
+  const c = p.clips[index]
+  const post = c.post ?? { title: c.title, description: '', hashtags: '' }
+  const flags: string[] = []
+  if (rules.requireTitle && !c.post?.title.trim()) flags.push('POST_TITLE')
+  const rest = rules.titlePrefix ? afterPrefix(post.title, rules.titlePrefix) : undefined
+  if (rules.titlePrefix && rest === null) flags.push('POST_TITLE_PREFIX')
+  if (rules.allowedVerbs?.length) {
+    const scope = rest !== undefined && rest !== null ? rest : post.title
+    if (!rules.allowedVerbs.some((verb) => containsPhrase(scope, verb)))
+      flags.push('POST_TITLE_VERB')
+  }
+  const prose = [post.title, post.description].filter(Boolean).join(' ')
+  if (rules.source && !containsPhrase(prose, rules.source)) flags.push('POST_SOURCE')
+  const full = [post.title, post.description, post.hashtags].filter(Boolean).join('\n')
+  if (rules.hashtags?.length) {
+    const found = new Set(
+      (full.normalize('NFC').match(/#[\p{L}\p{N}_]+/gu) ?? []).map((t) => t.toLowerCase()),
+    )
+    if (!rules.hashtags.every((t) => found.has(t.normalize('NFC').toLowerCase())))
+      flags.push('POST_HASHTAGS')
+  }
+  if (rules.finalMention) {
+    const body = [post.title, post.description].filter(Boolean).join('\n')
+    const tags = post.hashtags.trim()
+    const onlyTags =
+      !tags || tags.split(/\s+/).every((token) => /^#[\p{L}\p{N}_]+$/u.test(token.normalize('NFC')))
+    if (
+      !endsWithMention(full, rules.finalMention) &&
+      !(onlyTags && endsWithMention(body, rules.finalMention))
+    )
+      flags.push('POST_FINAL_MENTION')
+  }
+  return flags
+}
+export function postManualChecks(p: Project) {
+  // Clickable mention resolution can only be verified on the destination social network.
+  return p.campaign?.postRules?.finalMention ? ['VERIFY_MENTION_CLICKABLE'] : []
 }
 export function recommendation(profile: Campaign | null | undefined, tracks: Track[]) {
   return profile && profile.audio !== 'forbidden'

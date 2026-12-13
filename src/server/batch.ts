@@ -1,12 +1,30 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import { checks, decisions, type BatchRow, type Decision } from '../campaign.ts'
+import { checks, decisions, postChecks, type BatchRow, type Decision } from '../campaign.ts'
 import type { Project } from '../model.ts'
 import { within } from '../captions.ts'
 import type { Store } from './store.ts'
 import { moods } from '../music.ts'
 import { overlayId } from './overlay.ts'
 
+const hashtag = z
+  .string()
+  .trim()
+  .regex(/^#[\p{L}\p{N}_]{1,60}$/u)
+const mention = z
+  .string()
+  .trim()
+  .regex(/^@[\p{L}\p{N}._-]{1,60}$/u)
+export const postRules = z
+  .object({
+    requireTitle: z.boolean().optional(),
+    titlePrefix: z.string().trim().min(1).max(80).optional(),
+    allowedVerbs: z.array(z.string().trim().min(1).max(40)).min(1).max(40).optional(),
+    source: z.string().trim().min(1).max(120).optional(),
+    hashtags: z.array(hashtag).min(1).max(20).optional(),
+    finalMention: mention.optional(),
+  })
+  .strict()
 export const profile = z
   .object({
     name: z.string().trim().min(1).max(100),
@@ -20,6 +38,7 @@ export const profile = z
     audio: z.enum(['optional', 'required', 'forbidden']),
     mood: z.enum(moods),
     notes: z.string().trim().max(2000),
+    postRules: postRules.optional(),
   })
   .refine((p) => p.minSeconds <= p.maxSeconds)
 const version = z.number().int().positive(),
@@ -96,6 +115,7 @@ export function batch(store: Store, id: string) {
     return {
       index,
       flags: checks(p, index),
+      postFlags: postChecks(p, index),
       decision: last(store, decisionKey(p, index)),
       job: job?.id,
     }

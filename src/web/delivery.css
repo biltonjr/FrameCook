@@ -9,6 +9,19 @@
   display: block;
   margin-top: 14px;
 }
+.copy-editor .copy-count,
+.copy-editor .copy-flags {
+  color: var(--gold);
+  font-size: 12px;
+}
+.copy-editor .copy-flags {
+  display: block;
+  margin-top: 8px;
+}
+.copy-editor .hint {
+  display: block;
+  margin-top: 6px;
+}
 .delivery,
 .technical {
   font-size: 13px;

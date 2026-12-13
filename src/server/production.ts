@@ -13,7 +13,7 @@ import { loadOverlay } from './overlay.ts'
 import { listMusic } from './music.ts'
 import { inspect } from './vision.ts'
 import { suggestBeat } from '../zoom.ts'
-import { checks } from '../campaign.ts'
+import { checks, postChecks } from '../campaign.ts'
 
 const version = z.number().int().positive()
 const options = z
@@ -157,8 +157,9 @@ export async function produce(store: Store, home: string, source: string, raw: u
       store.create(project)
       const jobs = data.render ? clips.map((_, i) => store.enqueue(id, 1, i)) : []
       const flags = clips.map((_, i) => checks(project, i))
+      const postFlags = clips.map((_, i) => postChecks(project, i))
       store.db.exec('COMMIT')
-      return { id, version: 1, jobs, flags, uncertain }
+      return { id, version: 1, jobs, flags, postFlags, uncertain }
     } catch (error) {
       store.db.exec('ROLLBACK')
       throw error

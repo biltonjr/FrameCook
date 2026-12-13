@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react'
 import { FolderDown, Download, ScanLine, CircleCheck } from 'lucide-react'
 import type { Edit, Project } from '../model.ts'
-import type { BatchRow } from '../campaign.ts'
+import { postChecks, type BatchRow } from '../campaign.ts'
 import type { Report } from '../server/delivery.ts'
 import { review } from '../review.ts'
 import { clock, SECOND } from '../time.ts'
@@ -9,11 +9,26 @@ import { hookSpans } from '../hooks.ts'
 import type { Translate } from './timeline.tsx'
 import './delivery.css'
 
+export function postRuleLabels(t: Translate): Record<string, string> {
+  return {
+    POST_TITLE: t('Falta texto de publicación', 'Missing explicit post copy'),
+    POST_TITLE_PREFIX: t('Prefijo del post', 'Post title prefix'),
+    POST_TITLE_VERB: t('Verbo del post', 'Post title verb'),
+    POST_SOURCE: t('Falta fuente', 'Missing source'),
+    POST_HASHTAGS: t('Faltan etiquetas', 'Missing hashtags'),
+    POST_FINAL_MENTION: t('Falta mención final', 'Missing final mention'),
+  }
+}
+
 export function CopyEditor({
+  p,
+  idx,
   clip,
   t,
   change,
 }: {
+  p: Project
+  idx: number
   clip: Edit
   t: Translate
   change: (patch: Partial<Edit>) => void
@@ -25,10 +40,21 @@ export function CopyEditor({
       .join(' '),
     hashtags: '',
   }
+  const flags = postChecks(p, idx)
+  const labels = postRuleLabels(t)
+  const mention = p.campaign?.postRules?.finalMention
   return (
     <section className="copy-editor">
       <details>
-        <summary>{t('Texto de publicación', 'Post copy')}</summary>
+        <summary>
+          {t('Texto de publicación', 'Post copy')}
+          {!!flags.length && <strong className="copy-count"> · {flags.length}</strong>}
+        </summary>
+        {!!flags.length && (
+          <strong className="copy-flags" role="status">
+            {flags.map((f) => labels[f]).join(' · ')}
+          </strong>
+        )}
         <label>
           {t('Título de publicación', 'Post title')}
           <input
@@ -37,6 +63,12 @@ export function CopyEditor({
             onChange={(e) => change({ post: { ...post, title: e.target.value } })}
           />
         </label>
+        <small className="hint">
+          {t(
+            'Título para redes, distinto del cartel en pantalla.',
+            'Social post title, separate from the on-screen title.',
+          )}
+        </small>
         <label>
           {t('Descripción', 'Description')}
           <textarea
@@ -55,8 +87,18 @@ export function CopyEditor({
             onChange={(e) => change({ post: { ...post, hashtags: e.target.value } })}
           />
         </label>
+        {mention && (
+          <small className="hint">
+            {t('Comprueba en la red destino que ', 'Verify on the destination platform that ')}
+            {mention}
+            {t(' quede clicable.', ' is clickable.')}
+          </small>
+        )}
         <p>
-          {t('Solo se incluye en el paquete de entrega.', 'Included only in the delivery package.')}
+          {t(
+            'Solo se incluye en el paquete de entrega. Corregirlo no requiere re-renderizar el MP4.',
+            'Included only in the delivery package. Updating copy reuses an existing MP4.',
+          )}
         </p>
         {clip.post && (
           <button onClick={() => change({ post: undefined })}>
@@ -76,7 +118,13 @@ type Shared = {
 type Result = {
   id: string
   folder: string
-  items: { index: number; checks: string[]; report: Report }[]
+  items: {
+    index: number
+    checks: string[]
+    videoChecks: string[]
+    postChecks: string[]
+    report: Report
+  }[]
 }
 
 export function Delivery({

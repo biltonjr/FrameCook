@@ -1,4 +1,4 @@
-import { checks, overlayStatus } from './campaign.ts'
+import { checks, overlayStatus, postChecks, postManualChecks } from './campaign.ts'
 import { soundAt } from './sound.ts'
 import { direct } from './direction.ts'
 import { zoomSpans, suggestBeat } from './zoom.ts'
@@ -64,6 +64,7 @@ export function review(p: Project, index: number) {
     if (!overlap && !repeatedHook) return []
     return [{ index: i, title: other.title, overlap, repeatedHook }]
   })
+  const manual = postManualChecks(p)
   return {
     version: p.version,
     editorial: clip.direction
@@ -85,6 +86,8 @@ export function review(p: Project, index: number) {
     },
     flags,
     campaignChecks: checks(p, index),
+    postChecks: postChecks(p, index),
+    ...(manual.length ? { postManualChecks: manual } : {}),
     overlay: clip.overlay
       ? {
           id: clip.overlay,

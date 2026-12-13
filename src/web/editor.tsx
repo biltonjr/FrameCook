@@ -932,7 +932,7 @@ export function Editor({
               seek(time)
             }}
           />
-          <CopyEditor {...{ clip, t }} change={change} />
+          <CopyEditor {...{ p, idx, clip, t }} change={change} />
           <MusicPanel
             clip={clip}
             p={p}

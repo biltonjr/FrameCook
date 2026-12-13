@@ -118,10 +118,13 @@ export function deliveries(store: Store, home: string) {
         if ((await fileStamp(original)) !== stamp) throw Error('CHANGED_EXPORT')
         const details = review(p, index)
         const post = clip.post ?? { title: clip.title, description: details.hook, hashtags: '' }
-        const checks = [...new Set([...row.flags, ...report.flags, ...details.flags])]
-        if (details.estimatedWordTiming) checks.push('ESTIMATED_TIMING')
-        if (report.quietAtSeconds.length) checks.push('CHECK_PAUSES')
-        if (!clip.post) checks.push('DRAFT_COPY')
+        const videoChecks = [...new Set([...row.flags, ...report.flags, ...details.flags])]
+        if (details.estimatedWordTiming) videoChecks.push('ESTIMATED_TIMING')
+        if (report.quietAtSeconds.length) videoChecks.push('CHECK_PAUSES')
+        const copyChecks = [...row.postFlags]
+        if (!clip.post) copyChecks.push('DRAFT_COPY')
+        const manualChecks = details.postManualChecks ?? []
+        const checks = [...new Set([...videoChecks, ...copyChecks])]
         const item = {
           index,
           folder: number,
@@ -134,6 +137,9 @@ export function deliveries(store: Store, home: string) {
           ...(details.overlay ? { overlay: details.overlay } : {}),
           post,
           checks,
+          videoChecks,
+          postChecks: copyChecks,
+          ...(manualChecks.length ? { manualChecks } : {}),
           decision: row.decision ?? { state: 'pending' },
           timing: details.timing,
           related: details.related,
@@ -153,7 +159,9 @@ export function deliveries(store: Store, home: string) {
             p.campaign?.name,
             p.campaign?.notes,
             row.decision?.note,
-            checks.join(' · '),
+            videoChecks.length ? 'Video: ' + videoChecks.join(' · ') : '',
+            copyChecks.length ? 'Post: ' + copyChecks.join(' · ') : '',
+            manualChecks.length ? 'Manual: ' + manualChecks.join(' · ') : '',
             ...p.cues
               .filter((c) => c.end > clip.start && c.start < clip.end)
               .map((c) => clock(c.start, true) + '  ' + c.text),
@@ -187,7 +195,13 @@ export function deliveries(store: Store, home: string) {
         id,
         folder,
         version,
-        items: items.map(({ index, checks, report }) => ({ index, checks, report })),
+        items: items.map(({ index, checks, videoChecks, postChecks, report }) => ({
+          index,
+          checks,
+          videoChecks,
+          postChecks,
+          report,
+        })),
       }
     } catch (e) {
       await rm(temp, { recursive: true, force: true })
