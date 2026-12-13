@@ -75,3 +75,46 @@ test('follow a continuous single face with smooth anchors but reject a sudden sw
   moving.samples[7][0][0] = 0.86
   assert.equal(analyze(moving, clip, 1280, 720).views[0].reason, 'motion')
 })
+
+test('activeSpeakerPlan follows dominant speakers with hysteresis and uses split for overlap', () => {
+  // 30 frames at 5 fps = 6 seconds:
+  // 0..9 (2s): left speaks (with a brief 2-frame nod from right at frames 4-5 -> ignored!)
+  // 10..19 (2s): right speaks clearly
+  // 20..29 (2s): both talk simultaneously -> split-screen
+  const samples = Array.from({ length: 30 }, (_, i) => {
+    let leftMotion = 0.4
+    let rightMotion = 0.4
+    if (i < 10) {
+      leftMotion = 7.5
+      rightMotion = i === 4 || i === 5 ? 9.0 : 0.4
+    } else if (i < 20) {
+      leftMotion = 0.4
+      rightMotion = 8.2
+    } else {
+      leftMotion = 6.2
+      rightMotion = 5.8
+    }
+    return [
+      [0.22, 0.1, 0.25, 0.2, leftMotion] as [number, number, number, number, number],
+      [0.78, 0.1, 0.25, 0.2, rightMotion] as [number, number, number, number, number],
+    ]
+  })
+  const result = analyze(
+    { samples, step: 200000, cuts: [], pauses: [] },
+    { ...clip, start: 0, end: 6e6, shots: undefined },
+    1280,
+    720,
+  )
+  assert(result.speakerShots && result.speakerShots.length === 3)
+  assert.deepEqual(
+    result.speakerShots.map((s) => [s.speaker, s.layout]),
+    [
+      ['left', 'fill'],
+      ['right', 'fill'],
+      ['both', 'split'],
+    ],
+  )
+  assert(result.speakerShots[0].x < 25)
+  assert(result.speakerShots[1].x > 75)
+  assert(result.speakerShots[2].splitX !== undefined && result.speakerShots[2].splitX > 75)
+})

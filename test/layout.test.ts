@@ -10,7 +10,8 @@ import { fitHeight, safeAreaWarnings, safeZone } from '../src/layout.ts'
 import { review } from '../src/review.ts'
 import { probe, render } from '../src/server/media.ts'
 import { registerOverlay } from '../src/server/overlay.ts'
-import type { Edit, Project } from '../src/model.ts'
+import { layoutAt, splitXAt, type Edit, type Project } from '../src/model.ts'
+import { renderSpans } from '../src/segments.ts'
 
 const clip: Edit = {
   title: 'Layout test',
@@ -234,6 +235,76 @@ test('render split-screen for two-person shots and blur-fit for wide full-width 
     assert.ok(leftEdge[0] > 160 && leftEdge[2] < 100, 'expected left wide action preserved')
     assert.ok(middle[1] > 100 && middle[0] < 100, 'expected center wide action preserved')
     assert.ok(rightEdge[2] > 160 && rightEdge[0] < 100, 'expected right wide action preserved')
+
+    // 3. Per-shot dynamic layout switch: 0..1s split-screen (red top / blue bottom) -> 1..2s fill on blue speaker.
+    const twoLong = join(dir, 'two-long.mp4')
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=red:s=640x720:r=25:d=2',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=blue:s=640x720:r=25:d=2',
+      '-filter_complex',
+      '[0:v][1:v]hstack=inputs=2[v]',
+      '-map',
+      '[v]',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      twoLong,
+    ])
+    const dynamicClip: Edit = {
+      ...clip,
+      start: 0,
+      end: 2e6,
+      hook: '',
+      style: 'off',
+      layout: 'split',
+      x: 10,
+      splitX: 90,
+      shots: [{ at: 1e6, x: 90, layout: 'fill' }],
+    }
+    assert.equal(layoutAt(dynamicClip, 500000), 'split')
+    assert.equal(splitXAt(dynamicClip, 500000), 90)
+    assert.equal(layoutAt(dynamicClip, 1500000), 'fill')
+    assert.equal(renderSpans(dynamicClip).length, 2)
+    const dynOut = join(dir, 'dynamic')
+    await render(twoLong, dynOut, dynamicClip, [], () => {}, dir)
+    const dynMp4 = join(dynOut, 'clip.mp4')
+    const pixelAtTime = (sec: number, x: number, y: number) => {
+      const buf = execFileSync('ffmpeg', [
+        '-v',
+        'error',
+        '-ss',
+        String(sec),
+        '-i',
+        dynMp4,
+        '-frames:v',
+        '1',
+        '-vf',
+        `crop=20:20:${x}:${y},scale=1:1`,
+        '-f',
+        'rawvideo',
+        '-pix_fmt',
+        'rgb24',
+        'pipe:1',
+      ])
+      return [buf[0], buf[1], buf[2]] as const
+    }
+    const splitTop = pixelAtTime(0.5, 530, 460)
+    const splitBot = pixelAtTime(0.5, 530, 1420)
+    assert.ok(splitTop[0] > 180 && splitTop[2] < 80, 'expected split top red at 0.5s')
+    assert.ok(splitBot[2] > 180 && splitBot[0] < 80, 'expected split bottom blue at 0.5s')
+    const fillTop = pixelAtTime(1.5, 530, 460)
+    const fillBot = pixelAtTime(1.5, 530, 1420)
+    assert.ok(fillTop[2] > 180 && fillTop[0] < 80, 'expected fill top blue at 1.5s')
+    assert.ok(fillBot[2] > 180 && fillBot[0] < 80, 'expected fill bottom blue at 1.5s')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

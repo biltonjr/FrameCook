@@ -29,17 +29,35 @@ def scan(path, start, stop, width, height):
         "-af", "silencedetect=noise=-36dB:d=0.45", "-f", "null", "-",
     ]
     samples = []
+    prev_gray = None
     with tempfile.TemporaryFile() as log:
         with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=log) as ff:
             while data := ff.stdout.read(w * h * 3):
                 image = np.frombuffer(data, np.uint8).reshape(h, w, 3)
+                gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
                 _, faces = detector.detect(image)
                 boxes = []
                 if faces is not None:
                     for x, y, bw, bh, *_ in faces:
                         if bw >= 10 and bh >= h * 0.065:
-                            boxes.append([round(float(v), 5) for v in
-                                          ((x + bw / 2) / w, bw / w, y / h, bh / h)])
+                            motion = 0.0
+                            if prev_gray is not None:
+                                y1 = max(0, min(h - 1, int(y + bh * 0.55)))
+                                y2 = max(y1 + 1, min(h, int(y + bh * 0.97)))
+                                x1 = max(0, min(w - 1, int(x + bw * 0.18)))
+                                x2 = max(x1 + 1, min(w, int(x + bw * 0.82)))
+                                if y2 - y1 >= 4 and x2 - x1 >= 4:
+                                    roi = gray[y1:y2, x1:x2]
+                                    prev_roi = prev_gray[y1:y2, x1:x2]
+                                    motion = float(np.mean(cv2.absdiff(roi, prev_roi)))
+                            boxes.append([
+                                round(float((x + bw / 2) / w), 5),
+                                round(float(bw / w), 5),
+                                round(float(y / h), 5),
+                                round(float(bh / h), 5),
+                                round(motion, 3),
+                            ])
+                prev_gray = gray
                 samples.append(boxes)
         if ff.returncode or not samples:
             raise RuntimeError("No video samples")

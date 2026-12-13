@@ -1,13 +1,104 @@
 import { shotAt, type Edit } from './model.ts'
 
-type Box = [center: number, width: number, top: number, height: number]
+type Box = [center: number, width: number, top: number, height: number, motion?: number]
 export type Scan = { samples: Box[][]; step: number; cuts: number[]; pauses: [number, number][] }
+export interface SpeakerShot {
+  at: number
+  x: number
+  layout: 'fill' | 'split'
+  splitX?: number
+  speaker: 'left' | 'right' | 'both'
+}
 type View = {
   at: number
   x: number
   reason: 'single' | 'group' | 'missing' | 'motion' | 'tracking'
 }
 export type Analysis = ReturnType<typeof analyze>
+
+function activeSpeakerPlan(
+  scan: Scan,
+  start: number,
+  crop: number,
+  toPan: (center: number) => number,
+): SpeakerShot[] | undefined {
+  const twoFace = scan.samples
+    .map((faces, i) => ({
+      i,
+      pair: faces.length >= 2 ? [...faces].sort((a, b) => a[0] - b[0]) : null,
+    }))
+    .filter((entry) => entry.pair !== null)
+  const hasMotion = twoFace.some(
+    (entry) =>
+      typeof entry.pair![0][4] === 'number' &&
+      typeof entry.pair![entry.pair!.length - 1][4] === 'number',
+  )
+  if (!hasMotion || twoFace.length < Math.max(6, scan.samples.length * 0.4)) return
+  const leftCenter = median(twoFace.map((e) => e.pair![0][0]))
+  const rightCenter = median(twoFace.map((e) => e.pair![e.pair!.length - 1][0]))
+  if (rightCenter - leftCenter <= crop * 0.35) return
+  const leftPan = toPan(leftCenter)
+  const rightPan = toPan(rightCenter)
+
+  const n = scan.samples.length
+  const leftScore = new Float64Array(n)
+  const rightScore = new Float64Array(n)
+  for (const { i, pair } of twoFace) {
+    leftScore[i] = pair![0][4] ?? 0
+    rightScore[i] = pair![pair!.length - 1][4] ?? 0
+  }
+  // Smooth mouth/jaw motion over a ~1s rolling window and enforce >=1.2s hold before switching.
+  const win = Math.max(3, Math.round(1_000_000 / Math.max(1, scan.step)))
+  const minHold = Math.max(4, Math.round(1_200_000 / Math.max(1, scan.step)))
+  const rawState: ('left' | 'right' | 'both')[] = []
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - Math.floor(win / 2))
+    const b = Math.min(n, a + win)
+    let l = 0,
+      r = 0
+    for (let k = a; k < b; k++) {
+      l += leftScore[k]
+      r += rightScore[k]
+    }
+    l /= b - a
+    r /= b - a
+    if (l >= 1.8 && l >= r * 1.5) rawState.push('left')
+    else if (r >= 1.8 && r >= l * 1.5) rawState.push('right')
+    else rawState.push('both')
+  }
+  const shots: SpeakerShot[] = []
+  let active = rawState[0]
+  let pending: 'left' | 'right' | 'both' | null = null
+  let streak = 0
+  const emit = (at: number, who: 'left' | 'right' | 'both') => {
+    shots.push(
+      who === 'both'
+        ? { at, x: leftPan, layout: 'split', splitX: rightPan, speaker: 'both' }
+        : { at, x: who === 'left' ? leftPan : rightPan, layout: 'fill', speaker: who },
+    )
+  }
+  emit(start, active)
+  for (let i = 1; i < n; i++) {
+    const next = rawState[i]
+    if (next === active) {
+      pending = null
+      streak = 0
+      continue
+    }
+    if (next === pending) streak++
+    else {
+      pending = next
+      streak = 1
+    }
+    if (streak >= minHold) {
+      active = next
+      emit(start + (i - minHold + 1) * scan.step, active)
+      pending = null
+      streak = 0
+    }
+  }
+  return shots.some((s) => s.speaker !== 'both') ? shots : undefined
+}
 
 function median(values: number[]) {
   return values.sort((a, b) => a - b)[Math.floor(values.length / 2)]
@@ -130,6 +221,7 @@ export function analyze(scan: Scan, clip: Edit, width: number, height: number) {
   ) {
     recommendedLayout = 'fit'
   }
+  const speakerShots = activeSpeakerPlan(scan, start, crop, toPan)
   const reviewChecks: ('faces' | 'wide_action' | 'embedded_text')[] = ['embedded_text']
   if (views.some((v) => v.reason === 'group' || v.reason === 'missing')) reviewChecks.push('faces')
   if (recommendedLayout === 'fit' || views.some((v) => v.reason === 'motion'))
@@ -142,6 +234,7 @@ export function analyze(scan: Scan, clip: Edit, width: number, height: number) {
     trim,
     recommendedLayout,
     ...(split ? { split } : {}),
+    ...(speakerShots ? { speakerShots } : {}),
     reviewChecks,
   }
 }

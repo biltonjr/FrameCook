@@ -11,6 +11,7 @@ import {
   clipDuration,
   clipInserts,
   clipSegments,
+  renderSpans,
   segmentClip,
   sourceToOutput,
 } from '../segments.ts'
@@ -309,7 +310,8 @@ async function renderProject(
   if (clip.brandOverlay)
     await writeFile(join(dir, 'brand.png'), await loadOverlay(home, clip.brandOverlay))
   const segs = clipSegments(clip)
-  const multi = segs.length > 1
+  const spans = renderSpans(clip)
+  const multi = spans.length > 1
   const outItems = clipInserts(clip)
   for (const [i, item] of outItems.entries())
     await writeFile(join(dir, 'insert' + i + '.mp4'), await verifiedInsert(home, item))
@@ -366,7 +368,7 @@ async function renderProject(
   const layers: string[] = []
   const filters: string[] = []
   const channels = input.audio ? input.channels : music ? 2 : 1
-  const baseInputs = multi ? segs.length : 1
+  const baseInputs = multi ? spans.length : 1
   function addLayer(path: string, format: string, count: number) {
     const index = baseInputs + layers.length
     extras.push('-f', format, '-ar', String(sampleRate), '-ac', String(count), '-i', path)
@@ -399,10 +401,10 @@ async function renderProject(
     await mkdir(cacheDir, { recursive: true, mode: 0o700 })
     let cursor = 0,
       prevFrame = 0
-    for (const [i, s] of segs.entries()) {
+    for (const [i, s] of spans.entries()) {
       const sec = (s.end - s.start) / SECOND
       cursor += s.end - s.start
-      const nextFrame = (i === segs.length - 1 ? Math.ceil : Math.round)((cursor * 30) / SECOND)
+      const nextFrame = (i === spans.length - 1 ? Math.ceil : Math.round)((cursor * 30) / SECOND)
       const frames = Math.max(1, nextFrame - prevFrame)
       prevFrame = nextFrame
       const chain = cropChain(segmentClip(clip, s), picture, input.width, input.height, 0)
@@ -466,11 +468,11 @@ async function renderProject(
     }
     if (input.audio) {
       multiAudio.push(
-        `${segs.map((_, i) => `[${i}:a:0]`).join('')}concat=n=${segs.length}:v=0:a=1[srca]`,
+        `${spans.map((_, i) => `[${i}:a:0]`).join('')}concat=n=${spans.length}:v=0:a=1[srca]`,
       )
     }
   } else {
-    sourceInputs.push(...restrict, '-ss', String(segs[0].start / SECOND), '-i', source)
+    sourceInputs.push(...restrict, '-ss', String(spans[0].start / SECOND), '-i', source)
   }
   const speechFilter = input.audio ? voiceFilter(clip.voice) : ''
   const audioFilters = [...multiAudio, ...filters]
@@ -506,7 +508,7 @@ async function renderProject(
       const graphArgs: string[] = []
       if (multi) {
         const vFilters: string[] = [
-          `${segs.map((_, i) => `[${i}:v:0]`).join('')}concat=n=${segs.length}:v=1:a=0,setpts=N/(30*TB)${hold}${finish}${hw ? ',format=nv12,hwupload' : ''}[vout]`,
+          `${spans.map((_, i) => `[${i}:v:0]`).join('')}concat=n=${spans.length}:v=1:a=0,setpts=N/(30*TB)${hold}${finish}${hw ? ',format=nv12,hwupload' : ''}[vout]`,
         ]
         graphArgs.push(
           '-filter_complex',
@@ -519,7 +521,7 @@ async function renderProject(
         )
       } else {
         const base =
-          cropChain(segmentClip(clip, segs[0]), picture, input.width, input.height, 0, hold) +
+          cropChain(segmentClip(clip, spans[0]), picture, input.width, input.height, 0, hold) +
           finish
         graphArgs.push(
           '-map',
@@ -594,7 +596,7 @@ async function renderProject(
         elapsedMs: Date.now() - started,
         diskBytes: finalStat.size,
         ...(out.syncDeltaMs !== undefined ? { syncDeltaMs: out.syncDeltaMs } : {}),
-        ...(multi ? { cachedSegments, totalSegments: segs.length } : {}),
+        ...(multi ? { cachedSegments, totalSegments: spans.length } : {}),
         peakRssKiB: process.resourceUsage().maxRSS,
       })
       return hw ? 'h264_vaapi' : 'libx264'

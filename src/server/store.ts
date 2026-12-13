@@ -105,7 +105,15 @@ export const edit = z.object({
     .optional(),
   holdAt: us.optional(),
   shots: z
-    .array(z.object({ at: us, x: z.number().min(0).max(100), smooth: z.boolean().optional() }))
+    .array(
+      z.object({
+        at: us,
+        x: z.number().min(0).max(100),
+        smooth: z.boolean().optional(),
+        layout: z.enum(layouts).optional(),
+        splitX: z.number().min(0).max(100).optional(),
+      }),
+    )
     .max(60)
     .refine((a) => a.every((s, i) => !i || s.at > a[i - 1].at))
     .optional(),

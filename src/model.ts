@@ -13,6 +13,13 @@ export interface Publication {
   hashtags: string
   platforms?: Partial<Record<import('./layout.ts').Platform, PlatformPostOverride>>
 }
+export interface Shot {
+  at: number
+  x: number
+  smooth?: boolean
+  layout?: import('./layout.ts').Layout
+  splitX?: number
+}
 export interface Edit {
   direction?: import('./direction.ts').Direction
   captionMotion?: (typeof import('./emphasis.ts').captionMotions)[number]
@@ -40,7 +47,7 @@ export interface Edit {
   zoom?: number
   zoomBeats?: ZoomBeat[]
   holdAt?: number
-  shots?: { at: number; x: number; smooth?: boolean }[]
+  shots?: Shot[]
   style: 'gold' | 'white' | 'karaoke' | 'off'
   position: number
   hook: string
@@ -94,6 +101,16 @@ export type Summary = Pick<Project, 'id' | 'name' | 'version' | 'duration'>
 
 export function shotAt(clip: Edit, time: number) {
   return clip.shots?.findLast((s) => s.at <= time)
+}
+
+export function layoutAt(clip: Edit, time: number): import('./layout.ts').Layout {
+  const shot = clip.shots?.findLast((s) => s.at <= time && s.layout !== undefined)
+  return shot?.layout ?? clip.layout ?? 'fill'
+}
+
+export function splitXAt(clip: Edit, time: number): number {
+  const shot = clip.shots?.findLast((s) => s.at <= time && s.splitX !== undefined)
+  return shot?.splitX ?? clip.splitX ?? 75
 }
 
 // A smooth keyframe interpolates from the preceding anchor. Camera cuts snap.

@@ -1,6 +1,7 @@
 import { within, type Cue } from './captions.ts'
 import { trimInserts, type Cutaway } from './cutaways.ts'
-import type { Edit } from './model.ts'
+import type { Layout } from './layout.ts'
+import { layoutAt, splitXAt, type Edit } from './model.ts'
 
 export interface Segment {
   start: number
@@ -86,8 +87,57 @@ export function clipBounds(segments: Segment[]) {
   }
 }
 
-export function segmentClip(clip: Edit, seg: Segment): Edit {
-  return { ...clip, start: seg.start, end: seg.end, segments: undefined }
+export interface RenderSpan extends PlacedSegment {
+  layout: Layout
+  splitX: number
+}
+
+// Split clip segments at any shot boundary that switches framing layout or split-screen subject.
+export function renderSpans(clip: Edit): RenderSpan[] {
+  const base = clipSegments(clip)
+  const shots = (clip.shots ?? []).filter((s) => s.layout !== undefined || s.splitX !== undefined)
+  const raw: { start: number; end: number; layout: Layout; splitX: number }[] = []
+  for (const seg of base) {
+    const cuts = [
+      seg.start,
+      ...shots.filter((s) => s.at > seg.start && s.at < seg.end).map((s) => s.at),
+      seg.end,
+    ]
+    for (let i = 0; i < cuts.length - 1; i++) {
+      const start = cuts[i],
+        end = cuts[i + 1]
+      const layout = layoutAt(clip, start)
+      const splitX = splitXAt(clip, start)
+      const prev = raw.at(-1)
+      if (
+        prev &&
+        prev.end === start &&
+        prev.layout === layout &&
+        (layout !== 'split' || prev.splitX === splitX)
+      ) {
+        prev.end = end
+      } else {
+        raw.push({ start, end, layout, splitX })
+      }
+    }
+  }
+  let out = 0
+  return raw.map((s, index) => {
+    const outStart = out
+    out += s.end - s.start
+    return { index, ...s, outStart, outEnd: out }
+  })
+}
+
+export function segmentClip(clip: Edit, seg: Segment & { layout?: Layout; splitX?: number }): Edit {
+  return {
+    ...clip,
+    start: seg.start,
+    end: seg.end,
+    segments: undefined,
+    ...(seg.layout !== undefined ? { layout: seg.layout } : {}),
+    ...(seg.splitX !== undefined ? { splitX: seg.splitX } : {}),
+  }
 }
 
 // Project source cues onto the ordered output clock, preserving word marks per segment.
