@@ -217,6 +217,8 @@ try {
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 390, height: 820 })
   await page.locator('.batch-open').click()
+  await batch.locator('.archives summary').click()
+  assert.equal(await batch.locator('.archives a').count(), 1)
   await batch.locator('.watch textarea').waitFor()
   assert.equal(await batch.locator('.watch textarea').inputValue(), 'Check the mark')
   await batch.locator('.brief summary').click()

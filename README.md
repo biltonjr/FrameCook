@@ -180,7 +180,7 @@ Enable `autoFrame` only with the optional local vision tools installed. It repla
 
 ## Private delivery
 
-Edit **Clip settings → Post copy** and save. In **Batch**, use **Analyze MP4** to check a render. Click a quiet interval, black frame or unusual word duration to replay it with 300 ms of context. Check one or more rendered clips, choose **Prepare package**, then download the ZIP. You can also select all kept clips. The folder remains on disk after closing Studio.
+Edit **Clip settings → Post copy** and save. In **Batch**, use **Analyze MP4** to check a render. Click a quiet interval, black frame or unusual word duration to replay it with 300 ms of context. Check one or more rendered clips, choose **Prepare package**, then download the ZIP. You can also select all kept clips. The folder remains on disk after closing Studio. Reopen **Batch → Past deliveries** or run `npm run --silent fc -- deliver ID` to find previous packages by revision.
 
 Use `npm run --silent fc -- deliver ID VERSION 0,2` for a selection of completed cuts. The service checks that every render matches, audits one video at a time and returns a private folder under `.framecook/deliveries`. It refuses stale versions and incomplete selections. Keep Studio running to download a ZIP from `/api/deliveries/DELIVERY_ID`. Downloads stream from the saved snapshot.
 

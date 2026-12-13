@@ -1,4 +1,4 @@
-import { useMemo, useState, type RefObject } from 'react'
+import { useEffect, useMemo, useState, type RefObject } from 'react'
 import { FolderDown, Download, ScanLine, CircleCheck } from 'lucide-react'
 import type { Edit, Project } from '../model.ts'
 import type { BatchRow } from '../campaign.ts'
@@ -98,6 +98,23 @@ export function Delivery({
   const [busy, lock] = useState(false)
   const [error, warn] = useState('')
   const [done, set] = useState<Result>()
+  const [archives, history] = useState<
+    { id: string; created: string; version: number; clips: { index: number; title: string }[] }[]
+  >([])
+  useEffect(() => {
+    let live = true
+    api('projects/' + p.id + '/deliveries')
+      .then((rows) => {
+        if (live) history(rows)
+      })
+      .catch(() => {
+        if (live) history([])
+      })
+    return () => {
+      live = false
+    }
+  }, [p.id, api, done?.id])
+  const past = archives.filter((v) => v.id !== done?.id)
   const kept = rows.filter((r) => r.decision?.state === 'keep').map((r) => r.index)
   const missing = selected.filter((i) => !rows[i]?.job)
   async function prepare() {
@@ -166,6 +183,24 @@ export function Delivery({
           : t('Preparar paquete', 'Prepare package') + ' (' + selected.length + ')'}
       </button>
       {error && <p role="alert">{error}</p>}
+      {!!past.length && (
+        <details className="archives">
+          <summary>
+            {t('Entregas anteriores', 'Past deliveries')} ({past.length})
+          </summary>
+          {past.map((v) => (
+            <a key={v.id} href={'/api/deliveries/' + v.id} download>
+              <span>
+                <small>
+                  {new Date(v.created).toLocaleString(document.documentElement.lang)} · v{v.version}
+                </small>
+                {v.clips.map((c) => c.title).join(' · ')}
+              </span>
+              <Download aria-label={t('Descargar ZIP', 'Download ZIP')} />
+            </a>
+          ))}
+        </details>
+      )}
       {done && (
         <div className="receipt">
           <a href={'/api/deliveries/' + done.id} download>

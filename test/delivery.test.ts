@@ -77,6 +77,11 @@ test('a private delivery follows rendered cuts and the latest copy, keeping warn
       await readFile(join(result.folder, '001/post.txt'), 'utf8'),
       'A title\n\nA draft\n\n#example\n',
     )
+    const list = await (await fetch(base + 'projects/demo/deliveries')).json()
+    assert.equal(list.length, 1)
+    assert.equal(list[0].id, result.id)
+    assert.deepEqual(list[0].clips, [{ index: 0, title: 'Interview' }])
+    assert.equal(list[0].version, 2)
     const zip = await fetch(base + 'deliveries/' + result.id)
     const bytes = Buffer.from(await zip.arrayBuffer())
     assert.equal(bytes.subarray(0, 2).toString(), 'PK')

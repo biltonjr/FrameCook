@@ -1,5 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { copyFile, mkdir, rename, rm, lstat, readdir, statfs, writeFile } from 'node:fs/promises'
+import {
+  copyFile,
+  mkdir,
+  rename,
+  rm,
+  lstat,
+  readFile,
+  readdir,
+  statfs,
+  writeFile,
+} from 'node:fs/promises'
 import { join } from 'node:path'
 import { ZipFile } from 'yazl'
 import type { Response } from 'express'
@@ -185,6 +195,38 @@ export function deliveries(store: Store, home: string) {
       preparing = false
     }
   }
+  async function history(project: string) {
+    store.read(project)
+    const entries = await readdir(root, { withFileTypes: true }).catch((e) => {
+      if (e.code === 'ENOENT') return []
+      throw e
+    })
+    const list = []
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !z.uuid().safeParse(entry.name).success) continue
+      const path = join(root, entry.name, 'manifest.json')
+      try {
+        await fileStamp(path)
+        const m = JSON.parse(await readFile(path, 'utf8'))
+        if (m.project !== project || m.id !== entry.name) continue
+        if (
+          typeof m.created !== 'string' ||
+          !Number.isFinite(Date.parse(m.created)) ||
+          !Number.isSafeInteger(m.version)
+        )
+          continue
+        const clips = z
+          .array(z.object({ index: z.number().int().nonnegative(), title: z.string().max(120) }))
+          .max(100)
+          .parse(m.items)
+        list.push({ id: entry.name, version: m.version, created: m.created, clips })
+      } catch {
+        // An incomplete or removed archive must not hide other deliveries.
+        continue
+      }
+    }
+    return list.sort((a, b) => b.created.localeCompare(a.created))
+  }
   async function download(id: string, res: Response) {
     const folder = join(root, z.uuid().parse(id))
     const dirs = await readdir(folder, { withFileTypes: true }).catch(() => {
@@ -205,5 +247,5 @@ export function deliveries(store: Store, home: string) {
       zip.addFile(join(folder, name), name, { compress: !name.endsWith('.mp4') })
     zip.end()
   }
-  return { prepare, inspect, download }
+  return { prepare, inspect, download, history }
 }

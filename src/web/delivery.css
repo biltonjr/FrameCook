@@ -90,3 +90,27 @@
   color: var(--mint);
   width: 15px;
 }
+.archives {
+  margin: 14px 0;
+  max-height: 200px;
+  overflow: auto;
+}
+.archives a {
+  justify-content: space-between;
+  text-align: left;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.archives span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.archives small {
+  display: block;
+  font-size: 11px;
+  margin-bottom: 5px;
+}
+.archives svg {
+  flex-shrink: 0;
+  color: var(--mint);
+}

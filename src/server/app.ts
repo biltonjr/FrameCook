@@ -331,6 +331,9 @@ export function application(home: string, port: number) {
     setImmediate(next)
   })
   const delivery = deliveries(store, root)
+  app.get('/api/projects/:id/deliveries', async (req, res) =>
+    res.json(await delivery.history(req.params.id)),
+  )
   app.post('/api/projects/:id/deliveries', async (req, res) => {
     res.status(201).json(await delivery.prepare(req.params.id, req.body))
   })
