@@ -303,6 +303,10 @@ try {
   await emphasis.locator('.key-zooms').click()
   await page.locator('.zoom-detail').first().waitFor()
   assert.ok(await emphasis.locator('.key-zooms').isDisabled())
+  await emphasis.locator('.word-sounds select').selectOption('auto')
+  await emphasis.locator('.word-sounds button').first().click()
+  await emphasis.locator('.word-sounds input').press('ArrowRight')
+  assert.equal(await emphasis.locator('.word-sounds input').inputValue(), '-28')
   assert.deepEqual(errors, [])
   console.log(
     'Passed import, correction, playback, music, background export, campaign review, download and mobile layout.',

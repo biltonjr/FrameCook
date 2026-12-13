@@ -10,6 +10,8 @@ export interface Publication {
 export interface Edit {
   captionMotion?: (typeof import('./emphasis.ts').captionMotions)[number]
   keywords?: string[]
+  wordSound?: 'off' | 'auto' | 'tap' | 'air'
+  wordLevel?: number
   graphics?: import('./graphics.ts').Graphics
   post?: Publication
   music?: import('./music.ts').Mix

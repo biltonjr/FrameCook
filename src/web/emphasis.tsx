@@ -1,3 +1,5 @@
+import { wordSounds, wordLevelDefault } from '../sound.ts'
+import { clock } from '../time.ts'
 import { keywordZooms } from '../zoom.ts'
 import { useMemo } from 'react'
 import { type Cue } from '../captions.ts'
@@ -33,6 +35,7 @@ export function Emphasis({
   )
   const hits = useMemo(() => words.filter((h) => focused(clip, h.key)), [clip, words])
   const zooms = useMemo(() => keywordZooms(clip, hits), [clip, hits])
+  const sounds = useMemo(() => wordSounds(clip, cues), [clip, cues])
   const mode = clip.captionMotion ?? 'still'
   function toggle(word: string) {
     const on = keys.includes(word)
@@ -99,6 +102,46 @@ export function Emphasis({
             ? t('Añadir zooms', 'Add zooms') + ' (' + zooms.length + ')'
             : t('Sin espacio para más zooms', 'No room for more zooms')}
         </button>
+      )}
+      {keys.length > 0 && (
+        <div className="word-sounds">
+          <label>
+            {t('Sonido en palabras clave', 'Keyword sound')}
+            <select
+              value={clip.wordSound ?? 'off'}
+              onChange={(e) => change({ wordSound: e.target.value as Edit['wordSound'] })}
+            >
+              <option value="off">{t('Ninguno', 'None')}</option>
+              <option value="auto">{t('Auto · según el zoom', 'Auto · follow zooms')}</option>
+              <option value="tap">{t('Toque', 'Tap')}</option>
+              <option value="air">{t('Aire', 'Air')}</option>
+            </select>
+          </label>
+          {clip.wordSound && clip.wordSound !== 'off' && (
+            <>
+              <label>
+                {t('Nivel', 'Level')} · {clip.wordLevel ?? wordLevelDefault} dB
+                <input
+                  type="range"
+                  min="-36"
+                  max="-18"
+                  value={clip.wordLevel ?? wordLevelDefault}
+                  onChange={(e) => change({ wordLevel: +e.target.value })}
+                />
+              </label>
+              <div className="key-list">
+                {sounds.map((s) => (
+                  <button key={s.at} onClick={() => seek(clip.start + Math.max(0, s.at - 600000))}>
+                    {s.tap ? t('Toque', 'Tap') : t('Aire', 'Air')} · {clock(s.at, true)}
+                  </button>
+                ))}
+                {!sounds.length && (
+                  <small>{t('Sin espacio entre efectos.', 'No space between effects.')}</small>
+                )}
+              </div>
+            </>
+          )}
+        </div>
       )}
       {keys.length > 0 && (
         <small>

@@ -29,3 +29,13 @@
   color: var(--mint);
   background: #71e1d610;
 }
+.word-sounds {
+  display: grid;
+  gap: 9px;
+}
+.word-sounds select {
+  margin-top: 6px;
+}
+.word-sounds .key-list button {
+  color: var(--mint);
+}

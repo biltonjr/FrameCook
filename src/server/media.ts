@@ -3,13 +3,13 @@ import { captionColor, fps, graphicPlan, stripInset } from '../graphics.ts'
 import { layer } from './graphics.ts'
 import { activity, writeBed } from './music.ts'
 import { speechWindows } from '../music.ts'
-import { accentSamples, sampleRate } from '../sound.ts'
+import { mixAccents, sampleRate } from '../sound.ts'
 import { zoomExpression } from '../zoom.ts'
 import { hookMotion, hookSpans, hookTop } from '../hooks.ts'
 import { spawn, execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { existsSync } from 'node:fs'
-import { mkdir, writeFile, rename, rm } from 'node:fs/promises'
+import { open, mkdir, writeFile, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { highlights, srt, within, type Cue } from '../captions.ts'
@@ -267,11 +267,24 @@ async function renderProject(
     motion +
     (clip.overlay ? '[picture];movie=overlay.png[mark];[picture][mark]overlay=repeatlast=1' : '')
   const input = await probe(source)
-  const accent = accentSamples(clip)
-  if (accent) {
-    const pcm = Buffer.alloc((accent.offset + accent.samples.length) * 4)
-    accent.samples.forEach((value, i) => pcm.writeFloatLE(value, (accent.offset + i) * 4))
-    await writeFile(join(dir, 'accent.pcm'), pcm)
+  const accents = mixAccents(clip, track)
+  if (accents.length) {
+    // Seek over silence so sparse effects stay inexpensive even on long cuts.
+    const file = await open(join(dir, 'accent.pcm'), 'w')
+    try {
+      for (const { offset, samples } of accents) {
+        const pcm = Buffer.alloc(samples.length * 4)
+        samples.forEach((sample, i) => pcm.writeFloatLE(sample, i * 4))
+        let written = 0
+        while (written < pcm.length) {
+          const result = await file.write(pcm, written, pcm.length - written, offset * 4 + written)
+          if (!result.bytesWritten) throw Error('INCOMPLETE_EFFECT')
+          written += result.bytesWritten
+        }
+      }
+    } finally {
+      await file.close()
+    }
   }
   const music = clip.music?.enabled ? clip.music : undefined
   const extras: string[] = []
@@ -294,7 +307,7 @@ async function renderProject(
     await writeBed(home, dir, music, duration, windows)
     addLayer('bed.pcm', 's16le', 2)
   }
-  if (accent) addLayer('accent.pcm', 'f32le', 1)
+  if (accents.length) addLayer('accent.pcm', 'f32le', 1)
   if (input.audio) layers.unshift('[0:a:0]')
   const audioMap = ['-map', '0:a:0?']
   if (extras.length) {

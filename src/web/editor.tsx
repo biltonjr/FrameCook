@@ -61,7 +61,7 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
   const [importing, setFile] = useState<File>()
   const [offset, shift] = useState('0')
   const vid = useRef<HTMLVideoElement>(null)
-  const enableAudio = useHookAudio(vid, clip, muted || original)
+  const enableAudio = useHookAudio(vid, clip, p.cues, muted || original)
   const stopAt = useRef<number | undefined>(undefined)
   const file = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)

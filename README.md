@@ -83,6 +83,10 @@ In **Framing**, use **Zoom here** at a phrase or **Suggest** to try an emphasis 
 
 For agents, set up to 12 sorted `zoomBeats` entries per clip. Each takes an absolute source time `at`, a `duration` of 500000 to 5000000 microseconds and an `amount` of 1 to 15 percentage points above base zoom. Effective zoom is capped at 130%. The ramp returns to base before another beat, a hard shot change, a held image or the clip end. Beats outside the selection or with less than half a second available stay inactive. `review` returns active spans and a possible next beat. Check a suggestion in context before saving it.
 
+## Keyword sounds
+
+Choose a sound after selecting a karaoke keyword. Auto uses a short air sweep centered on a word during a zoom and a tap at other onsets. Use the time buttons to cue playback 600 ms ahead. The source recording and opening sound stay independent. Set `wordSound` to `auto`, `air`, `tap` or `off` (default) and `wordLevel` to a peak between −36 and −18 dBFS (default −29). The local synthesizer schedules up to 12 accents per clip, at least 2.5 s apart and 900 ms from a hook sound. Changing captions away from karaoke silences them.
+
 ## Background music
 
 In **Clip settings → Background music**, expand **Import music**, choose a mood and select an audio file. Select it in the track list. **Music off** keeps your mix for comparison. Adjust gain, attenuation, fades and loop bounds while playing. Source view and mute silence the background track. Save to include the mix in the next export.

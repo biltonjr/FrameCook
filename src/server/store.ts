@@ -39,6 +39,8 @@ export const publication = z.object({
 })
 export const edit = z.object({
   ...visualFields,
+  wordSound: z.enum(['off', 'auto', 'tap', 'air']).optional(),
+  wordLevel: z.number().int().min(-36).max(-18).optional(),
   keywords: z.array(z.string().trim().min(1).max(36)).max(12).optional(),
   post: publication.optional(),
   music: musicMix.optional(),

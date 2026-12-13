@@ -123,3 +123,34 @@ test('a short accent on a silent video pads only to the cut boundary', async () 
     await rm(dir, { force: true, recursive: true })
   }
 })
+
+import { mixAccents, wordSounds } from '../src/sound.ts'
+test('contextual audio follows keyword zooms and leaves room around the hook', () => {
+  const cut: Edit = {
+    ...clip,
+    style: 'karaoke',
+    wordSound: 'auto',
+    keywords: ['clave'],
+    hookSound: 'tap',
+    wordLevel: -20,
+    zoomBeats: [{ at: 4.5e6, duration: 1.6e6, amount: 6 }],
+  }
+  const cues = [2.5e6, 5e6, 6e6, 8e6].map((start) => ({
+    start,
+    end: start + 300000,
+    text: 'Clave.',
+  }))
+  assert.deepEqual(wordSounds(cut, cues), [
+    { at: 3900000, tap: false },
+    { at: 7000000, tap: true },
+  ])
+  const sounds = mixAccents(cut, cues)
+  assert.deepEqual(
+    sounds.map((s) => s.offset),
+    [73920, 187200, 336000],
+  )
+  assert.ok(Math.abs(Math.max(...sounds[1].samples.map(Math.abs)) - 0.1) < 1e-5)
+  assert.equal(wordSounds({ ...cut, style: 'off' }, cues).length, 0)
+  assert.equal(wordSounds({ ...cut, wordSound: 'off' }, cues).length, 0)
+  assert.equal(edit.safeParse({ ...cut, wordLevel: -1 }).success, false)
+})

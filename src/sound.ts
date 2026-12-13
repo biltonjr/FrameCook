@@ -1,3 +1,6 @@
+import type { Cue } from './captions.ts'
+import { wordHits, focused } from './emphasis.ts'
+import { zoomSpans } from './zoom.ts'
 import type { Edit } from './model.ts'
 import { hookSpans } from './hooks.ts'
 import { SECOND } from './time.ts'
@@ -16,7 +19,9 @@ export function soundAt(clip: Edit) {
 export function accentSamples(clip: Edit) {
   const at = soundAt(clip)
   if (at === undefined) return
-  const tap = clip.hookSound === 'tap'
+  return synth(at, clip.hookSound === 'tap', clip.hookLevel ?? defaultLevel)
+}
+function synth(at: number, tap: boolean, level: number) {
   const samples = new Float32Array(tap ? 5760 : 9600)
   let peak = 0,
     seed = 42,
@@ -38,7 +43,37 @@ export function accentSamples(clip: Edit) {
     samples[i] = sample
     peak = Math.max(peak, Math.abs(sample))
   }
-  const gain = 10 ** ((clip.hookLevel ?? defaultLevel) / 20) / peak
+  const gain = 10 ** (level / 20) / peak
   for (let i = 0; i < samples.length; i++) samples[i] *= gain
   return { samples, offset: Math.round((at * sampleRate) / SECOND) }
+}
+
+export const wordLevelDefault = -29
+
+export function wordSounds(clip: Edit, track: Cue[]) {
+  const mode = clip.wordSound
+  const events: { at: number; tap: boolean }[] = []
+  if (!mode || mode === 'off' || !clip.keywords?.length || clip.style !== 'karaoke') return events
+  const hook = soundAt(clip)
+  const zooms = zoomSpans(clip)
+  for (const hit of wordHits(clip, track)) {
+    if (!focused(clip, hit.key)) continue
+    const zooming = zooms.some((z) => z.at <= hit.at && hit.at < z.end)
+    const tap = mode === 'tap' || (mode === 'auto' && !zooming)
+    const at = hit.at - clip.start - (tap ? 0 : 100000)
+    if (at < 0 || at + (tap ? 120000 : 200000) > clip.end - clip.start) continue
+    if (hook !== undefined && Math.abs(at - hook) < 900000) continue
+    if (events.length && at - events.at(-1)!.at < 2500000) continue
+    events.push({ at, tap })
+    if (events.length >= 12) break
+  }
+  return events
+}
+export function mixAccents(clip: Edit, track: Cue[]) {
+  const hook = accentSamples(clip)
+  const list = wordSounds(clip, track).map((e) =>
+    synth(e.at, e.tap, clip.wordLevel ?? wordLevelDefault),
+  )
+  if (hook) list.push(hook)
+  return list.sort((a, b) => a.offset - b.offset)
 }

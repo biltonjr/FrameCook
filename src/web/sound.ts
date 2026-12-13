@@ -1,5 +1,6 @@
-import { useEffect, useRef, type RefObject } from 'react'
-import { accentSamples, sampleRate, soundAt } from '../sound.ts'
+import { useMemo, useEffect, useRef, type RefObject } from 'react'
+import type { Cue } from '../captions.ts'
+import { mixAccents, sampleRate } from '../sound.ts'
 import { SECOND } from '../time.ts'
 import type { Edit } from '../model.ts'
 
@@ -7,8 +8,10 @@ import type { Edit } from '../model.ts'
 export function useHookAudio(
   vid: RefObject<HTMLVideoElement | null>,
   clip: Edit,
+  track: Cue[],
   disabled: boolean,
 ) {
+  const accents = useMemo(() => mixAccents(clip, track), [clip, track])
   const context = useRef<AudioContext | null>(null)
   useEffect(
     () => () => {
@@ -19,25 +22,26 @@ export function useHookAudio(
   )
   useEffect(() => {
     const video = vid.current
-    if (!video || disabled || soundAt(clip) === undefined) return
-    let source: AudioBufferSourceNode | undefined
+    if (!video || disabled || !accents.length) return
+    const sources: AudioBufferSourceNode[] = []
     function stop() {
-      source?.stop()
-      source = undefined
+      for (const node of sources.splice(0)) node.stop()
     }
     const schedule = () => {
       stop()
       const ctx = context.current
       if (!ctx || video.paused || video.seeking || video.muted) return
-      const time = (clip.start + soundAt(clip)!) / SECOND - video.currentTime
-      if (time < -0.06) return
-      const accent = accentSamples(clip)!
-      const buffer = ctx.createBuffer(1, accent.samples.length, sampleRate)
-      buffer.copyToChannel(accent.samples, 0)
-      source = ctx.createBufferSource()
-      source.buffer = buffer
-      source.connect(ctx.destination)
-      source.start(ctx.currentTime + Math.max(0, time))
+      for (const accent of accents) {
+        const time = clip.start / SECOND + accent.offset / sampleRate - video.currentTime
+        if (time <= -accent.samples.length / sampleRate) continue
+        const buffer = ctx.createBuffer(1, accent.samples.length, sampleRate)
+        buffer.copyToChannel(accent.samples, 0)
+        const node = ctx.createBufferSource()
+        node.buffer = buffer
+        node.connect(ctx.destination)
+        node.start(ctx.currentTime + Math.max(0, time), Math.max(0, -time))
+        sources.push(node)
+      }
     }
     const cancel = ['pause', 'waiting', 'seeking', 'ended']
     cancel.forEach((e) => video.addEventListener(e, stop))
@@ -48,9 +52,9 @@ export function useHookAudio(
       cancel.forEach((e) => video.removeEventListener(e, stop))
       video.removeEventListener('playing', schedule)
     }
-  }, [vid, clip, disabled])
+  }, [vid, clip, disabled, accents])
   return () => {
-    if (soundAt(clip) === undefined || !window.AudioContext) return
+    if (!accents.length || !window.AudioContext) return
     context.current ??= new AudioContext()
     void context.current.resume()
   }
