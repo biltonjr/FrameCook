@@ -1,8 +1,10 @@
+import { importMusic, listMusic, activity, trackFile } from './music.ts'
+import { moods, maxMusicDuration } from '../music.ts'
 import { leadPlan, reorder } from '../lead.ts'
 import { assemble } from './lead.ts'
 import { loadOverlay } from './overlay.ts'
 import { inspect } from './vision.ts'
-import { edit } from './store.ts'
+import { edit, patch } from './store.ts'
 import express, { type ErrorRequestHandler, type Response } from 'express'
 import multer from 'multer'
 import { z } from 'zod'
@@ -89,6 +91,41 @@ export function application(home: string, port: number) {
   app.use(express.json({ limit: '10mb' }))
   app.get('/api/overlays/:id', async (req, res) => {
     res.type('image/png').send(await loadOverlay(root, req.params.id))
+  })
+  app.get('/api/music', async (_, res) => res.json(await listMusic(root)))
+  app.get('/api/music/:id', (req, res) =>
+    res.type('audio/wav').sendFile(trackFile(root, req.params.id), { dotfiles: 'allow' }),
+  )
+  app.post(
+    '/api/music',
+    multer({ dest: incoming, limits: { fileSize: 100 * 1024 * 1024, files: 1, fields: 1 } }).single(
+      'audio',
+    ),
+    async (req, res) => {
+      const file = req.file
+      if (!file) throw Error('INVALID_MUSIC')
+      try {
+        const mood = z.enum(moods).default('neutral').parse(req.body.mood)
+        const name = Buffer.from(file.originalname, 'latin1')
+          .toString()
+          .replace(/\.[^.]*$/, '')
+        res.status(201).json(await importMusic(root, file.path, name, mood))
+      } finally {
+        await rm(file.path, { force: true })
+      }
+    },
+  )
+  app.get('/api/projects/:id/activity', async (req, res) => {
+    const p = store.read(req.params.id)
+    const { start, end } = z
+      .object({
+        start: z.coerce.number().int().nonnegative(),
+        end: z.coerce.number().int().positive(),
+      })
+      .parse(req.query)
+    if (end <= start || end > p.duration || end - start > maxMusicDuration)
+      throw Error('INVALID_RANGE')
+    res.json(await activity(source(p.id), start, end).catch(() => []))
   })
   app.get('/api/events', (req, res) => {
     res.set('Content-Type', 'text/event-stream')
@@ -227,8 +264,16 @@ export function application(home: string, port: number) {
       .type('video/' + (p.container === 'webm' ? 'webm' : 'mp4'))
       .sendFile(p.id + '.video', { root })
   })
-  app.patch('/api/projects/:id', (req, res) => {
-    const p = store.change(req.params.id, req.body)
+  app.patch('/api/projects/:id', async (req, res) => {
+    const data = patch.parse(req.body)
+    if (data.clips?.some((c) => c.music)) {
+      const library = await listMusic(root)
+      for (const { music } of data.clips) {
+        if (music && !library.some((t) => t.id === music.track && t.duration >= music.end))
+          throw Error('INVALID_MUSIC_RANGE')
+      }
+    }
+    const p = store.change(req.params.id, data)
     signal('project ' + p.id)
     res.json(p)
   })

@@ -3,6 +3,7 @@ import type { hookMotions, hookStyles } from './hooks.ts'
 import type { ZoomBeat } from './zoom.ts'
 import type { Cue } from './captions.ts'
 export interface Edit {
+  music?: import('./music.ts').Mix
   title: string
   start: number
   end: number

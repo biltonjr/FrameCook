@@ -1,3 +1,5 @@
+import { activity, writeBed } from './music.ts'
+import { speechWindows } from '../music.ts'
 import { accentSamples, sampleRate } from '../sound.ts'
 import { zoomExpression } from '../zoom.ts'
 import { hookMotion, hookSpans, hookTop } from '../hooks.ts'
@@ -161,6 +163,20 @@ export async function render(
   home = process.env.FRAMECOOK_HOME || '.framecook',
 ) {
   await mkdir(dir, { recursive: true })
+  try {
+    return await renderProject(source, dir, clip, track, progress, home)
+  } finally {
+    if (clip.music?.enabled) await rm(join(dir, 'bed.pcm'), { force: true })
+  }
+}
+async function renderProject(
+  source: string,
+  dir: string,
+  clip: Edit,
+  track: Cue[],
+  progress: (n: number) => void,
+  home: string,
+) {
   if (clip.overlay) await writeFile(join(dir, 'overlay.png'), await loadOverlay(home, clip.overlay))
   const cues = within(track, clip.start, clip.end)
   await writeFile(join(dir, 'clip.ass'), subtitles(clip, cues))
@@ -222,18 +238,37 @@ export async function render(
     accent.samples.forEach((value, i) => pcm.writeFloatLE(value, (accent.offset + i) * 4))
     await writeFile(join(dir, 'accent.pcm'), pcm)
   }
-  const audioMap = !accent
-    ? ['-map', '0:a:0?']
-    : input.audio
-      ? [
-          '-filter_complex',
-          // Constrain the effect before amix negotiates its output. A mono effect
-          // can otherwise collapse a stereo interview to a single channel.
-          `[1:a:0]aformat=channel_layouts=${input.channels}c[fx];[0:a:0][fx]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=0:latency=1[mixed]`,
-          '-map',
-          '[mixed]',
-        ]
-      : ['-map', '1:a:0', '-af', 'apad']
+  const music = clip.music?.enabled ? clip.music : undefined
+  const extras: string[] = []
+  const layers: string[] = []
+  const filters: string[] = []
+  const channels = input.audio ? input.channels : music ? 2 : 1
+  function addLayer(path: string, format: string, count: number) {
+    const index = layers.length + 1
+    extras.push('-f', format, '-ar', String(sampleRate), '-ac', String(count), '-i', path)
+    // Pin auxiliary inputs before amix negotiates the output channel layout.
+    filters.push(`[${index}:a:0]aformat=channel_layouts=${channels}c[layer${index}]`)
+    layers.push(`[layer${index}]`)
+  }
+  if (music) {
+    const windows = cues.length
+      ? speechWindows(cues, 0, duration)
+      : input.audio && music.duck
+        ? await activity(source, clip.start, clip.end)
+        : []
+    await writeBed(home, dir, music, duration, windows)
+    addLayer('bed.pcm', 's16le', 2)
+  }
+  if (accent) addLayer('accent.pcm', 'f32le', 1)
+  if (input.audio) layers.unshift('[0:a:0]')
+  const audioMap = ['-map', '0:a:0?']
+  if (extras.length) {
+    filters.push(
+      layers.join('') +
+        `amix=inputs=${layers.length}:duration=longest:normalize=0,alimiter=limit=0.95:level=0:latency=1,apad[mixed]`,
+    )
+    audioMap.splice(0, 2, '-filter_complex', filters.join(';'), '-map', '[mixed]')
+  }
   const file = join(dir, 'partial.mp4')
   for (const hw of existsSync(device) && process.env.FRAMECOOK_CPU !== '1'
     ? [true, false]
@@ -255,9 +290,7 @@ export async function render(
           String(clip.start / SECOND),
           '-i',
           source,
-          ...(accent
-            ? ['-f', 'f32le', '-ar', String(sampleRate), '-ac', '1', '-i', 'accent.pcm']
-            : []),
+          ...extras,
           '-t',
           String(duration / SECOND),
           '-map',
@@ -301,8 +334,8 @@ export async function render(
         out.height !== 1920 ||
         out.sar !== '1:1' ||
         out.codec !== 'h264' ||
-        ((input.audio || accent) && out.audio !== 'aac') ||
-        (accent && out.channels !== input.channels) ||
+        ((input.audio || extras.length) && out.audio !== 'aac') ||
+        (extras.length && out.channels !== channels) ||
         Math.abs(out.duration - duration) > 200000
       )
         throw Error('INVALID_OUTPUT')

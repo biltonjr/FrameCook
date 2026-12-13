@@ -25,6 +25,13 @@ async function request(path: string, method = 'GET', data?: unknown) {
   return result
 }
 async function main() {
+  if (op === 'music') {
+    if (!id) return request('music')
+    const data = new FormData()
+    data.append('audio', await openAsBlob(id), basename(id))
+    if (arg) data.append('mood', arg)
+    return request('music', 'POST', data)
+  }
   if (op === 'projects' || op === 'jobs') return request(op)
   if (op === 'overlay' && id) return registerOverlay(id)
   if (op === 'import' && id) {
@@ -37,6 +44,7 @@ async function main() {
       commands: [
         'projects',
         'import FILE',
+        'music [FILE [neutral|calm|focus|energy]]',
         'overlay PNG',
         'audio ID',
         'stitch ID DIRECTORY',

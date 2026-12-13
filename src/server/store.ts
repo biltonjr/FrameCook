@@ -1,3 +1,5 @@
+import { trackID } from './music.ts'
+import { maxMusicDuration } from '../music.ts'
 import { hookSounds } from '../sound.ts'
 import { maxBeats } from '../zoom.ts'
 import { hookMotions, hookStyles } from '../hooks.ts'
@@ -17,7 +19,20 @@ const cue = z
     wordStarts: z.array(us).max(1500).optional(),
   })
   .refine((c) => !c.wordStarts || validStarts(c, c.wordStarts))
+export const musicMix = z
+  .object({
+    track: trackID,
+    start: us.max(maxMusicDuration),
+    end: us.max(maxMusicDuration),
+    gain: z.number().min(-48).max(0),
+    duck: z.number().min(0).max(24),
+    fadeIn: us.max(10e6),
+    fadeOut: us.max(10e6),
+    enabled: z.boolean(),
+  })
+  .refine((m) => m.end - m.start >= 500000)
 export const edit = z.object({
+  music: musicMix.optional(),
   title: z.string().trim().min(1).max(120),
   start: us,
   end: us,
@@ -67,7 +82,8 @@ function validate(p: Project) {
     if (c.end <= c.start || c.end > p.duration || c.start < (p.cues[i - 1]?.end ?? 0))
       throw Error('INVALID_CUE')
   for (const c of p.clips)
-    if (
+    if (c.music?.enabled && c.end - c.start > maxMusicDuration) throw Error('MUSIC_LENGTH')
+    else if (
       c.holdAt !== undefined &&
       (c.holdAt < c.start + 200000 || c.holdAt >= c.end || c.end - c.holdAt > 500000)
     )

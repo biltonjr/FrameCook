@@ -75,6 +75,12 @@ In **Framing**, use **Zoom here** at a phrase or **Suggest** to try an emphasis 
 
 For agents, set up to 12 sorted `zoomBeats` entries per clip. Each takes an absolute source time `at`, a `duration` of 500000 to 5000000 microseconds and an `amount` of 1 to 15 percentage points above base zoom. Effective zoom is capped at 130%. The ramp returns to base before another beat, a hard shot change, a held image or the clip end. Beats outside the selection or with less than half a second available stay inactive. `review` returns active spans and a possible next beat. Check a suggestion in context before saving it.
 
+## Background music
+
+Use `npm run --silent fc -- music FILE focus` to import authorized audio, and `npm run --silent fc -- music` to list the private library. Choose `neutral`, `calm`, `focus` or `energy`. The service decodes WAV, MP3, M4A, AAC, Ogg, WebM or FLAC into stereo WAV, keyed by content. The first import supplies the name and mood. Input limits are 100 MiB and 0.5 to 300 seconds. Music is off by default.
+
+A clip can store a `music` object with `track` (library ID), `enabled`, `start` and `end` (loop bounds in track microseconds), `gain` (-48 to 0 dB), `duck` (0 to 24 dB of extra attenuation), and `fadeIn` and `fadeOut` (0 to 10000000 microseconds). Clips with music can run up to five minutes. The voice keeps its original level until peak limiting. Ducking follows transcript timing, merging brief gaps. Without a transcript it estimates activity from source level, so noise or existing music can also trigger attenuation. Review the final MP4 for intelligibility and peaks.
+
 ## Opening titles
 
 Under **Clip settings → Hook**, choose a style, adjust duration and top inset, then click **Replay opening** to try the first five seconds (or the full clip if shorter). Switch styles to return to the first frame. Save the preferred version before exporting. The caption preset stays independent.
