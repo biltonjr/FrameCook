@@ -21,7 +21,8 @@ import { join, resolve } from 'node:path'
 import { Store } from './store.ts'
 import { ensureProxy, proxyPath, proxyStatus } from './proxy.ts'
 import { serviceStatus } from './status.ts'
-import { render, probe, waveform, detectEmbeddedText } from './media.ts'
+import { render, probe, waveform, detectEmbeddedText, detectSilences } from './media.ts'
+import { clipSegments, tightenPauses } from '../segments.ts'
 import { summarizeOutcomes } from '../outcomes.ts'
 import { parseCaptions } from '../captions.ts'
 import type { Job } from '../model.ts'
@@ -307,6 +308,35 @@ export function application(home: string, port: number) {
     } finally {
       assembling = false
     }
+  })
+  app.post('/api/projects/:id/tighten', async (req, res) => {
+    const p = store.read(req.params.id)
+    const { version, index, minPauseMs, padMs } = z
+      .object({
+        version: z.number().int().positive(),
+        index: z.number().int().nonnegative(),
+        minPauseMs: z.number().int().min(300).max(5000).optional(),
+        padMs: z.number().int().min(40).max(500).optional(),
+      })
+      .parse(req.body)
+    if (version !== p.version) throw Error('CONFLICT')
+    const clip = p.clips[index]
+    if (!clip) throw Error('INVALID_CLIP')
+    const segs = clipSegments(clip)
+    const silences = []
+    for (const s of segs) {
+      if (s.end - s.start > 300e6) throw Error('INVALID_RANGE')
+      silences.push(
+        ...(await detectSilences(source(p.id), s.start, s.end, {
+          minSeconds: Math.min(0.45, (minPauseMs ?? 650) / 1000),
+        })),
+      )
+    }
+    const proposal = tightenPauses(clip, p.cues, silences, {
+      minPauseUs: minPauseMs !== undefined ? minPauseMs * 1000 : undefined,
+      padUs: padMs !== undefined ? padMs * 1000 : undefined,
+    })
+    res.json({ version: p.version, index, timebase: 'source microseconds', ...proposal })
   })
   app.post('/api/projects/:id/embedded-text', async (req, res) => {
     const p = store.read(req.params.id)

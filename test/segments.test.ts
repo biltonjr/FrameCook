@@ -14,12 +14,13 @@ import {
   removeSegment,
   sourceToOutput,
   splitSegment,
+  tightenPauses,
   updateSegment,
   validSegments,
 } from '../src/segments.ts'
 import { review } from '../src/review.ts'
 import { Store } from '../src/server/store.ts'
-import { probe, render } from '../src/server/media.ts'
+import { detectSilences, probe, render } from '../src/server/media.ts'
 import type { Edit, Project } from '../src/model.ts'
 
 const base: Edit = {
@@ -266,6 +267,79 @@ test('render a three-segment non-linear synthetic source and match every join in
     assert.ok(!srtText.includes('Green omitted'))
     assert.ok(srtText.indexOf('Blue opening') < srtText.indexOf('Red middle'))
     assert.ok(srtText.indexOf('Red middle') < srtText.indexOf('Yellow ending'))
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('tightenPauses cuts dead air with breath padding without slicing active cues', async () => {
+  const clip: Edit = { ...base, start: 0, end: 5e6 }
+  const cues = [
+    { start: 200000, end: 1300000, text: 'First point', wordStarts: [200000, 750000] },
+    { start: 2800000, end: 4000000, text: 'Second point', wordStarts: [2800000, 3400000] },
+  ]
+  const silences = [
+    { start: 1300000, end: 2800000 }, // 1.5s interior pause -> cut [1.44s .. 2.66s]
+    { start: 4000000, end: 5000000 }, // 1.0s trailing pause -> trim end to 4.14s
+  ]
+  const proposal = tightenPauses(clip, cues, silences)
+  assert.equal(proposal.segments.length, 2)
+  assert.deepEqual(proposal.segments, [
+    { start: 0, end: 1440000 },
+    { start: 2660000, end: 4140000 },
+  ])
+  assert.equal(proposal.removed.length, 2)
+  assert.equal(proposal.savedUs, 1220000 + 860000)
+  // Word marks survive cleanly after tightening.
+  const projected = clipCues({ ...clip, segments: proposal.segments }, cues)
+  assert.equal(projected.length, 2)
+  assert.deepEqual(projected[0].wordStarts, [200000, 750000])
+  assert.deepEqual(projected[1].wordStarts, [1580000, 2180000])
+
+  // Never cuts inside an active cue even if raw audio reports silence there.
+  const protectedCues = [{ start: 0, end: 5e6, text: 'One continuous cue' }]
+  assert.equal(tightenPauses(clip, protectedCues, silences).savedUs, 0)
+
+  // Integration check with FFmpeg silencedetect on a synthetic source with a 1.4s dead-air gap.
+  const dir = await mkdtemp(join(tmpdir(), 'fc-tighten-'))
+  try {
+    const source = join(dir, 'pauses.mp4')
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=black:s=160x90:r=10:d=5',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:duration=1.2',
+      '-f',
+      'lavfi',
+      '-i',
+      'anullsrc=r=44100:cl=mono:d=1.6',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=520:duration=2.2',
+      '-filter_complex',
+      '[1:a][2:a][3:a]concat=n=3:v=0:a=1[a]',
+      '-map',
+      '0:v',
+      '-map',
+      '[a]',
+      '-c:v',
+      'libx264',
+      '-c:a',
+      'aac',
+      source,
+    ])
+    const found = await detectSilences(source, 0, 5e6)
+    assert(found.length >= 1)
+    const auto = tightenPauses({ ...base, start: 0, end: 5e6 }, [], found)
+    assert(auto.segments.length === 2, `expected 2 segments, got ${auto.segments.length}`)
+    assert(auto.savedUs >= 1_000_000, `expected >= 1s saved, got ${auto.savedUs}`)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

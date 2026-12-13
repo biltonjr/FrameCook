@@ -169,3 +169,118 @@ export function updateSegment(
   raw[index] = { start: Math.round(start), end: Math.round(end) }
   return validSegments(raw, duration) ? raw : undefined
 }
+
+export interface PauseProposal {
+  segments: Segment[]
+  removed: { start: number; end: number; duration: number }[]
+  savedUs: number
+  originalDuration: number
+  tightenedDuration: number
+}
+
+// Remove dead-air pauses across clip segments while keeping natural breath padding
+// and never cutting inside active transcript cues.
+export function tightenPauses(
+  clip: Timed,
+  cues: Cue[],
+  silences: Segment[],
+  options?: { minPauseUs?: number; padUs?: number; minCutUs?: number },
+): PauseProposal {
+  const minPauseUs = Math.max(300000, Math.round(options?.minPauseUs ?? 650000))
+  const padUs = Math.max(40000, Math.round(options?.padUs ?? 140000))
+  const minCutUs = Math.max(120000, Math.round(options?.minCutUs ?? 220000))
+  const base = clipSegments(clip).map(({ start, end }) => ({ start, end }))
+  const originalDuration = base.reduce((sum, s) => sum + (s.end - s.start), 0)
+
+  // Subtract active cue interiors from raw audio silences so spoken words are never sliced.
+  const quietSpans: Segment[] = []
+  for (const raw of silences) {
+    if (raw.end <= raw.start) continue
+    let parts: Segment[] = [{ start: Math.round(raw.start), end: Math.round(raw.end) }]
+    for (const c of cues) {
+      if (c.end <= raw.start || c.start >= raw.end) continue
+      const next: Segment[] = []
+      for (const p of parts) {
+        if (c.end <= p.start || c.start >= p.end) {
+          next.push(p)
+        } else {
+          if (c.start > p.start) next.push({ start: p.start, end: c.start })
+          if (c.end < p.end) next.push({ start: c.end, end: p.end })
+        }
+      }
+      parts = next
+    }
+    for (const p of parts) if (p.end - p.start >= minPauseUs) quietSpans.push(p)
+  }
+
+  type Cut = { segIndex: number; start: number; end: number; edge: boolean }
+  const candidates: Cut[] = []
+  for (const [segIndex, seg] of base.entries()) {
+    for (const q of quietSpans) {
+      const a = Math.max(seg.start, q.start)
+      const b = Math.min(seg.end, q.end)
+      if (b - a < minPauseUs) continue
+      const atStart = a <= seg.start + 50000
+      const atEnd = b >= seg.end - 50000
+      if (atStart && atEnd) continue
+      const cutStart = atStart ? seg.start : a + padUs
+      const cutEnd = atEnd ? seg.end : b - padUs
+      if (cutEnd - cutStart < minCutUs) continue
+      candidates.push({ segIndex, start: cutStart, end: cutEnd, edge: atStart || atEnd })
+    }
+  }
+
+  // Respect maxSegments by prioritizing longest interior splits when budget is tight.
+  const edgeCuts = candidates.filter((c) => c.edge)
+  const splitBudget = Math.max(0, maxSegments - base.length)
+  const interiorCuts = candidates
+    .filter((c) => !c.edge)
+    .sort((a, b) => b.end - b.start - (a.end - a.start))
+    .slice(0, splitBudget)
+  const chosen = [...edgeCuts, ...interiorCuts]
+
+  const result: Segment[] = []
+  const removed: { start: number; end: number; duration: number }[] = []
+  for (const [segIndex, seg] of base.entries()) {
+    const cuts = chosen.filter((c) => c.segIndex === segIndex).sort((a, b) => a.start - b.start)
+    let pieces: Segment[] = [{ start: seg.start, end: seg.end }]
+    const applied: Cut[] = []
+    for (const cut of cuts) {
+      const idx = pieces.findIndex((p) => cut.start >= p.start && cut.end <= p.end)
+      if (idx < 0) continue
+      const p = pieces[idx]
+      const left = cut.start > p.start ? { start: p.start, end: cut.start } : null
+      const right = cut.end < p.end ? { start: cut.end, end: p.end } : null
+      if (
+        (left && left.end - left.start < minSegment) ||
+        (right && right.end - right.start < minSegment)
+      )
+        continue
+      if (!left && !right) continue
+      const replacement = [left, right].filter((x): x is Segment => !!x)
+      pieces.splice(idx, 1, ...replacement)
+      applied.push(cut)
+    }
+    result.push(...pieces)
+    for (const cut of applied)
+      removed.push({ start: cut.start, end: cut.end, duration: cut.end - cut.start })
+  }
+
+  const tightenedDuration = result.reduce((sum, s) => sum + (s.end - s.start), 0)
+  if (!result.length || result.length > maxSegments || tightenedDuration < minClipDuration) {
+    return {
+      segments: base,
+      removed: [],
+      savedUs: 0,
+      originalDuration,
+      tightenedDuration: originalDuration,
+    }
+  }
+  return {
+    segments: result,
+    removed: removed.sort((a, b) => a.start - b.start),
+    savedUs: originalDuration - tightenedDuration,
+    originalDuration,
+    tightenedDuration,
+  }
+}

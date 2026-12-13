@@ -749,3 +749,58 @@ export async function scanMediaSignals(
   }
   return { cuts, visual, audio }
 }
+
+// Detect source-clock audio silence spans over a bounded interval using FFmpeg silencedetect.
+export async function detectSilences(
+  source: string,
+  start: number,
+  end: number,
+  options?: { noiseDb?: number; minSeconds?: number },
+): Promise<import('../segments.ts').Segment[]> {
+  const duration = Math.max(0.5, (end - start) / SECOND)
+  const noiseDb = options?.noiseDb ?? -34
+  const minSec = Math.max(0.2, options?.minSeconds ?? 0.45)
+  const { stderr } = await run(
+    'ffmpeg',
+    [
+      '-v',
+      'info',
+      '-nostdin',
+      '-hide_banner',
+      '-nostats',
+      '-threads',
+      '2',
+      ...restrict,
+      '-ss',
+      String(start / SECOND),
+      '-t',
+      String(duration),
+      '-i',
+      source,
+      '-vn',
+      '-af',
+      `silencedetect=noise=${noiseDb}dB:d=${minSec}`,
+      '-f',
+      'null',
+      '-',
+    ],
+    { timeout: 60000, maxBuffer: 4_000_000 },
+  )
+  const spans: import('../segments.ts').Segment[] = []
+  let open: number | null = null
+  for (const line of stderr.split('\n')) {
+    const mStart = line.match(/silence_start:\s*([\d.]+)/)
+    if (mStart) {
+      open = start + Math.round(Number(mStart[1]) * SECOND)
+      continue
+    }
+    const mEnd = line.match(/silence_end:\s*([\d.]+)/)
+    if (mEnd && open !== null) {
+      const close = Math.min(end, start + Math.round(Number(mEnd[1]) * SECOND))
+      if (close > open) spans.push({ start: open, end: close })
+      open = null
+    }
+  }
+  if (open !== null && end > open) spans.push({ start: open, end })
+  return spans
+}

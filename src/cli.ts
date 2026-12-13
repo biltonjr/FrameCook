@@ -64,6 +64,7 @@ async function main() {
         'align ID INDEX',
         'review ID INDEX',
         'frames ID INDEX [COUNT]',
+        'tighten ID INDEX [MIN_PAUSE_MS]',
         'post ID INDEX [tiktok|reels|shorts]',
         'edit ID FILE_OR_STDIN_DASH',
         'lead ID VERSION INDEX FIRST_US LAST_US',
@@ -137,6 +138,12 @@ async function main() {
   if (op === 'review') return review(p, Number(arg))
   if (op === 'frames')
     return sampleClipFrames(p, Number(arg), { count: extra ? Number(extra) : undefined })
+  if (op === 'tighten')
+    return request(path + '/tighten', 'POST', {
+      version: p.version,
+      index: Number(arg),
+      ...(extra ? { minPauseMs: Number(extra) } : {}),
+    })
   if (op === 'post') {
     const index = Number(arg)
     const clip = p.clips[index]
