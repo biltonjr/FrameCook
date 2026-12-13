@@ -3,6 +3,7 @@ import { defaultLevel, hookSounds } from '../sound.ts'
 import { EyeOff, RotateCcw, Type } from 'lucide-react'
 import type { Edit } from '../model.ts'
 import { hookMotions, hookDefault, hookStyles, hookTop } from '../hooks.ts'
+import { clipDuration } from '../segments.ts'
 import { SECOND } from '../time.ts'
 import type { Translate } from './timeline.tsx'
 
@@ -139,7 +140,7 @@ export function Opening({ clip, t, change, replay, children, elapsed, seek }: Pr
               }
             />
           </label>
-          {duration > clip.end - clip.start && (
+          {duration > clipDuration(clip) && (
             <small>{t('El título termina con el clip.', 'The title ends with the clip.')}</small>
           )}
           <div>

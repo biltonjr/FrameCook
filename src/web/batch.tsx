@@ -4,6 +4,7 @@ import type { Campaign, BatchRow, Decision, PostRules } from '../campaign.ts'
 import { decisions } from '../campaign.ts'
 import type { Job, Project } from '../model.ts'
 import { moods } from '../music.ts'
+import { clipDuration } from '../segments.ts'
 import type { Translate } from './timeline.tsx'
 import { Moments } from './moments.tsx'
 import { Delivery, AuditPanel, postRuleLabels } from './delivery.tsx'
@@ -565,7 +566,7 @@ export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
                       <small>
                         {job && <Play />}
                         {labels[decision?.state ?? 'pending']} ·{' '}
-                        {((p.clips[k].end - p.clips[k].start) / 1e6).toFixed(1)} s
+                        {(clipDuration(p.clips[k]) / 1e6).toFixed(1)} s
                         {job &&
                           reports[job]?.integratedLUFS != null &&
                           ' · ' + reports[job].integratedLUFS + ' LUFS'}

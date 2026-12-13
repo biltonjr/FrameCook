@@ -1,0 +1,198 @@
+import { useState } from 'react'
+import { ArrowDown, ArrowUp, Play, Plus, Scissors, Trash2, Unlink2 } from 'lucide-react'
+import type { Edit } from '../model.ts'
+import {
+  addSegment,
+  clipBounds,
+  clipSegments,
+  maxSegments,
+  minSegment,
+  moveSegment,
+  removeSegment,
+  splitSegment,
+  type Segment,
+} from '../segments.ts'
+import { clock, SECOND } from '../time.ts'
+import type { Translate } from './timeline.tsx'
+import './segments.css'
+
+interface Props {
+  clip: Edit
+  duration: number
+  at: number
+  t: Translate
+  change: (patch: Partial<Edit>) => void
+  seek: (sourceUs: number) => void
+  playJoin: (index: number) => void
+}
+
+export function SegmentsPanel({ clip, duration, at, t, change, seek, playJoin }: Props) {
+  const segs = clipSegments(clip)
+  const multi = !!clip.segments?.length
+  const canSplit = !!splitSegment(clip, at)
+  const [adding, setAdding] = useState(false)
+  const [fromSec, setFromSec] = useState('')
+  const [toSec, setToSec] = useState('')
+  const [err, setErr] = useState(false)
+
+  function commit(next: Segment[] | undefined) {
+    if (!next) return
+    const bounds = clipBounds(next)
+    change({
+      ...bounds,
+      segments: next.length > 1 ? next : undefined,
+      holdAt: undefined,
+    })
+  }
+
+  function openAdd() {
+    const start = Math.max(0, Math.min(duration - minSegment, Math.round(at)))
+    const end = Math.min(duration, start + 2 * SECOND)
+    setFromSec((start / SECOND).toFixed(2))
+    setToSec((end / SECOND).toFixed(2))
+    setErr(false)
+    setAdding(true)
+  }
+
+  function confirmAdd() {
+    const start = Math.round(Number(fromSec) * SECOND)
+    const end = Math.round(Number(toSec) * SECOND)
+    const next = addSegment(clip, start, end, duration, 0)
+    if (!next) {
+      setErr(true)
+      return
+    }
+    setErr(false)
+    setAdding(false)
+    commit(next)
+    seek(start)
+  }
+
+  return (
+    <div className="segments-panel">
+      <div className="row seg-actions">
+        <button
+          className="seg-split"
+          disabled={!canSplit}
+          onClick={() => commit(splitSegment(clip, at))}
+          title={t('Dividir en el cabezal', 'Split at playhead')}
+        >
+          <Scissors />
+          {t('Dividir aquí', 'Split here')}
+        </button>
+        <button
+          className="seg-add"
+          disabled={segs.length >= maxSegments}
+          onClick={openAdd}
+          title={t('Añadir tramo de adelanto o escena', 'Add teaser or extra segment')}
+        >
+          <Plus />
+          {t('Añadir tramo', 'Add segment')}
+        </button>
+        {multi && (
+          <button
+            className="seg-reset"
+            onClick={() => {
+              const bounds = clipBounds(segs)
+              change({ ...bounds, segments: undefined, holdAt: undefined })
+            }}
+            title={t('Volver a un solo corte continuo', 'Reset to a single contiguous cut')}
+          >
+            <Unlink2 />
+            {t('Un corte', 'Single cut')}
+          </button>
+        )}
+      </div>
+      {adding && (
+        <div className="seg-form">
+          <div className="bounds">
+            <label>
+              {t('Origen inicio (s)', 'Source in (s)')}
+              <input
+                type="number"
+                step="0.1"
+                value={fromSec}
+                onChange={(e) => setFromSec(e.target.value)}
+              />
+            </label>
+            <label>
+              {t('Origen fin (s)', 'Source out (s)')}
+              <input
+                type="number"
+                step="0.1"
+                value={toSec}
+                onChange={(e) => setToSec(e.target.value)}
+              />
+            </label>
+          </div>
+          {err && (
+            <small role="alert">
+              {t(
+                'El tramo debe durar al menos 0,2 s y no solaparse con otro tramo.',
+                'Segment must be at least 0.2 s and not overlap an existing segment.',
+              )}
+            </small>
+          )}
+          <div className="row">
+            <button className="primary" onClick={confirmAdd}>
+              {t('Insertar al inicio', 'Insert at start')}
+            </button>
+            <button onClick={() => setAdding(false)}>{t('Cancelar', 'Cancel')}</button>
+          </div>
+        </div>
+      )}
+      {multi && (
+        <div className="seg-list">
+          {segs.map((s, i) => (
+            <div key={s.start + '-' + s.end} className="seg-entry">
+              <div className={'row seg-row' + (at >= s.start && at < s.end ? ' active' : '')}>
+                <button
+                  className="seg-jump"
+                  onClick={() => seek(s.start)}
+                  title={t('Saltar al tramo', 'Jump to segment')}
+                >
+                  <b>{i + 1}</b>
+                  <span>
+                    {clock(s.outStart, true)}–{clock(s.outEnd, true)}
+                  </span>
+                  <small>
+                    ← {clock(s.start, true)}–{clock(s.end, true)}
+                  </small>
+                </button>
+                <div className="seg-controls">
+                  <button
+                    disabled={i === 0}
+                    aria-label={t('Subir tramo', 'Move segment up') + ' ' + (i + 1)}
+                    onClick={() => commit(moveSegment(clip, i, -1))}
+                  >
+                    <ArrowUp />
+                  </button>
+                  <button
+                    disabled={i === segs.length - 1}
+                    aria-label={t('Bajar tramo', 'Move segment down') + ' ' + (i + 1)}
+                    onClick={() => commit(moveSegment(clip, i, 1))}
+                  >
+                    <ArrowDown />
+                  </button>
+                  <button
+                    disabled={!removeSegment(clip, i, duration)}
+                    aria-label={t('Quitar tramo', 'Remove segment') + ' ' + (i + 1)}
+                    onClick={() => commit(removeSegment(clip, i, duration))}
+                  >
+                    <Trash2 />
+                  </button>
+                </div>
+              </div>
+              {i < segs.length - 1 && (
+                <button className="seg-join" onClick={() => playJoin(i)}>
+                  <Play />
+                  {t('Probar unión', 'Play join')} {i + 1}→{i + 2} ({clock(s.outEnd, true)})
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

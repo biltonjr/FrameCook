@@ -13,6 +13,7 @@ import {
   type Mood,
 } from '../music.ts'
 import { recommendation } from '../campaign.ts'
+import { clipCues, clipDuration, sourceToOutput } from '../segments.ts'
 import { SECOND, clock } from '../time.ts'
 import type { Edit, Project } from '../model.ts'
 import type { Translate } from './timeline.tsx'
@@ -44,7 +45,7 @@ export function MusicPanel({
   const file = useRef<HTMLInputElement>(null)
   const [activity, setActivity] = useState<Window[]>([])
   const m = clip.music
-  const length = clip.end - clip.start
+  const length = clipDuration(clip)
   const suggested = recommendation(p.campaign, tracks)
   const chosen = tracks.find((v) => v.id === m?.track)
   const names = {
@@ -54,8 +55,8 @@ export function MusicPanel({
     calm: t('Calma', 'Calm'),
   }
   const words = useMemo(
-    () => speechWindows(p.cues, clip.start, clip.end),
-    [p.cues, clip.start, clip.end],
+    () => speechWindows(clipCues(clip, p.cues), 0, length),
+    [clip, p.cues, length],
   )
   const fetchEnergy = !words.length && !!m?.enabled && !!m.duck && length <= maxMusicDuration
   useEffect(() => {
@@ -76,7 +77,7 @@ export function MusicPanel({
       .then(setTracks)
       .catch(() => fail(true))
   }, [])
-  const relative = at - clip.start
+  const relative = sourceToOutput(clip, at) ?? -1
   const volume = m ? musicGain(m, words.length ? words : activity, relative, length) : 0
   const ready =
     m?.enabled &&
@@ -106,7 +107,7 @@ export function MusicPanel({
     const tick = () => {
       if (!ready || !m || waiting || v.paused || v.seeking || v.ended) bed.pause()
       else if (bed.readyState >= 1) {
-        const elapsed = v.currentTime * SECOND - clip.start
+        const elapsed = sourceToOutput(clip, v.currentTime * SECOND) ?? -1
         if (elapsed < 0 || elapsed >= length) bed.pause()
         else {
           const time = trackTime(m, elapsed) / SECOND

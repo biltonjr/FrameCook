@@ -1,6 +1,7 @@
 import { useMemo, useEffect, useRef, type RefObject } from 'react'
 import type { Cue } from '../captions.ts'
 import { mixAccents, sampleRate } from '../sound.ts'
+import { sourceToOutput } from '../segments.ts'
 import { SECOND } from '../time.ts'
 import type { Edit } from '../model.ts'
 
@@ -31,8 +32,10 @@ export function useHookAudio(
       stop()
       const ctx = context.current
       if (!ctx || video.paused || video.seeking || video.muted) return
+      const nowOut = sourceToOutput(clip, video.currentTime * SECOND)
+      if (nowOut === undefined) return
       for (const accent of accents) {
-        const time = clip.start / SECOND + accent.offset / sampleRate - video.currentTime
+        const time = accent.offset / sampleRate - nowOut / SECOND
         if (time <= -accent.samples.length / sampleRate) continue
         const buffer = ctx.createBuffer(1, accent.samples.length, sampleRate)
         buffer.copyToChannel(accent.samples, 0)

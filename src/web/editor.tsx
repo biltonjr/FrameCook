@@ -1,3 +1,5 @@
+import { SegmentsPanel } from './segments.tsx'
+import { clipCues, clipSegments, inClip, outputToSource, sourceToOutput } from '../segments.ts'
 import { Inserts, InsertPreview } from './cutaways.tsx'
 import { Emphasis } from './emphasis.tsx'
 import { wordEffect, wordScale } from '../emphasis.ts'
@@ -40,7 +42,7 @@ import {
   X,
 } from 'lucide-react'
 import { overlayRoles, overlayStatus } from '../campaign.ts'
-import { highlights, within } from '../captions.ts'
+import { highlights } from '../captions.ts'
 import { clock, SECOND } from '../time.ts'
 import { panAt, shotAt, type Edit, type Project } from '../model.ts'
 import { Timeline, type Translate } from './timeline.tsx'
@@ -68,7 +70,9 @@ export function Editor({
   importPlan,
 }: Props) {
   const clip = p.clips[idx]
-  const [at, setAt] = useState(clip.start)
+  const segs = useMemo(() => clipSegments(clip), [clip])
+  const totalDuration = segs.at(-1)?.outEnd ?? 0
+  const [at, setAt] = useState(segs[0].start)
   const [playing, play] = useState(false)
   const [original, source] = useState(false)
   const [muted, mute] = useState(false)
@@ -81,6 +85,8 @@ export function Editor({
   const { edit: playback, marks } = useMemo(() => direct(clip, p.cues), [clip, p.cues])
   const enableAudio = useHookAudio(vid, playback, p.cues, muted || original)
   const stopAt = useRef<number | undefined>(undefined)
+  const stopOut = useRef<number | undefined>(undefined)
+  const segIdx = useRef(0)
   const file = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const activeIndex = p.cues.findIndex((c) => c.start <= at && c.end > at)
@@ -92,12 +98,46 @@ export function Editor({
   }
   function seek(us: number) {
     stopAt.current = undefined
+    stopOut.current = undefined
     us = Math.max(0, Math.min(us, p.duration))
+    const hit = segs.findIndex((s) => us >= s.start && us < s.end)
+    if (hit >= 0) segIdx.current = hit
     if (vid.current) vid.current.currentTime = us / SECOND
     setAt(us)
   }
+  function seekOutput(outUs: number) {
+    const mapped = outputToSource(clip, outUs)
+    if (mapped) {
+      segIdx.current = mapped.segment.index
+      seek(mapped.source)
+    }
+  }
   function replayOpening() {
-    replay(clip.start, clip.start + 5 * SECOND)
+    if (segs.length > 1) {
+      replayOutput(0, Math.min(totalDuration, 5 * SECOND))
+    } else {
+      replay(clip.start, clip.start + 5 * SECOND)
+    }
+  }
+  function replayOutput(fromOut: number, untilOut: number) {
+    const video = vid.current!
+    const mapped = outputToSource(clip, fromOut)
+    if (!mapped) return
+    source(false)
+    if (!muted) enableAudio()
+    seek(mapped.source)
+    segIdx.current = mapped.segment.index
+    stopOut.current = Math.min(totalDuration, untilOut)
+    if (window.matchMedia('(max-width: 840px)').matches)
+      video.closest('.monitor')?.scrollIntoView({ block: 'center' })
+    video.play().catch((error) => {
+      if (error.name !== 'AbortError') fail(true)
+    })
+  }
+  function playJoin(index: number) {
+    const joinOut = segs[index]?.outEnd
+    if (joinOut === undefined) return
+    replayOutput(Math.max(0, joinOut - 900000), Math.min(totalDuration, joinOut + 1100000))
   }
   function replay(start: number, stop: number) {
     const video = vid.current!
@@ -112,17 +152,17 @@ export function Editor({
     })
   }
   function changeOpening(patch: Partial<Edit>) {
-    const elapsed = at - clip.start
+    const elapsed = sourceToOutput(clip, at) ?? -1
     source(false)
     if (
       patch.hookStyle !== undefined ||
       patch.hookMotion !== undefined ||
       elapsed < 0 ||
-      at >= clip.end ||
+      elapsed >= totalDuration ||
       elapsed >= (patch.hookDuration ?? clip.hookDuration ?? hookDefault)
     ) {
       vid.current?.pause()
-      seek(clip.start)
+      seek(segs[0].start)
     }
     if ('graphics' in patch) {
       const plan = graphicPlan({ ...clip, ...patch })
@@ -133,14 +173,14 @@ export function Editor({
             ? plan.phrases.at(-1)!
             : plan.phrases[0]
         vid.current?.pause()
-        seek(clip.start + titleTime(phrase.from + Math.floor((phrase.to - phrase.from) * 0.75)))
+        seekOutput(titleTime(phrase.from + Math.floor((phrase.to - phrase.from) * 0.75)))
       }
     }
     change(patch)
   }
   function reset() {
     vid.current?.pause()
-    seek(clip.start)
+    seek(segs[0].start)
     search('')
     edit(-1)
   }
@@ -148,22 +188,49 @@ export function Editor({
   function toggle() {
     const video = vid.current!
     stopAt.current = undefined
+    stopOut.current = undefined
     if (!video.paused) {
       video.pause()
       return
     }
     if (!muted && !original) enableAudio()
-    if (at < clip.start || at >= clip.end) seek(clip.start)
+    if (!inClip(clip, at)) seek(segs[0].start)
     video.play().catch(() => fail(true))
   }
   useEffect(() => {
     if (!playing) return
     let frame = 0
     function tick() {
-      const now = Math.round((vid.current?.currentTime ?? 0) * SECOND)
+      const video = vid.current
+      const now = Math.round((video?.currentTime ?? 0) * SECOND)
+      if (!original && segs.length > 1) {
+        const s = segs[segIdx.current] ?? segs[0]
+        const outNow = s.outStart + Math.max(0, now - s.start)
+        if (stopOut.current !== undefined && outNow >= stopOut.current) {
+          video?.pause()
+          seekOutput(stopOut.current)
+          return
+        }
+        if (now >= s.end) {
+          const next = segs[segIdx.current + 1]
+          if (next && (stopOut.current === undefined || next.outStart < stopOut.current)) {
+            segIdx.current = next.index
+            if (video) video.currentTime = next.start / SECOND
+            setAt(next.start)
+            frame = requestAnimationFrame(tick)
+            return
+          }
+          video?.pause()
+          seek(s.end)
+          return
+        }
+        setAt(now)
+        frame = requestAnimationFrame(tick)
+        return
+      }
       const limit = Math.min(clip.end, stopAt.current ?? clip.end)
       if (now >= limit) {
-        vid.current?.pause()
+        video?.pause()
         seek(limit)
         return
       }
@@ -172,7 +239,7 @@ export function Editor({
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [playing, clip.end])
+  }, [playing, clip.end, original, segs])
   useEffect(() => {
     if (editing < 0 && !query && current >= 0) {
       const el = list.current?.querySelector<HTMLElement>('[data-active=true]')
@@ -216,13 +283,13 @@ export function Editor({
     }
   }
   const cue = p.cues[activeIndex]
-  const local = cue ? within([cue], clip.start, clip.end)[0] : undefined
+  const outAt = sourceToOutput(clip, at) ?? 0
+  const outCues = useMemo(() => clipCues(clip, p.cues), [clip, p.cues])
+  const local = outCues.find((c) => c.start <= outAt && c.end > outAt)
   const highlighted =
     clip.style === 'karaoke' &&
     local &&
-    highlights(local, clip.wordWindow).find(
-      (s) => s.start <= at - clip.start && s.end > at - clip.start,
-    )
+    highlights(local, clip.wordWindow).find((s) => s.start <= outAt && s.end > outAt)
   const effect = highlighted && wordEffect(playback, highlighted)
   const zoom = clip.zoom ?? 100
   const [preset, setPreset] = useState(() => localStorage.getItem('caption-look'))
@@ -234,9 +301,9 @@ export function Editor({
   const range = t('Corte', 'Trim')
   const frame = t('Encuadre', 'Framing')
   const insert = playback.inserts?.find((i) => at >= i.at && at < i.at + i.duration)
-  const inside = at >= clip.start && at < clip.end
+  const inside = inClip(clip, at)
   const overlay = overlayStatus(clip)
-  const opening = hookSpans(clip).find((s) => s.start <= at - clip.start && s.end > at - clip.start)
+  const opening = hookSpans(clip).find((s) => s.start <= outAt && s.end > outAt)
   const matches = p.cues
     .map((c, i) => ({ c, i }))
     .filter(({ c }) => c.text.toLowerCase().includes(query.toLowerCase()))
@@ -312,7 +379,8 @@ export function Editor({
                 {matches.map(({ c, i }) => (
                   <div
                     className={
-                      'cue ' + (c.end > clip.start && c.start < clip.end ? 'included' : '')
+                      'cue ' +
+                      (segs.some((s) => c.end > s.start && c.start < s.end) ? 'included' : '')
                     }
                     key={i}
                     data-active={i === current}
@@ -394,6 +462,7 @@ export function Editor({
                       direction: undefined,
                       keywords: undefined,
                       inserts: undefined,
+                      segments: undefined,
                       overlay: undefined,
                       overlayDeclaration: undefined,
                       shots: [],
@@ -421,7 +490,7 @@ export function Editor({
                   muted={muted}
                   onClick={toggle}
                   onError={() => fail(true)}
-                  onLoadedMetadata={() => seek(clip.start)}
+                  onLoadedMetadata={() => seek(segs[0].start)}
                   onPlay={() => play(true)}
                   onPause={() => play(false)}
                   style={videoStyle}
@@ -469,13 +538,10 @@ export function Editor({
                     />
                   )}
                   {clip.graphics ? (
-                    <GraphicPreview clip={clip} elapsed={at - clip.start} />
+                    <GraphicPreview clip={clip} elapsed={outAt} />
                   ) : (
                     opening && (
-                      <b
-                        className={'hook ' + opening.look}
-                        style={hookFrame(clip, opening, at - clip.start)}
-                      >
+                      <b className={'hook ' + opening.look} style={hookFrame(clip, opening, outAt)}>
                         <span>{opening.text}</span>
                       </b>
                     )
@@ -507,7 +573,7 @@ export function Editor({
                                           transformOrigin: 'center bottom',
                                           transform:
                                             'scale(' +
-                                            wordScale(effect, at - clip.start - highlighted.start) +
+                                            wordScale(effect, outAt - highlighted.start) +
                                             ')',
                                         }
                                       : undefined
@@ -547,8 +613,7 @@ export function Editor({
               {playing ? <Pause /> : <Play />}
             </button>
             <time>
-              {clock(Math.min(clip.end - clip.start, Math.max(0, at - clip.start)), true)}{' '}
-              <em>/ {clock(clip.end - clip.start, true)}</em>
+              {clock(inside ? outAt : 0, true)} <em>/ {clock(totalDuration, true)}</em>
             </time>
             <button title={t('Audio', 'Sound')} onClick={() => mute(!muted)}>
               {muted ? <VolumeX /> : <Volume2 />}
@@ -578,46 +643,60 @@ export function Editor({
             </label>
             <div className="row">
               <b>{range}</b>
-              <small>{((clip.end - clip.start) / SECOND).toFixed(2)} s</small>
+              <small>{(totalDuration / SECOND).toFixed(2)} s</small>
             </div>
-            <div className="bounds">
-              {[true, false].map((start) => {
-                const edge = start ? clip.start : clip.end
-                return (
-                  <div key={String(start)}>
-                    <button
-                      onClick={() => setEdge(start, at)}
-                      title={t('Fijar en el cabezal', 'Set to playhead')}
-                    >
-                      {start ? t('Inicio', 'In') : t('Fin', 'Out')}{' '}
-                      <span>{start ? '[I]' : '[O]'}</span>
-                    </button>
-                    <input
-                      aria-label={
-                        start
-                          ? t('Inicio en segundos', 'Start seconds')
-                          : t('Fin en segundos', 'End seconds')
-                      }
-                      type="number"
-                      step=".04"
-                      key={edge}
-                      defaultValue={+(edge / SECOND).toFixed(3)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') e.currentTarget.blur()
-                      }}
-                      onBlur={(e) => {
-                        if (
-                          Number.isFinite(e.target.valueAsNumber) &&
-                          e.target.valueAsNumber !== edge / SECOND
-                        )
-                          setEdge(start, e.target.valueAsNumber * SECOND)
-                        e.target.value = String(edge / SECOND)
-                      }}
-                    />
-                  </div>
-                )
-              })}
-            </div>
+            {!clip.segments?.length && (
+              <div className="bounds">
+                {[true, false].map((start) => {
+                  const edge = start ? clip.start : clip.end
+                  return (
+                    <div key={String(start)}>
+                      <button
+                        onClick={() => setEdge(start, at)}
+                        title={t('Fijar en el cabezal', 'Set to playhead')}
+                      >
+                        {start ? t('Inicio', 'In') : t('Fin', 'Out')}{' '}
+                        <span>{start ? '[I]' : '[O]'}</span>
+                      </button>
+                      <input
+                        aria-label={
+                          start
+                            ? t('Inicio en segundos', 'Start seconds')
+                            : t('Fin en segundos', 'End seconds')
+                        }
+                        type="number"
+                        step=".04"
+                        key={edge}
+                        defaultValue={+(edge / SECOND).toFixed(3)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') e.currentTarget.blur()
+                        }}
+                        onBlur={(e) => {
+                          if (
+                            Number.isFinite(e.target.valueAsNumber) &&
+                            e.target.valueAsNumber !== edge / SECOND
+                          )
+                            setEdge(start, e.target.valueAsNumber * SECOND)
+                          e.target.value = String(edge / SECOND)
+                        }}
+                      />
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+            <SegmentsPanel
+              clip={clip}
+              duration={p.duration}
+              at={at}
+              t={t}
+              change={change}
+              seek={(us) => {
+                vid.current?.pause()
+                seek(us)
+              }}
+              playJoin={playJoin}
+            />
           </section>
           <section>
             <div className="row">
@@ -703,7 +782,7 @@ export function Editor({
               vid.current?.pause()
               source(false)
               const plan = graphicPlan(clips[idx])
-              seek(clip.start + (plan ? titleTime(Math.floor(plan.phrases[0].to * 0.75)) : 0))
+              seekOutput(plan ? titleTime(Math.floor(plan.phrases[0].to * 0.75)) : 0)
               update({ ...p, clips })
             }}
           />
@@ -848,11 +927,11 @@ export function Editor({
             t={t}
             change={changeOpening}
             replay={replayOpening}
-            elapsed={at - clip.start}
+            elapsed={outAt}
             seek={(frame) => {
               vid.current?.pause()
               source(false)
-              seek(clip.start + titleTime(frame))
+              seekOutput(titleTime(frame))
             }}
           >
             <SpokenOpening

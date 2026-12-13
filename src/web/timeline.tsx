@@ -1,3 +1,4 @@
+import { clipBounds, clipSegments } from '../segments.ts'
 import { zoomSpans } from '../zoom.ts'
 import { useEffect, useState } from 'react'
 import { Captions, AudioLines, Scissors } from 'lucide-react'
@@ -22,9 +23,11 @@ export function Timeline({
   t: Translate
 }) {
   const [peaks, setPeaks] = useState<number[]>([])
-  const span = clip.end - clip.start
-  const left = Math.max(0, clip.start - Math.round(span * 0.12))
-  const right = Math.min(project.duration, clip.end + Math.round(span * 0.12))
+  const segs = clipSegments(clip)
+  const bounds = clipBounds(segs)
+  const span = Math.max(500000, bounds.end - bounds.start)
+  const left = Math.max(0, bounds.start - Math.round(span * 0.12))
+  const right = Math.min(project.duration, bounds.end + Math.round(span * 0.12))
   const pct = (n: number) => (100 * (n - left)) / (right - left) + '%'
   useEffect(() => {
     const ctrl = new AbortController()
@@ -79,13 +82,18 @@ export function Timeline({
             <i key={i} style={{ height: Math.sqrt(peak) * 9 + '%' }} />
           ))}
         </div>
-        <div
-          className="region"
-          style={{
-            left: pct(clip.start),
-            right: (100 * (right - clip.end)) / (right - left) + '%',
-          }}
-        />
+        {segs.map((s) => (
+          <div
+            key={s.index}
+            className={'region' + (segs.length > 1 ? ' multi' : '')}
+            style={{
+              left: pct(s.start),
+              right: (100 * (right - s.end)) / (right - left) + '%',
+            }}
+          >
+            {segs.length > 1 && <b className="seg-order">{s.index + 1}</b>}
+          </div>
+        ))}
         {zoomSpans(clip).map((span) => (
           <div
             key={span.at}

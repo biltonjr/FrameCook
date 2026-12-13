@@ -478,6 +478,22 @@ try {
   await overlayBatch.locator('.cut').first().waitFor()
   assert.equal(await overlayBatch.locator('.cut strong').count(), 0)
   assert.equal(await overlayBatch.locator('.cut .copy-flags').count(), 0)
+  await overlayPage.keyboard.press('Escape')
+  // Non-linear segment assembly: split at cue 2, reorder teaser to start, audition join, verify mobile.
+  await overlayPage.locator('.phrase').nth(1).click()
+  await overlayPage.locator('.seg-split').click()
+  await overlayPage.locator('.seg-row').nth(1).waitFor()
+  await overlayPage.getByRole('button', { name: 'Move segment up 2' }).click()
+  assert.equal(await overlayPage.locator('.seg-order').count(), 2)
+  await overlayPage.locator('.seg-join').first().click()
+  await overlayPage.waitForFunction(() => !document.querySelector('video').paused)
+  await overlayPage.locator('.play').click()
+  await overlayPage.setViewportSize({ width: 390, height: 820 })
+  assert.ok(
+    await overlayPage.locator('.segments-panel').evaluate((el) => el.scrollWidth <= el.clientWidth),
+  )
+  await overlayPage.locator('.save').click()
+  await overlayPage.waitForFunction(() => document.querySelector('.save').disabled)
   await overlayPage.close()
   assert.deepEqual(errors, [])
   console.log(

@@ -75,6 +75,21 @@
   clip-path: inset(0 -150vw);
   border-inline-width: 3px;
 }
+.region.multi {
+  box-shadow: none;
+  background: #ffd66418;
+}
+.seg-order {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: 10px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 3px;
+  background: var(--gold);
+  color: #15171c;
+}
 .pointer,
 .marker {
   position: absolute;

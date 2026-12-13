@@ -1,0 +1,91 @@
+.segments-panel {
+  display: grid;
+  gap: 8px;
+}
+.seg-actions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.seg-actions button {
+  padding: 6px 8px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.seg-actions svg,
+.seg-controls svg,
+.seg-join svg {
+  width: 13px;
+  height: 13px;
+}
+.seg-form {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 8px;
+  background: #15171c;
+  border: 1px solid var(--line);
+}
+.seg-form small[role='alert'] {
+  color: var(--gold);
+}
+.seg-list {
+  display: grid;
+  gap: 6px;
+}
+.seg-entry {
+  display: grid;
+  gap: 4px;
+}
+.seg-row {
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: #15171c;
+  border: 1px solid var(--line);
+  gap: 6px;
+}
+.seg-row.active {
+  border-color: var(--mint);
+}
+.seg-jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  text-align: left;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+.seg-jump b {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: #73d9ce22;
+  color: var(--mint);
+  font-size: 11px;
+}
+.seg-jump span {
+  font: 12px var(--mono);
+  color: var(--ink);
+}
+.seg-jump small {
+  font: 11px var(--mono);
+  color: var(--dim);
+}
+.seg-controls {
+  display: flex;
+  gap: 2px;
+}
+.seg-controls button {
+  padding: 4px;
+}
+.seg-join {
+  justify-content: flex-start;
+  padding: 3px 8px;
+  font-size: 11px;
+  color: var(--mint);
+}
