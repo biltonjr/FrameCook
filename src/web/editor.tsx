@@ -1,3 +1,4 @@
+import { Inserts, InsertPreview } from './cutaways.tsx'
 import { Emphasis } from './emphasis.tsx'
 import { wordEffect, wordScale } from '../emphasis.ts'
 import { StyleLibrary } from './looks.tsx'
@@ -212,6 +213,7 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
   const title = t('Transcripción', 'Transcript')
   const range = t('Corte', 'Trim')
   const frame = t('Encuadre', 'Framing')
+  const insert = clip.inserts?.find((i) => at >= i.at && at < i.at + i.duration)
   const inside = at >= clip.start && at < clip.end
   const opening = hookSpans(clip).find((s) => s.start <= at - clip.start && s.end > at - clip.start)
   const matches = p.cues
@@ -369,6 +371,7 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
                       title: 'Clip ' + (p.clips.length + 1),
                       hook: '',
                       keywords: undefined,
+                      inserts: undefined,
                       overlay: undefined,
                       shots: [],
                       zoomBeats: [],
@@ -413,6 +416,9 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
                         !original && at >= clip.holdAt && at <= clip.end ? 'visible' : 'hidden',
                     }}
                   />
+                )}
+                {!original && inside && insert && (
+                  <InsertPreview key={insert.at} item={insert} at={at} playing={playing} />
                 )}
               </div>
               {failed && (
@@ -834,6 +840,15 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
               }}
             />
           </Opening>
+          <Inserts
+            key={idx}
+            {...{ clip, at, t, change }}
+            seek={(time) => {
+              vid.current?.pause()
+              source(false)
+              seek(time)
+            }}
+          />
           <CopyEditor {...{ clip, t }} change={change} />
           <MusicPanel
             clip={clip}

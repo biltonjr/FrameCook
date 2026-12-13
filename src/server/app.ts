@@ -1,3 +1,4 @@
+import { importInsert, insertFile } from './cutaways.ts'
 import { motionReady } from './graphics.ts'
 import { produce, scout } from './production.ts'
 import { deliveries } from './delivery.ts'
@@ -101,6 +102,23 @@ export function application(home: string, port: number) {
   app.get('/api/overlays/:id', async (req, res) => {
     res.type('image/png').send(await loadOverlay(root, req.params.id))
   })
+  app.get('/api/cutaways/:id', (req, res) =>
+    res.type('video/mp4').sendFile(insertFile(root, req.params.id), { dotfiles: 'allow' }),
+  )
+  app.post(
+    '/api/cutaways',
+    multer({ dest: incoming, limits: { fileSize: 100 * 1024 ** 2, files: 1, fields: 0 } }).single(
+      'media',
+    ),
+    async (req, res) => {
+      if (!req.file) throw Error('INVALID_MEDIA')
+      try {
+        res.status(201).json(await importInsert(root, req.file.path))
+      } finally {
+        await rm(req.file.path, { force: true })
+      }
+    },
+  )
   app.get('/api/motion', (_, res) => res.json({ ready: motionReady() }))
   app.get('/api/music', async (_, res) => res.json(await listMusic(root)))
   app.get('/api/music/:id', (req, res) =>

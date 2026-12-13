@@ -1,3 +1,5 @@
+import { trimInserts } from '../cutaways.ts'
+import { insertFilter, verifiedInsert } from './cutaways.ts'
 import { wordEffect } from '../emphasis.ts'
 import { captionColor, fps, graphicPlan, stripInset } from '../graphics.ts'
 import { layer } from './graphics.ts'
@@ -191,6 +193,8 @@ export async function render(
     if (plan) await layer(home, dir, plan, onMotion)
     return await renderProject(source, dir, clip, track, progress, home)
   } finally {
+    for (const i of (clip.inserts ?? []).keys())
+      await rm(join(dir, 'insert' + i + '.mp4'), { force: true })
     if (clip.graphics) await rm(join(dir, 'graphics.mov'), { force: true })
     if (clip.music?.enabled) await rm(join(dir, 'bed.pcm'), { force: true })
   }
@@ -204,6 +208,9 @@ async function renderProject(
   home: string,
 ) {
   if (clip.overlay) await writeFile(join(dir, 'overlay.png'), await loadOverlay(home, clip.overlay))
+  const items = trimInserts(clip.inserts, clip.start, clip.end)
+  for (const [i, item] of items.entries())
+    await writeFile(join(dir, 'insert' + i + '.mp4'), await verifiedInsert(home, item))
   const cues = within(track, clip.start, clip.end)
   await writeFile(join(dir, 'clip.ass'), subtitles(clip, cues))
   await writeFile(join(dir, 'clip.srt'), srt(cues))
@@ -262,6 +269,7 @@ async function renderProject(
     magnify +
     (emphasis ? resize + hold : hold + resize) +
     ',setsar=1' +
+    insertFilter(items, clip.start, picture) +
     (clip.captionBand ? ',pad=1080:1920:0:0:color=0x111419' : '') +
     ',ass=clip.ass' +
     motion +

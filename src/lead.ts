@@ -1,3 +1,4 @@
+import { trimInserts, maxInserts, type Cutaway } from './cutaways.ts'
 import { within, type Cue } from './captions.ts'
 import { panAt, type Edit } from './model.ts'
 import { SECOND } from './time.ts'
@@ -39,9 +40,12 @@ export function reorder(clip: Edit, cues: Cue[], parts: { start: number; end: nu
   const track: Cue[] = []
   const shots: NonNullable<Edit['shots']> = []
   const beats: NonNullable<Edit['zoomBeats']> = []
+  const inserts: Cutaway[] = []
   let cursor = 0
   for (const { start, end } of parts) {
     const delta = cursor - start
+    for (const item of trimInserts(clip.inserts, start, end))
+      inserts.push({ ...item, at: item.at + delta })
     const x = panAt(clip, start)
     if (cursor) shots.push({ at: cursor, x })
     for (const s of clip.shots ?? [])
@@ -69,6 +73,7 @@ export function reorder(clip: Edit, cues: Cue[], parts: { start: number; end: nu
     cursor += end - start
   }
   if (shots.length > 60) throw Error('TOO_MANY_SHOTS')
+  if (inserts.length > maxInserts) throw Error('TOO_MANY_INSERTS')
   const variant: Edit = {
     ...clip,
     start: 0,
@@ -76,6 +81,7 @@ export function reorder(clip: Edit, cues: Cue[], parts: { start: number; end: nu
     x: panAt(clip, parts[0].start),
     shots,
     zoomBeats: beats,
+    inserts: inserts.length ? inserts : undefined,
     hookStyle: 'off',
     holdAt:
       clip.holdAt !== undefined && clip.holdAt >= parts.at(-1)!.start

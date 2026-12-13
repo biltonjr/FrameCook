@@ -1,0 +1,27 @@
+.insert-preview {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  object-fit: cover;
+}
+.inspector .inserts {
+  grid-template-columns: minmax(0, 1fr);
+}
+.inserts video {
+  height: 136px;
+  object-fit: contain;
+  background: #111318;
+  border-radius: 7px;
+}
+.inserts input[type='file'] {
+  min-width: 0;
+  font-size: 12px;
+}
+.inserts .row button {
+  font-size: 12px;
+  padding: 6px;
+}
+.inserts .insert-add {
+  color: var(--mint);
+  border: 1px solid var(--line);
+}

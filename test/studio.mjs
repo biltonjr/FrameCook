@@ -307,6 +307,13 @@ try {
   await emphasis.locator('.word-sounds button').first().click()
   await emphasis.locator('.word-sounds input').press('ArrowRight')
   assert.equal(await emphasis.locator('.word-sounds input').inputValue(), '-28')
+  const inserts = page.locator('.inserts')
+  await inserts.locator('input[type=file]').setInputFiles(file)
+  await inserts.locator('.insert-add').click()
+  await page.locator('.insert-preview').waitFor()
+  assert.ok(await inserts.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await inserts.getByRole('button', { name: 'Remove insert' }).click()
+  assert.equal(await page.locator('.insert-preview').count(), 0)
   assert.deepEqual(errors, [])
   console.log(
     'Passed import, correction, playback, music, background export, campaign review, download and mobile layout.',

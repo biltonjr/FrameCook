@@ -83,6 +83,12 @@ In **Framing**, use **Zoom here** at a phrase or **Suggest** to try an emphasis 
 
 For agents, set up to 12 sorted `zoomBeats` entries per clip. Each takes an absolute source time `at`, a `duration` of 500000 to 5000000 microseconds and an `amount` of 1 to 15 percentage points above base zoom. Effective zoom is capped at 130%. The ramp returns to base before another beat, a hard shot change, a held image or the clip end. Beats outside the selection or with less than half a second available stay inactive. `review` returns active spans and a possible next beat. Check a suggestion in context before saving it.
 
+## Images and B-roll
+
+In **Images and B-roll**, choose a local JPG, PNG, MP4 or WebM up to 100 MiB. Studio stores a silent, center-cropped-at-playback MP4 of up to the first eight seconds. Adjust the media offset and visible duration, move the main playhead and click **Insert here**. Up to six non-overlapping inserts can cover the picture while narration, captions, titles and campaign artwork continue. Remove and reinsert to move an edit. Trims and reordered spoken openings preserve source offsets. The original file stays untouched.
+
+For agent use, POST a multipart `media` file to `/api/cutaways`. Save its returned content hash in a clip's ordered `inserts` list. Each entry has `asset`, absolute source time `at`, insert `offset` and `duration` in microseconds. Keep offset plus duration within the returned length. The private normalized files in `.framecook/cutaways` may be referenced by old revisions. Keep them with the project's other media.
+
 ## Keyword sounds
 
 Choose a sound after selecting a karaoke keyword. Auto uses a short air sweep centered on a word during a zoom and a tap at other onsets. Use the time buttons to cue playback 600 ms ahead. The source recording and opening sound stay independent. Set `wordSound` to `auto`, `air`, `tap` or `off` (default) and `wordLevel` to a peak between −36 and −18 dBFS (default −29). The local synthesizer schedules up to 12 accents per clip, at least 2.5 s apart and 900 ms from a hook sound. Changing captions away from karaoke silences them.
