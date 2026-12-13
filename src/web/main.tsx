@@ -140,6 +140,10 @@ function App() {
       'No hay espacio suficiente para este archivo.',
       'Insufficient space for this file.',
     ),
+    INVALID_LEAD: t('Revisa las frases del gancho hablado.', 'Check the spoken opening selection.'),
+    LEAD_BUSY: t('Ya se está montando otra copia.', 'Another copy is being assembled.'),
+    NO_AUDIO: t('El video no contiene audio.', 'The video has no audio.'),
+    TOO_MANY_SHOTS: t('Reduce la cantidad de planos.', 'Reduce the number of shots.'),
     INVALID_DATA: t('Revisa los campos vacíos y la duración.', 'Check empty fields and duration.'),
     EMPTY_TRANSCRIPT: t(
       'No hay frases dentro de este intervalo.',
@@ -287,6 +291,19 @@ function App() {
               load(next)
               mark(true)
             }}
+            makeLead={(first, last) =>
+              run(async () => {
+                const saved = await save()
+                const result = await api('projects/' + saved.id + '/lead', 'POST', {
+                  version: saved.version,
+                  index: idx,
+                  first,
+                  last,
+                })
+                show(result)
+                list(await api('projects'))
+              })
+            }
             importTrack={(caption, offset) =>
               run(async () => {
                 const saved = await save()

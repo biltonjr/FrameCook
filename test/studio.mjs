@@ -167,6 +167,13 @@ try {
   await style('Replay opening').click()
   await page.waitForFunction(() => document.querySelector('video').currentTime > 0.05)
   assert.equal(await page.evaluate(() => document.body.scrollWidth <= window.innerWidth), true)
+  await page.locator('.spoken summary').click()
+  await page.locator('.spoken select').first().selectOption('1500000')
+  await page.getByRole('button', { name: 'Create version B' }).click()
+  await page.waitForFunction(() => document.querySelector('.phrase').textContent === 'Continuamos')
+  assert.equal(await page.locator('.hook').count(), 0)
+  assert.equal(await page.locator('.phrase').nth(1).textContent(), 'Una frase corregida')
+  assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true)
   assert.deepEqual(errors, [])
   console.log('Passed import, correction, playback, background export, download and mobile layout.')
 } finally {

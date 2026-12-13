@@ -1028,3 +1028,32 @@ progress {
 .zoom-detail label {
   font-size: 12px;
 }
+.spoken {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.spoken summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.spoken[open] summary {
+  margin-bottom: 10px;
+}
+.spoken div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.spoken label {
+  min-width: 0;
+}
+.spoken select {
+  margin-top: 5px;
+  text-overflow: ellipsis;
+}
+.spoken p {
+  border-left: 2px solid var(--gold);
+  padding-left: 10px;
+}

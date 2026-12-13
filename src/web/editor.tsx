@@ -1,3 +1,4 @@
+import { SpokenOpening } from './lead.tsx'
 import { ZoomControls } from './zoom.tsx'
 import { zoomAt } from '../zoom.ts'
 import { Opening } from './opening.tsx'
@@ -37,9 +38,10 @@ interface Props {
   choose: (i: number) => void
   t: Translate
   update: (p: Project) => void
+  makeLead: (first: number, last: number) => Promise<void>
   importTrack: (f: File, offset: number) => Promise<void>
 }
-export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
+export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Props) {
   const clip = p.clips[idx]
   const [at, setAt] = useState(clip.start)
   const [playing, play] = useState(false)
@@ -721,7 +723,22 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
               </button>
             </div>
           </section>
-          <Opening clip={clip} t={t} change={changeOpening} replay={replayOpening} />
+          <Opening clip={clip} t={t} change={changeOpening} replay={replayOpening}>
+            <SpokenOpening
+              key={[idx, clip.start, clip.end].join('-')}
+              t={t}
+              clip={clip}
+              cues={p.cues}
+              seek={(time) => {
+                vid.current?.pause()
+                seek(time)
+              }}
+              make={async (first, last) => {
+                vid.current?.pause()
+                await makeLead(first, last)
+              }}
+            />
+          </Opening>
         </aside>
       </main>
       <Timeline project={p} clip={clip} at={at} seek={seek} t={t} />

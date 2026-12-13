@@ -1,3 +1,5 @@
+import { leadPlan, reorder } from '../lead.ts'
+import { assemble } from './lead.ts'
 import { loadOverlay } from './overlay.ts'
 import { inspect } from './vision.ts'
 import { edit } from './store.ts'
@@ -157,6 +159,50 @@ export function application(home: string, port: number) {
   app.get('/api/projects/:id', (req, res) => {
     const v = req.query.version
     res.json(store.read(req.params.id, v ? z.coerce.number().int().positive().parse(v) : undefined))
+  })
+  let assembling = false
+  app.post('/api/projects/:id/lead', async (req, res) => {
+    const data = z
+      .object({
+        version: z.number().int().positive(),
+        index: z.number().int().nonnegative(),
+        first: z.number().int().nonnegative(),
+        last: z.number().int().nonnegative(),
+      })
+      .parse(req.body)
+    const p = store.read(req.params.id)
+    if (p.version !== data.version) throw Error('CONFLICT')
+    const c = p.clips[data.index]
+    const parts = c && leadPlan(c, p.cues, data.first, data.last)
+    if (!parts) throw Error('INVALID_LEAD')
+    if (assembling) throw Error('LEAD_BUSY')
+    const { bsize, bavail } = statfsSync(root)
+    if (bsize * bavail < 5 * 1024 ** 3) throw Error('LOW_SPACE')
+    const draft = reorder(c, p.cues, parts)
+    const id = randomUUID()
+    assembling = true
+    try {
+      const { width, height, duration } = await assemble(source(p.id), source(id), parts)
+      const result = store.create({
+        id,
+        name: c.title.slice(0, 105) + ' · B',
+        version: 1,
+        width,
+        height,
+        duration,
+        container: 'mp4',
+        clips: [draft.clip],
+        cues: draft.cues,
+        origin: { project: p.id, version: p.version, index: data.index, parts },
+      })
+      signal('project ' + id)
+      res.status(201).json(result)
+    } catch (error) {
+      await rm(source(id), { force: true })
+      throw error
+    } finally {
+      assembling = false
+    }
   })
   app.post('/api/projects/:id/analyze', async (req, res) => {
     const p = store.read(req.params.id)

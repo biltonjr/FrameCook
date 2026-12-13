@@ -22,6 +22,12 @@ export interface Edit {
   hookTop?: number
 }
 export interface Project {
+  origin?: {
+    project: string
+    version: number
+    index: number
+    parts: { start: number; end: number }[]
+  }
   container?: 'webm' | 'mp4'
   id: string
   version: number

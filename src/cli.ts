@@ -47,6 +47,7 @@ async function main() {
         'align ID INDEX',
         'review ID INDEX',
         'edit ID FILE_OR_STDIN_DASH',
+        'lead ID VERSION INDEX FIRST_US LAST_US',
         'render ID VERSION INDEX',
         'audit JOB_ID',
         'jobs',
@@ -60,6 +61,13 @@ async function main() {
   }
   const path = 'projects/' + id
   if (op === 'get') return request(path + (arg ? '?version=' + Number(arg) : ''))
+  if (op === 'lead')
+    return request(path + '/lead', 'POST', {
+      version: Number(arg),
+      index: Number(extra),
+      first: Number(process.argv[6]),
+      last: Number(process.argv[7]),
+    })
   if (op === 'render')
     return request(path + '/render', 'POST', { version: Number(arg), index: Number(extra) })
   if (op === 'edit')

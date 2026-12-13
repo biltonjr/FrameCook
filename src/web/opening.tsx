@@ -9,8 +9,9 @@ interface Props {
   t: Translate
   change: (patch: Partial<Edit>) => void
   replay: () => void
+  children: React.ReactNode
 }
-export function Opening({ clip, t, change, replay }: Props) {
+export function Opening({ clip, t, change, replay, children }: Props) {
   const style = clip.hookStyle ?? 'classic'
   const names = {
     classic: t('Clásico', 'Classic'),
@@ -149,6 +150,7 @@ export function Opening({ clip, t, change, replay }: Props) {
           </div>
         </>
       )}
+      {children}
     </section>
   )
 }
