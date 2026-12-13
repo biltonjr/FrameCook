@@ -524,6 +524,11 @@ try {
     .waitFor()
   await overlayPage.locator('.save').click()
   await overlayPage.waitForFunction(() => document.querySelector('.save').disabled)
+  // A/B comparator tab inside Batch (desktop + mobile layout check).
+  await overlayPage.locator('.batch-open').click()
+  await overlayBatch.getByRole('button', { name: 'Compare A/B' }).click()
+  await overlayBatch.locator('.compare-empty, .compare-panel').first().waitFor()
+  assert.ok(await overlayBatch.evaluate((el) => el.scrollWidth <= el.clientWidth))
   await overlayPage.close()
   assert.deepEqual(errors, [])
   console.log(

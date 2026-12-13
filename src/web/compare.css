@@ -1,0 +1,76 @@
+.compare-empty {
+  padding: 20px 0;
+  max-width: 60ch;
+}
+.compare-panel {
+  display: grid;
+  gap: 14px;
+}
+.compare-pickers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.compare-pickers select {
+  width: 100%;
+}
+.compare-summary {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #15171c;
+  font-size: 13px;
+}
+.compare-ok {
+  color: var(--mint);
+  font-weight: 700;
+}
+.compare-warn {
+  color: var(--gold);
+}
+.compare-stage {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.compare-card {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #15171c;
+}
+.compare-card.audible {
+  border-color: var(--mint);
+}
+.compare-card button {
+  padding: 5px 8px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+}
+.compare-card button svg {
+  width: 13px;
+  height: 13px;
+}
+.compare-transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.compare-transport input[type='range'] {
+  flex: 1;
+  min-width: 140px;
+}
+.compare-transport time {
+  font: 12px var(--mono);
+  color: var(--dim);
+}
+@media (max-width: 680px) {
+  .compare-pickers,
+  .compare-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

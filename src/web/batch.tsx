@@ -7,6 +7,7 @@ import { moods } from '../music.ts'
 import { clipDuration } from '../segments.ts'
 import type { Translate } from './timeline.tsx'
 import { Moments } from './moments.tsx'
+import { ComparePanel } from './compare.tsx'
 import { Delivery, AuditPanel, postRuleLabels } from './delivery.tsx'
 import type { Report } from '../server/delivery.ts'
 import './batch.css'
@@ -318,7 +319,7 @@ function Profile({
 type Draft = Pick<Decision, 'note' | 'state'>
 export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
   const [i, select] = useState(index)
-  const [search, tab] = useState(false)
+  const [mode, setMode] = useState<'clips' | 'moments' | 'compare'>('clips')
   const [profiles, list] = useState<Campaign[]>([])
   const [rows, set] = useState<BatchRow[]>([])
   const [selected, check] = useState<number[]>([])
@@ -347,7 +348,7 @@ export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
     started.current = document.hidden ? null : now
   }
   useEffect(() => {
-    if (search) {
+    if (mode !== 'clips') {
       started.current = null
       return
     }
@@ -358,7 +359,7 @@ export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
       checkpoint(i)
       document.removeEventListener('visibilitychange', visibility)
     }
-  }, [i, search])
+  }, [i, mode])
   const path = 'projects/' + p.id,
     version = p.version
   const exports = jobs
@@ -476,29 +477,42 @@ export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
       <div className="batch-tabs">
         <button
           disabled={busy}
-          aria-pressed={!search}
+          aria-pressed={mode === 'clips'}
           onClick={() => {
-            dialog.current?.querySelector<HTMLVideoElement>('.audition video')?.pause()
-            tab(false)
+            dialog.current?.querySelectorAll<HTMLVideoElement>('video').forEach((v) => v.pause())
+            setMode('clips')
           }}
         >
           {t('Mis clips', 'My clips')} ({p.clips.length})
         </button>
         <button
           disabled={busy}
-          aria-pressed={search}
+          aria-pressed={mode === 'moments'}
           onClick={() => {
-            video.current?.pause()
-            tab(true)
+            dialog.current?.querySelectorAll<HTMLVideoElement>('video').forEach((v) => v.pause())
+            setMode('moments')
           }}
         >
           {t('Buscar momentos', 'Find moments')}
         </button>
+        <button
+          disabled={busy}
+          aria-pressed={mode === 'compare'}
+          onClick={() => {
+            dialog.current?.querySelectorAll<HTMLVideoElement>('video').forEach((v) => v.pause())
+            setMode('compare')
+          }}
+        >
+          {t('Comparar A/B', 'Compare A/B')}
+        </button>
       </div>
-      <div hidden={!search}>
+      <div hidden={mode !== 'moments'}>
         <Moments {...{ p, t, api, busy, lock }} open={(project) => reload(project, 0)} />
       </div>
-      <div hidden={search}>
+      <div hidden={mode !== 'compare'}>
+        {mode === 'compare' && <ComparePanel {...{ p, t, api }} exportsKey={exports} />}
+      </div>
+      <div hidden={mode !== 'clips'}>
         <Profile
           {...{ p, t, profiles, busy }}
           index={i}
