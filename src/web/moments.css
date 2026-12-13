@@ -112,6 +112,19 @@
   margin: 6px 0;
   color: var(--ink);
 }
+.passage-text .payoff {
+  font-size: 13px;
+  color: var(--mint);
+}
+.duplicates {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+.duplicates small {
+  display: block;
+  color: var(--dim);
+}
 .production {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Search, LoaderCircle, Clapperboard, RotateCcw } from 'lucide-react'
 import { clock, SECOND } from '../time.ts'
 import type { Project } from '../model.ts'
-import type { Moment, Signal } from '../moments.ts'
+import type { Moment, RejectedDuplicate, Signal } from '../moments.ts'
 import type { Translate } from './timeline.tsx'
 import './moments.css'
 
@@ -25,7 +25,9 @@ export function Moments({
   const [focus, filter] = useState('')
   const [limit, count] = useState(8)
   const [skip, exclude] = useState(false)
+  const [multimodal, setMultimodal] = useState(false)
   const [list, set] = useState<Draft[]>()
+  const [duplicates, setDuplicates] = useState<RejectedDuplicate[]>([])
   const [index, select] = useState(0)
   const [name, rename] = useState(p.name.slice(0, 90) + t(' · Selección', ' · Selection'))
   const [frame, track] = useState(false)
@@ -94,8 +96,10 @@ export function Moments({
           focus,
           limit,
           exclude: skip,
+          multimodal,
         })
         select(0)
+        setDuplicates(res.rejectedDuplicates ?? [])
         set(
           res.moments.map((v: Moment) => {
             const opening = v.text.split(/(?<=[.!?])\s+/)[0]
@@ -192,6 +196,17 @@ export function Moments({
       <label className="moment-check">
         <input type="checkbox" checked={skip} onChange={(e) => exclude(e.target.checked)} />
         {t('Omitir partes ya usadas en este proyecto', 'Skip ranges already used in this project')}
+      </label>
+      <label className="moment-check">
+        <input
+          type="checkbox"
+          checked={multimodal}
+          onChange={(e) => setMultimodal(e.target.checked)}
+        />
+        {t(
+          'Combinar cambios de plano, movimiento visual y audio',
+          'Combine scene cuts, visual motion and audio energy',
+        )}
       </label>
       {error && <p role="alert">{error}</p>}
       {status && (
@@ -313,11 +328,29 @@ export function Moments({
                   <p>{current.before || '—'}</p>
                 </details>
                 <p>{current.text}</p>
+                {current.payoff && (
+                  <p className="payoff">
+                    <b>{t('Remate', 'Payoff')}:</b> {current.payoff}
+                  </p>
+                )}
                 <details>
                   <summary>{t('Después del corte', 'After the cut')}</summary>
                   <p>{current.after || '—'}</p>
                 </details>
               </div>
+              {!!duplicates.length && (
+                <details className="duplicates">
+                  <summary>
+                    {t('Descartados por idea repetida', 'Filtered duplicate ideas')} (
+                    {duplicates.length})
+                  </summary>
+                  {duplicates.map((d) => (
+                    <small key={d.start}>
+                      {clock(d.start)}–{clock(d.end)} · {d.payoff}
+                    </small>
+                  ))}
+                </details>
+              )}
               <label>
                 {t('Nombre del clip', 'Clip name')}
                 <input
