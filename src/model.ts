@@ -2,10 +2,16 @@ import type { hookSounds } from './sound.ts'
 import type { hookMotions, hookStyles } from './hooks.ts'
 import type { ZoomBeat } from './zoom.ts'
 import type { Cue } from './captions.ts'
+export interface PlatformPostOverride {
+  title?: string
+  description?: string
+  hashtags?: string
+}
 export interface Publication {
   title: string
   description: string
   hashtags: string
+  platforms?: Partial<Record<import('./layout.ts').Platform, PlatformPostOverride>>
 }
 export interface Edit {
   direction?: import('./direction.ts').Direction

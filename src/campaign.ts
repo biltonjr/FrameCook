@@ -112,13 +112,15 @@ function endsWithMention(text: string, mention: string) {
   return cleaned === target
 }
 // Validate publication copy separately from on-screen text and rendered media.
-export function postChecks(p: Project, index: number) {
-  const rules = p.campaign?.postRules
+export function postChecksFor(
+  rules: PostRules | undefined,
+  post: { title: string; description: string; hashtags: string },
+  options?: { hasExplicitTitle?: boolean },
+) {
   if (!rules) return []
-  const c = p.clips[index]
-  const post = c.post ?? { title: c.title, description: '', hashtags: '' }
   const flags: string[] = []
-  if (rules.requireTitle && !c.post?.title.trim()) flags.push('POST_TITLE')
+  const explicitTitle = options?.hasExplicitTitle ?? true
+  if (rules.requireTitle && (!explicitTitle || !post.title.trim())) flags.push('POST_TITLE')
   const rest = rules.titlePrefix ? afterPrefix(post.title, rules.titlePrefix) : undefined
   if (rules.titlePrefix && rest === null) flags.push('POST_TITLE_PREFIX')
   if (rules.allowedVerbs?.length) {
@@ -148,6 +150,13 @@ export function postChecks(p: Project, index: number) {
       flags.push('POST_FINAL_MENTION')
   }
   return flags
+}
+export function postChecks(p: Project, index: number) {
+  const rules = p.campaign?.postRules
+  if (!rules) return []
+  const c = p.clips[index]
+  const post = c.post ?? { title: c.title, description: '', hashtags: '' }
+  return postChecksFor(rules, post, { hasExplicitTitle: !!c.post?.title.trim() })
 }
 export function postManualChecks(p: Project) {
   // Clickable mention resolution can only be verified on the destination social network.

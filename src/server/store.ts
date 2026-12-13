@@ -39,10 +39,25 @@ export const musicMix = z
     enabled: z.boolean(),
   })
   .refine((m) => m.end - m.start >= 500000)
+export const platformPostOverride = z
+  .object({
+    title: z.string().trim().max(250).optional(),
+    description: z.string().trim().max(4000).optional(),
+    hashtags: z.string().trim().max(600).optional(),
+  })
+  .strict()
 export const publication = z.object({
   title: z.string().trim().min(1).max(250),
   description: z.string().trim().max(4000),
   hashtags: z.string().trim().max(600),
+  platforms: z
+    .object({
+      tiktok: platformPostOverride.optional(),
+      reels: platformPostOverride.optional(),
+      shorts: platformPostOverride.optional(),
+    })
+    .strict()
+    .optional(),
 })
 export const overlayDeclaration = z
   .object({
