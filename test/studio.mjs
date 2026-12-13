@@ -93,6 +93,17 @@ try {
   assert.equal(await page.locator('.hook').evaluate((e) => e.style.top), '40%')
   await style('Restablecer').click()
   await style('Pulso').click()
+  const punches = page.locator('.punches')
+  await punches.getByRole('button', { name: 'Zoom aquí' }).click()
+  await page.locator('.zoom-span').waitFor()
+  assert.equal(
+    await page
+      .locator('video')
+      .first()
+      .evaluate((v) => v.style.transform),
+    'scale(1.06)',
+  )
+  await punches.locator('input').first().press('ArrowRight')
   await page.locator('.scan').click()
   if (existsSync('.framecook-tools/yunet.onnx')) {
     await page.locator('.report .view').first().waitFor()
@@ -108,6 +119,11 @@ try {
   assert.equal(await page.locator('.phrase').first().textContent(), 'Una frase corregida')
   await page.locator('.caption .gold').first().waitFor()
   await page.locator('.preview.band').waitFor()
+  assert.equal(await punches.locator('input').first().inputValue(), '7')
+  await punches.getByRole('button', { name: 'Quitar acercamiento' }).click()
+  assert.equal(await page.locator('.zoom-span').count(), 0)
+  await punches.getByRole('button', { name: 'Zoom aquí' }).click()
+  await page.getByTitle('Volver al inicio').click()
   assert.equal(await page.locator('.window .chosen').innerText(), '2')
   assert.equal(await page.locator('.caption').innerText(), 'Una')
   assert.equal(await style('Pulso').getAttribute('aria-pressed'), 'true')

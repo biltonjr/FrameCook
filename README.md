@@ -67,6 +67,12 @@ The CLI returns JSON. `review` reports surrounding cues, boundary warnings and o
 For karaoke clips set `wordWindow` to 1, 2 or 4. For precise timing set a cue's `wordStarts` to one integer source timestamp per whitespace-separated word, starting at the cue start, strictly increasing and before the cue end. `get` returns the full cues. The `timing` section of `review` counts marked and estimated words. Its playback checks use clip-relative microseconds. Brief or prolonged highlights are prompts for review, not automatic edits.
 Clip indexes start at zero. Source times are integer microseconds except for the optional offset argument to `captions`, which uses seconds.
 
+## Editorial zoom
+
+In **Framing**, use **Zoom here** at a phrase or **Suggest** to try an emphasis based on pauses, questions and contrasts in the transcript. Check faces and gestures at peak magnification. A mint mark on the timeline shows each active interval. Click its timestamp to check the peak. Adjust boost and duration, or remove it with the trash button.
+
+For agents, set up to 12 sorted `zoomBeats` entries per clip. Each takes an absolute source time `at`, a `duration` of 500000 to 5000000 microseconds and an `amount` of 1 to 15 percentage points above base zoom. Effective zoom is capped at 130%. The ramp returns to base before another beat, a hard shot change, a held image or the clip end. Beats outside the selection or with less than half a second available stay inactive. `review` returns active spans and a possible next beat. Check a suggestion in context before saving it.
+
 ## Opening titles
 
 Under **Clip settings → Hook**, choose a style, adjust duration and top inset, then click **Replay opening** to try the first five seconds (or the full clip if shorter). Switch styles to return to the first frame. Save the preferred version before exporting. The caption preset stays independent.

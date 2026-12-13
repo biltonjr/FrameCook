@@ -1,3 +1,4 @@
+import { zoomExpression } from '../zoom.ts'
 import { hookMotion, hookSpans, hookTop } from '../hooks.ts'
 import { spawn, execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -182,8 +183,11 @@ export async function render(
     pan = pan ? 'if(gte(t\\,' + at + ')\\,' + target + '\\,' + pan + ')' : target
   }
   const zoom = clip.zoom ?? 100
+  const emphasis = zoomExpression(clip)
   const magnify =
-    zoom === 100 ? '' : ',crop=w=trunc(iw*50/' + zoom + ')*2:h=trunc(ih*50/' + zoom + ')*2'
+    emphasis || zoom === 100
+      ? ''
+      : ',crop=w=trunc(iw*50/' + zoom + ')*2:h=trunc(ih*50/' + zoom + ')*2'
   const hold =
     clip.holdAt === undefined
       ? ''
@@ -191,6 +195,10 @@ export async function render(
         (clip.holdAt - clip.start) / SECOND +
         ',tpad=stop_mode=clone:stop_duration=0.6'
   const picture = clip.captionBand ? 1296 : 1920
+  // Overscan the cropped picture only. Hold, captions and campaign marks stay in output coordinates.
+  const resize = emphasis
+    ? `,scale=w='4*round(1080*(${zoom}+${emphasis})/400)':h='4*round(${picture}*(${zoom}+${emphasis})/400)':eval=frame,crop=1080:${picture}`
+    : ',scale=1080:' + picture
   const base =
     'crop=w=trunc(min(iw\\,ih*1080/' +
     picture +
@@ -200,9 +208,7 @@ export async function render(
     pan +
     ':y=(ih-oh)/2' +
     magnify +
-    hold +
-    ',scale=1080:' +
-    picture +
+    (emphasis ? resize + hold : hold + resize) +
     ',setsar=1' +
     (clip.captionBand ? ',pad=1080:1920:0:0:color=0x111419' : '') +
     ',ass=clip.ass' +

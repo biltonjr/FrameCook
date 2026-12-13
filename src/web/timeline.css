@@ -126,3 +126,10 @@
     opacity: 0.55;
   }
 }
+.zoom-span {
+  position: absolute;
+  top: 22px;
+  height: 5px;
+  background: var(--mint);
+  border-radius: 5px 5px 0 0;
+}

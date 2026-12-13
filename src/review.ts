@@ -1,3 +1,4 @@
+import { zoomSpans, suggestBeat } from './zoom.ts'
 import { hookSpans } from './hooks.ts'
 import { highlights, within } from './captions.ts'
 import type { Project } from './model.ts'
@@ -79,6 +80,8 @@ export function review(p: Project, index: number) {
     after: p.cues.filter((c) => c.start >= end).slice(0, 2),
     estimatedWordTiming: clip.style === 'karaoke' && cues.some((c) => !c.wordStarts),
     timing,
+    zoomSpans: zoomSpans(clip),
+    suggestedZoom: suggestBeat(clip, cues) ?? null,
     heldImageFrom: clip.holdAt ?? null,
   }
 }

@@ -1,3 +1,4 @@
+import { zoomSpans } from '../zoom.ts'
 import { useEffect, useState } from 'react'
 import { Captions, AudioLines, Scissors } from 'lucide-react'
 import { clock, SECOND } from '../time.ts'
@@ -83,6 +84,16 @@ export function Timeline({
             right: (100 * (right - clip.end)) / (right - left) + '%',
           }}
         />
+        {zoomSpans(clip).map((span) => (
+          <div
+            key={span.at}
+            className="zoom-span"
+            style={{
+              left: pct(span.at),
+              width: (100 * (span.end - span.at)) / (right - left) + '%',
+            }}
+          />
+        ))}
         {clip.shots?.map(
           (s) =>
             s.at > left &&

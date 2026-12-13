@@ -1,3 +1,4 @@
+import { maxBeats } from '../zoom.ts'
 import { hookMotions, hookStyles } from '../hooks.ts'
 import { overlayId } from './overlay.ts'
 import { validStarts } from '../captions.ts'
@@ -24,6 +25,17 @@ export const edit = z.object({
   captionBand: z.boolean().optional(),
   wordWindow: z.union([z.literal(1), z.literal(2), z.literal(4)]).optional(),
   zoom: z.number().int().min(100).max(130).optional(),
+  zoomBeats: z
+    .array(
+      z.object({
+        at: us,
+        duration: us.min(500000).max(5000000),
+        amount: z.number().int().min(1).max(15),
+      }),
+    )
+    .max(maxBeats)
+    .refine((items) => items.every((s, i) => !i || s.at > items[i - 1].at))
+    .optional(),
   holdAt: us.optional(),
   shots: z
     .array(z.object({ at: us, x: z.number().min(0).max(100), smooth: z.boolean().optional() }))

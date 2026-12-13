@@ -1,3 +1,5 @@
+import { ZoomControls } from './zoom.tsx'
+import { zoomAt } from '../zoom.ts'
 import { Opening } from './opening.tsx'
 import { hookSpans, hookFrame, hookDefault } from '../hooks.ts'
 import { ShotReview } from './assistant.tsx'
@@ -179,7 +181,7 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
   const [preset, setPreset] = useState(() => localStorage.getItem('caption-look'))
   const videoStyle = {
     objectPosition: (original ? 50 : pan) + '% center',
-    transform: original ? 'none' : 'scale(' + zoom / 100 + ')',
+    transform: original ? 'none' : 'scale(' + zoomAt(clip, at) / 100 + ')',
   }
   const title = t('Transcripción', 'Transcript')
   const range = t('Corte', 'Trim')
@@ -341,6 +343,7 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
                       hook: '',
                       overlay: undefined,
                       shots: [],
+                      zoomBeats: [],
                       holdAt: undefined,
                     },
                   ],
@@ -556,6 +559,18 @@ export function Editor({ p, idx, choose, t, update, importTrack }: Props) {
                 onChange={(e) => change({ zoom: +e.target.value })}
               />
             </label>
+            <ZoomControls
+              clip={clip}
+              cues={p.cues}
+              at={at}
+              change={change}
+              seek={(time) => {
+                vid.current?.pause()
+                source(false)
+                seek(time)
+              }}
+              t={t}
+            />
             <div className="row shot">
               <button
                 disabled={!inside || clip.start === at || clip.shots?.some((s) => s.at === at)}

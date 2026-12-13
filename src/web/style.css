@@ -1003,3 +1003,28 @@ progress {
 .hook-motion .choices {
   margin-top: 8px;
 }
+.punches {
+  display: grid;
+  gap: 10px;
+}
+.punches small {
+  line-height: 1.45;
+}
+.punches .choices svg {
+  width: 15px;
+}
+.zoom-detail {
+  background: #14161b;
+  border-radius: 7px;
+  padding: 6px 8px 10px;
+}
+.zoom-detail .row button:first-child {
+  color: var(--mint);
+  padding-left: 0;
+}
+.zoom-detail .bounds {
+  margin-top: 5px;
+}
+.zoom-detail label {
+  font-size: 12px;
+}

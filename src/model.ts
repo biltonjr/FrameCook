@@ -1,4 +1,5 @@
 import type { hookMotions, hookStyles } from './hooks.ts'
+import type { ZoomBeat } from './zoom.ts'
 import type { Cue } from './captions.ts'
 export interface Edit {
   title: string
@@ -9,6 +10,7 @@ export interface Edit {
   overlay?: string
   captionBand?: boolean
   zoom?: number
+  zoomBeats?: ZoomBeat[]
   holdAt?: number
   shots?: { at: number; x: number; smooth?: boolean }[]
   style: 'gold' | 'white' | 'karaoke' | 'off'
