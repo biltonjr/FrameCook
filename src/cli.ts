@@ -65,6 +65,7 @@ async function main() {
         'review ID INDEX',
         'frames ID INDEX [COUNT]',
         'tighten ID INDEX [MIN_PAUSE_MS]',
+        'hook-lab ID FILE_OR_STDIN_DASH',
         'post ID INDEX [tiktok|reels|shorts]',
         'edit ID FILE_OR_STDIN_DASH',
         'lead ID VERSION INDEX FIRST_US LAST_US',
@@ -121,9 +122,9 @@ async function main() {
   if (op === 'render')
     return request(path + '/render', 'POST', { version: Number(arg), index: Number(extra) })
   if (op === 'brief') return request(path + '/brief?index=' + Number(arg))
-  if (op === 'direct')
+  if (op === 'direct' || op === 'hook-lab')
     return request(
-      path + '/direct',
+      path + (op === 'direct' ? '/direct' : '/hook-lab'),
       'POST',
       JSON.parse(arg === '-' ? await text(stdin) : await readFile(arg, 'utf8')),
     )

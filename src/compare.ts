@@ -128,3 +128,26 @@ export function alignSourceTime(from: Edit, to: Edit, fromOutUs: number) {
   if (targetOut === undefined) return
   return { sourceUs: mapped.source, targetOutUs: targetOut }
 }
+
+// Equalize perceived playback loudness across two drafts without boosting above 1.0.
+export function matchedPlaybackVolumes(
+  lufsA: number | null | undefined,
+  lufsB: number | null | undefined,
+) {
+  if (
+    typeof lufsA !== 'number' ||
+    typeof lufsB !== 'number' ||
+    !Number.isFinite(lufsA) ||
+    !Number.isFinite(lufsB)
+  )
+    return { a: 1, b: 1, deltaDb: 0, matched: false }
+  const target = Math.min(lufsA, lufsB)
+  const gain = (lufs: number) =>
+    Math.max(0.05, Math.min(1, Number((10 ** ((target - lufs) / 20)).toFixed(3))))
+  return {
+    a: gain(lufsA),
+    b: gain(lufsB),
+    deltaDb: Number(Math.abs(lufsA - lufsB).toFixed(1)),
+    matched: true,
+  }
+}

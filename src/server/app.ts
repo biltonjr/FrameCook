@@ -23,6 +23,7 @@ import { ensureProxy, proxyPath, proxyStatus } from './proxy.ts'
 import { serviceStatus } from './status.ts'
 import { render, probe, waveform, detectEmbeddedText, detectSilences } from './media.ts'
 import { clipSegments, tightenPauses } from '../segments.ts'
+import { buildHookVariants, hookLabRequest } from '../hooklab.ts'
 import { summarizeOutcomes } from '../outcomes.ts'
 import { parseCaptions } from '../captions.ts'
 import type { Job } from '../model.ts'
@@ -458,9 +459,48 @@ export function application(home: string, port: number) {
           }
         }
         const clip = history.get(j.version)!.clips[j.index]
-        return clip ? [{ job: j.id, version: j.version, index: j.index, label: j.label, clip }] : []
+        if (!clip) return []
+        const auditRow = store.db.prepare('SELECT body FROM audits WHERE job=?').get(j.id) as
+          { body: string } | undefined
+        const lufs = auditRow
+          ? (JSON.parse(String(auditRow.body)).integratedLUFS as number | null | undefined)
+          : undefined
+        return [
+          {
+            job: j.id,
+            version: j.version,
+            index: j.index,
+            label: j.label,
+            clip,
+            ...(typeof lufs === 'number' ? { integratedLUFS: lufs } : {}),
+          },
+        ]
       })
     res.json(list)
+  })
+  app.post('/api/projects/:id/hook-lab', (req, res) => {
+    const p = store.read(req.params.id)
+    const { version, index, variants, render: enqueue } = hookLabRequest.parse(req.body)
+    if (version !== p.version) throw Error('CONFLICT')
+    const built = buildHookVariants(p, index, variants)
+    const startIdx = p.clips.length
+    const saved = store.change(p.id, {
+      version,
+      clips: [...p.clips, ...built.map((b) => b.clip)],
+    })
+    const createdIndices = built.map((_, i) => startIdx + i)
+    const jobs = enqueue ? createdIndices.map((i) => store.enqueue(saved.id, saved.version, i)) : []
+    signal('project ' + saved.id)
+    if (jobs.length) {
+      signal('jobs')
+      setImmediate(next)
+    }
+    res.status(201).json({
+      project: saved,
+      createdIndices,
+      diffs: built.map((b) => b.diff),
+      jobs,
+    })
   })
   app.post('/api/projects/:id/decisions', (req, res) => {
     const saved = decide(store, req.params.id, req.body)

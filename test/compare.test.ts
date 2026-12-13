@@ -4,7 +4,8 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { once } from 'node:events'
-import { alignSourceTime, diffVariants } from '../src/compare.ts'
+import { alignSourceTime, diffVariants, matchedPlaybackVolumes } from '../src/compare.ts'
+import { buildHookVariants } from '../src/hooklab.ts'
 import { application } from '../src/server/app.ts'
 import type { Edit } from '../src/model.ts'
 
@@ -98,9 +99,56 @@ test('variants endpoint returns rendered revisions with their exact saved clip s
     )
     assert.equal(list[0].clip.hook, 'Hook B')
     assert.equal(list[1].clip.hook, 'First hook')
+
+    // Hook Lab creates single-variable hook and cold-open teaser variants cleanly via API.
+    const labRes = await fetch(base + 'projects/ab-demo/hook-lab', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        version: 2,
+        index: 0,
+        variants: [
+          { label: 'Question hook', hook: 'Why did it fail?' },
+          { label: 'Climax teaser', teaser: { start: 4.5e6, end: 5.8e6 } },
+        ],
+      }),
+    })
+    assert.equal(labRes.status, 201)
+    const lab = await labRes.json()
+    assert.deepEqual(lab.createdIndices, [1, 2])
+    assert.equal(lab.project.clips.length, 3)
+    assert.equal(lab.diffs[0].singleVariable, true)
+    assert.deepEqual(lab.diffs[0].changedVariables, ['hook'])
+    assert.equal(lab.diffs[1].singleVariable, true)
+    assert.deepEqual(lab.diffs[1].changedVariables, ['timing'])
+    assert.equal(lab.project.clips[2].segments[0].start, 4.5e6)
+    assert.equal(lab.project.clips[2].segments[0].end, 5.8e6)
   } finally {
     server.close()
     store.db.close()
     await rm(root, { recursive: true, force: true })
   }
+})
+
+test('matchedPlaybackVolumes attenuates the louder draft to equal LUFS without clipping', () => {
+  const m = matchedPlaybackVolumes(-14, -20)
+  assert.equal(m.matched, true)
+  assert.equal(m.deltaDb, 6)
+  assert.equal(m.b, 1)
+  assert(Math.abs(m.a - 0.501) < 0.01)
+  assert.equal(matchedPlaybackVolumes(null, -14).matched, false)
+
+  const fakeProject = {
+    id: 'p',
+    version: 1,
+    name: 'P',
+    duration: 10e6,
+    width: 1280,
+    height: 720,
+    cues: [],
+    clips: [clipA],
+  }
+  const built = buildHookVariants(fakeProject, 0, [{ hook: 'Alt hook' }])
+  assert.equal(built[0].clip.title, 'Take A · B')
+  assert.equal(built[0].diff.singleVariable, true)
 })
