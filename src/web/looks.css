@@ -63,3 +63,24 @@
 .library-content small[role='status'] {
   color: var(--mint);
 }
+.template-mode {
+  display: grid;
+  gap: 8px;
+}
+.template-mode label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.template-mode input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--mint);
+}
+.template-mode small {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  color: var(--mint);
+}

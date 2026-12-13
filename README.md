@@ -107,7 +107,11 @@ A clip can store a `music` object with `track` (library ID), `enabled`, `start` 
 
 Open **My styles** above Captions. Podcast pairs a two-beat underline with two-word captions. Gaming pairs a short Impact title with one word at a time. Editorial uses line reveals and white captions. These are editable starting points. Choose **Apply to clip** or confirm **To batch** to change every clip in the open project. **Undo style** restores the previous settings until the next clip edit or project save.
 
-Name the current clip's look to reuse it across projects in this browser. The library uses local storage on the Studio origin. Clearing site data removes these presets. Applied settings travel with the saved project. Looks set title design, timing, position and subtitle appearance. Each clip keeps its wording, camera, caption band, branding, audio, publication draft and word emphasis when switching animated templates. Hidden titles and captions stay hidden. Check the framing after changing position or the number of visible words.
+Enable **Full edit** to also apply the opening sound, keyword accents and automatic zooms. Review the proposed words, active zoom count and scheduled sound effects for the current clip. Podcast uses two-word captions and 5% pushes. Gaming uses single-word reveals and 10% pushes. Editorial uses white captions, subtle 3% pushes and no added effects. Existing keyword selections and zooms take precedence. Branded clips with a caption band retain their caption height in Full edit mode. Each batch item uses its own transcript and avoids adding zooms over inserts. Keep footage and music decisions specific to each clip.
+
+New named presets also remember the keyword count, first zoom strength and sound settings. These only apply in Full edit mode. Legacy presets remain visual-only.
+
+Name the current clip's look to reuse it across projects in this browser. The library uses local storage on the Studio origin. Clearing site data removes these presets. Applied settings travel with the saved project. Looks set title design, timing, position and subtitle appearance. Visual mode keeps the wording, camera, caption band, branding, audio settings, publication draft and keyword selection of each clip. Hidden titles and captions stay hidden. Check the framing after changing position or the number of visible words.
 
 ### Animated hooks
 

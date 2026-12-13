@@ -9,7 +9,7 @@ function token(word: string) {
     .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
 }
 const ignored = new Set(
-  'para como pero porque desde este esta estos estas esto eso esas todo toda unos unas sobre cuando donde también entonces vamos tienes puede pueden estamos with your then this that there they from when have'.split(
+  'para como pero porque desde este esta estos estas esto eso esas todo toda unos unas sobre cuando donde también entonces normalmente generalmente realmente basically usually actually vamos tienes puede pueden estamos with your then this that there they from when have'.split(
     ' ',
   ),
 )

@@ -1,6 +1,16 @@
-import { useState } from 'react'
+import { soundAt, wordSounds } from '../sound.ts'
+import { zoomSpans } from '../zoom.ts'
+import type { Cue } from '../captions.ts'
+import { useState, useMemo } from 'react'
 import { Palette, ChevronDown, Trash2, Undo2 } from 'lucide-react'
-import { applyLook, lookOf, readLibrary, starters, type Library } from '../looks.ts'
+import {
+  applyLook,
+  presetOf,
+  applyTemplate,
+  readLibrary,
+  starters,
+  type Library,
+} from '../looks.ts'
 import type { Edit } from '../model.ts'
 import type { Translate } from './timeline.tsx'
 import './looks.css'
@@ -8,22 +18,36 @@ import './looks.css'
 const key = 'framecook-looks-v1'
 export function StyleLibrary({
   clips,
+  cues,
   idx,
   t,
   apply,
 }: {
   clips: Edit[]
+  cues: Cue[]
   idx: number
   t: Translate
   apply: (clips: Edit[]) => void
 }) {
   const [library, load] = useState(() => readLibrary(localStorage.getItem(key)))
+  const [complete, setComplete] = useState(false)
   const [selected, select] = useState(0)
   const [name, rename] = useState('')
   const [message, notify] = useState('')
   const [undo, remember] = useState<{ before: Edit[]; after: Edit[] }>()
   const choices = [...starters, ...library]
-  const { look, name: label } = choices[selected]
+  const current = choices[selected]
+  const { look, name: label } = current
+  const full = complete && !!current.treatment
+  const proposal = useMemo(() => {
+    if (!full) return
+    const clip = applyTemplate(clips[idx], current, cues)
+    return {
+      keywords: clip.keywords,
+      zooms: zoomSpans(clip).length,
+      sounds: wordSounds(clip, cues).length + Number(soundAt(clip) !== undefined),
+    }
+  }, [full, clips, idx, current, cues])
   const template = look.graphics?.template
   const names = {
     marker: t('Trazo', 'Marker'),
@@ -40,6 +64,7 @@ export function StyleLibrary({
     try {
       localStorage.setItem(key, JSON.stringify(next))
       load(next)
+      setComplete(false)
       select(index)
       rename('')
       notify(t('Biblioteca actualizada en este navegador.', 'Library updated in this browser.'))
@@ -53,7 +78,7 @@ export function StyleLibrary({
     if (index >= 0 && !confirm(t('¿Reemplazar el estilo ', 'Replace style ') + title + '?')) return
     const next = [...library]
     const i = index >= 0 ? index : next.length
-    next[i] = { name: title, look: lookOf(clips[idx]) }
+    next[i] = presetOf(title, clips[idx])
     persist(next, starters.length + i)
   }
   function useStyle(all: boolean) {
@@ -67,7 +92,10 @@ export function StyleLibrary({
       )
     )
       return
-    const after = clips.map((c, i) => (all || i === idx ? applyLook(c, look) : c))
+    const after = clips.map((c, i) => {
+      if (!all && i !== idx) return c
+      return full ? applyTemplate(c, current, cues) : applyLook(c, look)
+    })
     remember({ before: clips, after })
     apply(after)
     notify(
@@ -86,16 +114,22 @@ export function StyleLibrary({
         </summary>
         <div className="library-content">
           <small>
-            {t(
-              'Combina gancho y subtítulos. Se conservan el texto, el audio, el encuadre y las capas ocultas.',
-              'Combine title and captions. Text, audio, framing and hidden layers stay in place.',
-            )}
+            {full
+              ? t(
+                  'Ajusta gancho, subtítulos y efectos. Conserva música, recursos y zooms existentes.',
+                  'Adjusts titles, captions and effects. Keeps music, inserts and existing zooms.',
+                )
+              : t(
+                  'Combina gancho y subtítulos. Se conservan el texto, el audio, el encuadre y las capas ocultas.',
+                  'Combine title and captions. Text, audio, framing and hidden layers stay in place.',
+                )}
           </small>
           <div className="row">
             <select
               aria-label={t('Estilo visual', 'Visual style')}
               value={selected}
               onChange={(e) => {
+                setComplete(false)
                 select(+e.target.value)
                 notify('')
               }}
@@ -141,6 +175,33 @@ export function StyleLibrary({
                 : t('Básico', 'Basic')}{' '}
             · {captions[look.style]}
           </span>
+          {current.treatment && (
+            <div className="template-mode">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={complete}
+                  onChange={(e) => {
+                    setComplete(e.target.checked)
+                    notify('')
+                  }}
+                />
+                {t('Edición completa', 'Full edit')}
+              </label>
+              {proposal && (
+                <small>
+                  {proposal.keywords?.length
+                    ? proposal.keywords.join(' · ')
+                    : t('Sin palabras clave', 'No keywords')}
+                  <br />
+                  {proposal.zooms} {proposal.zooms === 1 ? 'zoom' : 'zooms'} · {proposal.sounds}{' '}
+                  {proposal.sounds === 1
+                    ? t('efecto de sonido', 'sound effect')
+                    : t('efectos de sonido', 'sound effects')}
+                </small>
+              )}
+            </div>
+          )}
           <div className="choices">
             <button onClick={() => useStyle(false)}>{t('Aplicar al clip', 'Apply to clip')}</button>
             {clips.length > 1 && (

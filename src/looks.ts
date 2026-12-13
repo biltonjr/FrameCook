@@ -1,4 +1,7 @@
-import { captionMotions } from './emphasis.ts'
+import { keywordZooms } from './zoom.ts'
+import type { Cue } from './captions.ts'
+import { hookSounds } from './sound.ts'
+import { captionMotions, focused, wordHits, suggestKeys } from './emphasis.ts'
 import { z } from 'zod'
 import { designs, defaults } from './graphics.ts'
 import { hookMotions, hookStyles } from './hooks.ts'
@@ -31,7 +34,22 @@ const lookSchema = z.object({
 })
 export type Look = z.infer<typeof lookSchema>
 export const lookOf = (clip: Edit) => lookSchema.parse(clip)
-const library = z.array(z.object({ name: z.string().trim().min(1).max(48), look: lookSchema }))
+const level = z.number().int().min(-36).max(-18)
+const treatment = z.object({
+  keys: z.number().int().min(0).max(12),
+  boost: z.number().int().min(0).max(15),
+  hookSound: z.enum(hookSounds),
+  hookLevel: level,
+  wordSound: z.enum(['off', 'tap', 'air', 'auto']),
+  wordLevel: level,
+})
+const library = z.array(
+  z.object({
+    name: z.string().trim().min(1).max(48),
+    look: lookSchema,
+    treatment: treatment.optional(),
+  }),
+)
 export type Library = z.infer<typeof library>
 
 export function readLibrary(raw: string | null): Library {
@@ -46,7 +64,16 @@ export function readLibrary(raw: string | null): Library {
 export const starters = [
   {
     name: 'Podcast',
+    treatment: {
+      keys: 3,
+      boost: 5,
+      hookSound: 'tap',
+      hookLevel: -30,
+      wordSound: 'auto',
+      wordLevel: -31,
+    },
     look: {
+      captionMotion: 'keys',
       graphics: defaults.marker,
       hookStyle: 'split',
       hookDuration: 3200000,
@@ -57,6 +84,14 @@ export const starters = [
   },
   {
     name: 'Gaming',
+    treatment: {
+      keys: 5,
+      boost: 10,
+      hookSound: 'air',
+      hookLevel: -24,
+      wordSound: 'auto',
+      wordLevel: -25,
+    },
     look: {
       captionMotion: 'all',
       graphics: defaults.impact,
@@ -69,6 +104,14 @@ export const starters = [
   },
   {
     name: 'Editorial',
+    treatment: {
+      keys: 2,
+      boost: 3,
+      hookSound: 'off',
+      hookLevel: -30,
+      wordSound: 'off',
+      wordLevel: -30,
+    },
     look: {
       graphics: defaults.editorial,
       hookStyle: 'classic',
@@ -95,4 +138,36 @@ export function applyLook(clip: Edit, look: Look): Edit {
     position,
     wordWindow,
   }
+}
+
+export function presetOf(name: string, clip: Edit): Library[number] {
+  return {
+    name,
+    look: lookOf(clip),
+    treatment: {
+      keys: clip.keywords?.length ?? 0,
+      boost: clip.zoomBeats?.[0]?.amount ?? 0,
+      hookSound: clip.hookSound ?? 'off',
+      hookLevel: clip.hookLevel ?? -27,
+      wordSound: clip.wordSound ?? 'off',
+      wordLevel: clip.wordLevel ?? -29,
+    },
+  }
+}
+
+// Compute the proposed edit from the destination transcript. Never borrow another clip's anchors.
+export function applyTemplate(clip: Edit, preset: Library[number], cues: Cue[]): Edit {
+  const result = applyLook(clip, preset.look)
+  const options = preset.treatment
+  if (!options) return result
+  const { keys, boost, hookSound, hookLevel, wordSound, wordLevel } = options
+  const suggestions = keys && !clip.keywords ? suggestKeys(clip, cues).slice(0, keys) : []
+  const keywords = clip.keywords ?? (suggestions.length ? suggestions : undefined)
+  // Keep the reserved artwork gap on clips using a separate footer.
+  if (clip.captionBand && clip.overlay) result.position = clip.position
+  const next = { ...result, keywords, hookSound, hookLevel, wordSound, wordLevel }
+  if (!boost || clip.zoomBeats?.length || !keywords?.length) return next
+  const hits = wordHits(next, cues).filter((h) => focused(next, h.key))
+  next.zoomBeats = keywordZooms(next, hits).map((z) => ({ ...z, amount: boost }))
+  return next
 }

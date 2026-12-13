@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { defaults } from '../src/graphics.ts'
-import { lookOf, applyLook, starters, readLibrary } from '../src/looks.ts'
+import { lookOf, applyLook, starters, readLibrary, applyTemplate, presetOf } from '../src/looks.ts'
 import type { Edit } from '../src/model.ts'
 import { edit } from '../src/server/store.ts'
 
@@ -78,4 +78,45 @@ test('validate stored input with the same constraints as saved clips', () => {
     ),
     [],
   )
+})
+
+test('full templates adapt to the target clip and preserve hand edits and source assets', () => {
+  const cues = [{ start: 2e6, end: 3e6, text: 'Example' }]
+  const gaming = applyTemplate(clip, starters[1], cues)
+  assert.deepEqual(gaming.keywords, ['example'])
+  assert.equal(gaming.zoomBeats?.[0].amount, 10)
+  assert.equal(gaming.hookSound, 'air')
+  assert.equal(gaming.wordSound, 'auto')
+  assert.equal(gaming.title, clip.title)
+  assert.equal(gaming.shots, clip.shots)
+  const branded = applyTemplate({ ...clip, overlay: 'a'.repeat(64) }, starters[1], [
+    { start: 1e6, end: 3e6, text: 'Normalmente el precio' },
+  ])
+  assert.equal(branded.position, clip.position)
+  assert.deepEqual(branded.keywords, ['precio'])
+  const saved = readLibrary(JSON.stringify([presetOf('My series', gaming)]))[0]
+  assert.ok(!JSON.stringify(saved).includes('example'))
+  const next = applyTemplate(clip, saved, [{ start: 4e6, end: 5e6, text: 'Coffee' }])
+  assert.deepEqual(next.keywords, ['coffee'])
+  assert.equal(next.zoomBeats?.[0].at, 3580000)
+  const edited = applyTemplate({ ...gaming, keywords: ['other'] }, starters[2], cues)
+  assert.deepEqual(edited.keywords, ['other'])
+  assert.equal(edited.zoomBeats, gaming.zoomBeats)
+  assert.equal(edited.wordSound, 'off')
+  const covered = applyTemplate(
+    { ...clip, inserts: [{ at: 2e6, duration: 1e6, asset: 'a'.repeat(64), offset: 0 }] },
+    starters[0],
+    cues,
+  )
+  assert.deepEqual(covered.zoomBeats, [])
+  const later = applyTemplate(covered, starters[0], [
+    ...cues,
+    { start: 4e6, end: 5e6, text: 'Example' },
+  ])
+  assert.deepEqual(
+    later.zoomBeats?.map((b) => b.at),
+    [3580000],
+  )
+  const beforeImport = applyTemplate(clip, starters[0], [])
+  assert.deepEqual(applyTemplate(beforeImport, starters[0], cues).keywords, ['example'])
 })

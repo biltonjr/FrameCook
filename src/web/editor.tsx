@@ -666,6 +666,7 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
             </div>
           </section>
           <StyleLibrary
+            cues={p.cues}
             clips={p.clips}
             idx={idx}
             t={t}

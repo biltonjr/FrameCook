@@ -107,6 +107,8 @@ export function keywordZooms(clip: Edit, hits: { at: number; end: number }[]) {
       hit.at + Math.max(1050000, hit.end - hit.at + 520000),
       at + 2600000,
     )
+    // A covered beat must not consume the spacing budget for a later visible word.
+    if (clip.inserts?.some((i) => i.at < end && i.at + i.duration > at)) continue
     if (end - at >= 1260000) added.push({ at, duration: end - at, amount: 6 })
   }
   return added
