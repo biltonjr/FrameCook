@@ -1,3 +1,4 @@
+import { StyleLibrary } from './looks.tsx'
 import { GraphicPreview, titleTime } from './graphics.tsx'
 import { captionColor, graphicPlan } from '../graphics.ts'
 import { CopyEditor } from './delivery.tsx'
@@ -635,6 +636,18 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
               </small>
             </div>
           </section>
+          <StyleLibrary
+            clips={p.clips}
+            idx={idx}
+            t={t}
+            apply={(clips) => {
+              vid.current?.pause()
+              source(false)
+              const plan = graphicPlan(clips[idx])
+              seek(clip.start + (plan ? titleTime(Math.floor(plan.phrases[0].to * 0.75)) : 0))
+              update({ ...p, clips })
+            }}
+          />
           <section>
             <div className="row">
               <Captions />

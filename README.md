@@ -85,6 +85,12 @@ A clip can store a `music` object with `track` (library ID), `enabled`, `start` 
 
 ## Opening titles
 
+### Reusable visual styles
+
+Open **My styles** above Captions. Podcast pairs a two-beat underline with two-word captions. Gaming pairs a short Impact title with one word at a time. Editorial uses line reveals and white captions. These are editable starting points. Choose **Apply to clip** or confirm **To batch** to change every clip in the open project. **Undo style** restores the previous settings until the next clip edit or project save.
+
+Name the current clip's look to reuse it across projects in this browser. The library uses local storage on the Studio origin. Clearing site data removes these presets. Applied settings travel with the saved project. Looks set title design, timing, position and subtitle appearance. Each clip keeps its wording, camera, caption band, branding, audio, publication draft and word emphasis when switching animated templates. Hidden titles and captions stay hidden. Check the framing after changing position or the number of visible words.
+
 ### Animated hooks
 
 For independent word reveals and custom colors, install the [optional Remotion renderer](motion/README.md) and review its license. Run `npm run motion:setup` from the checkout after installing the main packages. The lightweight title path remains the default. Preview and export use the same 30 fps title clock.

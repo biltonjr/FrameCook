@@ -1,0 +1,186 @@
+import { useState } from 'react'
+import { Palette, ChevronDown, Trash2, Undo2 } from 'lucide-react'
+import { applyLook, lookOf, readLibrary, starters, type Library } from '../looks.ts'
+import type { Edit } from '../model.ts'
+import type { Translate } from './timeline.tsx'
+import './looks.css'
+
+const key = 'framecook-looks-v1'
+export function StyleLibrary({
+  clips,
+  idx,
+  t,
+  apply,
+}: {
+  clips: Edit[]
+  idx: number
+  t: Translate
+  apply: (clips: Edit[]) => void
+}) {
+  const [library, load] = useState(() => readLibrary(localStorage.getItem(key)))
+  const [selected, select] = useState(0)
+  const [name, rename] = useState('')
+  const [message, notify] = useState('')
+  const [undo, remember] = useState<{ before: Edit[]; after: Edit[] }>()
+  const choices = [...starters, ...library]
+  const { look, name: label } = choices[selected]
+  const template = look.graphics?.template
+  const names = {
+    marker: t('Trazo', 'Marker'),
+    impact: t('Impacto', 'Impact'),
+    editorial: 'Editorial',
+  }
+  const captions = {
+    karaoke: 'Karaoke × ' + (look.wordWindow ?? 4),
+    white: t('Blanco', 'White'),
+    gold: t('Oro', 'Gold'),
+    off: t('Sin subtítulos', 'No captions'),
+  }
+  function persist(next: Library, index: number) {
+    try {
+      localStorage.setItem(key, JSON.stringify(next))
+      load(next)
+      select(index)
+      rename('')
+      notify(t('Biblioteca actualizada en este navegador.', 'Library updated in this browser.'))
+    } catch {
+      notify(t('No se pudo guardar en este navegador.', 'Could not save in this browser.'))
+    }
+  }
+  function save() {
+    const title = name.trim()
+    const index = library.findIndex((v) => v.name.toLowerCase() === title.toLowerCase())
+    if (index >= 0 && !confirm(t('¿Reemplazar el estilo ', 'Replace style ') + title + '?')) return
+    const next = [...library]
+    const i = index >= 0 ? index : next.length
+    next[i] = { name: title, look: lookOf(clips[idx]) }
+    persist(next, starters.length + i)
+  }
+  function useStyle(all: boolean) {
+    if (
+      all &&
+      !confirm(
+        t(
+          '¿Aplicar «' + label + '» a los ' + clips.length + ' clips del proyecto?',
+          'Apply “' + label + '” to all ' + clips.length + ' clips in the project?',
+        ),
+      )
+    )
+      return
+    const after = clips.map((c, i) => (all || i === idx ? applyLook(c, look) : c))
+    remember({ before: clips, after })
+    apply(after)
+    notify(
+      all
+        ? t('Aplicado al lote.', 'Applied to batch.')
+        : t('Aplicado al clip.', 'Applied to clip.'),
+    )
+  }
+  return (
+    <section className="style-library">
+      <details>
+        <summary>
+          <Palette />
+          <h3>{t('Mis estilos', 'My styles')}</h3>
+          <ChevronDown />
+        </summary>
+        <div className="library-content">
+          <small>
+            {t(
+              'Combina gancho y subtítulos. Se conservan el texto, el audio, el encuadre y las capas ocultas.',
+              'Combine title and captions. Text, audio, framing and hidden layers stay in place.',
+            )}
+          </small>
+          <div className="row">
+            <select
+              aria-label={t('Estilo visual', 'Visual style')}
+              value={selected}
+              onChange={(e) => {
+                select(+e.target.value)
+                notify('')
+              }}
+            >
+              <optgroup label={t('Sugeridos', 'Suggested')}>
+                {starters.map((v, i) => (
+                  <option key={i} value={i}>
+                    {v.name}
+                  </option>
+                ))}
+              </optgroup>
+              {library.length > 0 && (
+                <optgroup label={t('En este navegador', 'In this browser')}>
+                  {library.map((v, i) => (
+                    <option key={i} value={i + starters.length}>
+                      {v.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+            {selected >= starters.length && (
+              <button
+                aria-label={t('Eliminar estilo', 'Delete style')}
+                onClick={() => {
+                  if (confirm(t('¿Eliminar el estilo ', 'Delete style ') + label + '?'))
+                    persist(
+                      library.filter((_, i) => i + starters.length !== selected),
+                      0,
+                    )
+                }}
+              >
+                <Trash2 />
+              </button>
+            )}
+          </div>
+          <span className="look-detail">
+            <i style={{ background: look.graphics?.color ?? '#ffd664' }} />
+            {look.hookStyle === 'off'
+              ? t('Sin título', 'No title')
+              : template
+                ? names[template]
+                : t('Básico', 'Basic')}{' '}
+            · {captions[look.style]}
+          </span>
+          <div className="choices">
+            <button onClick={() => useStyle(false)}>{t('Aplicar al clip', 'Apply to clip')}</button>
+            {clips.length > 1 && (
+              <button onClick={() => useStyle(true)}>
+                {t('Al lote', 'To batch')} ({clips.length})
+              </button>
+            )}
+          </div>
+          {undo?.after === clips && (
+            <button
+              onClick={() => {
+                apply(undo.before)
+                remember(undefined)
+                notify('')
+              }}
+            >
+              <Undo2 />
+              {t('Deshacer estilo', 'Undo style')}
+            </button>
+          )}
+          <div className="save-look">
+            <label htmlFor="look-name">
+              {t('Guardar el estilo del clip actual', 'Save current clip style')}
+            </label>
+            <div className="row">
+              <input
+                id="look-name"
+                maxLength={48}
+                value={name}
+                placeholder={t('Nombre del estilo', 'Style name')}
+                onChange={(e) => rename(e.target.value)}
+              />
+              <button disabled={!name.trim()} onClick={save}>
+                {t('Guardar', 'Save')}
+              </button>
+            </div>
+          </div>
+          {message && <small role="status">{message}</small>}
+        </div>
+      </details>
+    </section>
+  )
+}

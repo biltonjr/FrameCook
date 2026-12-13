@@ -1,10 +1,9 @@
-import { designs } from '../graphics.ts'
+import { visualFields } from '../looks.ts'
 import { profile } from './batch.ts'
 import { trackID } from './music.ts'
 import { maxMusicDuration } from '../music.ts'
 import { hookSounds } from '../sound.ts'
 import { maxBeats } from '../zoom.ts'
-import { hookMotions, hookStyles } from '../hooks.ts'
 import { overlayId } from './overlay.ts'
 import { validStarts } from '../captions.ts'
 import { DatabaseSync } from 'node:sqlite'
@@ -39,16 +38,7 @@ export const publication = z.object({
   hashtags: z.string().trim().max(600),
 })
 export const edit = z.object({
-  graphics: z
-    .object({
-      template: z.enum(designs),
-      color: z.string().regex(/^#[a-f0-9]{6}$/i),
-      pace: z.number().min(0.6).max(1.6),
-      matchCaptions: z.boolean(),
-      focus: z.number().int().min(0).max(79).optional(),
-    })
-    .strict()
-    .optional(),
+  ...visualFields,
   post: publication.optional(),
   music: musicMix.optional(),
   title: z.string().trim().min(1).max(120),
@@ -57,7 +47,6 @@ export const edit = z.object({
   x: z.number().min(0).max(100),
   overlay: overlayId.optional(),
   captionBand: z.boolean().optional(),
-  wordWindow: z.union([z.literal(1), z.literal(2), z.literal(4)]).optional(),
   zoom: z.number().int().min(100).max(130).optional(),
   zoomBeats: z
     .array(
@@ -76,15 +65,9 @@ export const edit = z.object({
     .max(60)
     .refine((a) => a.every((s, i) => !i || s.at > a[i - 1].at))
     .optional(),
-  style: z.enum(['gold', 'white', 'karaoke', 'off']),
-  position: z.number().min(10).max(45),
   hook: z.string().trim().max(80),
   hookSound: z.enum(hookSounds).optional(),
   hookLevel: z.number().int().min(-36).max(-18).optional(),
-  hookMotion: z.enum(hookMotions).optional(),
-  hookStyle: z.enum(hookStyles).optional(),
-  hookDuration: us.min(500000).max(5000000).optional(),
-  hookTop: z.number().min(3).max(40).optional(),
 })
 export const patch = z
   .object({

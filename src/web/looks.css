@@ -1,0 +1,65 @@
+.style-library details,
+.library-content,
+.style-library label {
+  min-width: 0;
+}
+.style-library summary {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+}
+.style-library summary svg:first-child,
+.look-detail {
+  color: var(--mint);
+}
+.style-library summary svg:last-child {
+  margin-left: auto;
+}
+.style-library details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.library-content {
+  margin-top: 13px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.library-content select {
+  appearance: auto;
+  color: var(--ink);
+  min-width: 0;
+  font-size: 14px;
+}
+.library-content .row {
+  gap: 6px;
+}
+.look-detail {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.look-detail i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.library-content .save-look {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+}
+.library-content .save-look .row {
+  margin-top: 6px;
+}
+.library-content input {
+  min-width: 0;
+}
+.library-content button {
+  font-size: 12px;
+  padding: 9px;
+}
+.library-content small[role='status'] {
+  color: var(--mint);
+}
