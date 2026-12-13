@@ -220,10 +220,19 @@ try {
   assert.equal(await page.locator('.hook').count(), 0)
   await page.locator('header .primary').click()
   await page.locator('.drawer').waitFor()
+  let bootLoads = 0
+  const trackLoad = (req) => {
+    if (req.method() === 'GET' && new URL(req.url()).pathname === '/api/projects/' + originalID)
+      bootLoads++
+  }
+  page.on('request', trackLoad)
   await page.reload()
   await page.locator('.exports').click()
+  await page.locator('.drawer').waitFor()
   const exportLink = page.locator('.links a').first()
   await exportLink.waitFor({ timeout: 60000 })
+  page.off('request', trackLoad)
+  assert.equal(bootLoads, 1)
   const result = await page.request.get(await exportLink.evaluate((a) => a.href))
   assert.equal(result.status(), 200)
   assert.ok((await result.body()).length > 1000)

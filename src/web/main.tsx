@@ -51,9 +51,12 @@ function App() {
   const [online, status] = useState(false)
   const [stale, conflict] = useState(false)
   const file = useRef<HTMLInputElement>(null)
+  const booting = useRef(false)
+  const jobsSeq = useRef(0)
   const active = useRef({ p, dirty, busy })
   active.current = { p, dirty, busy }
   function show(project: Project, index = 0) {
+    active.current = { ...active.current, p: project, dirty: false }
     load(project)
     choose(Math.min(index, project.clips.length - 1))
     mark(false)
@@ -62,15 +65,33 @@ function App() {
     warn('')
     localStorage.setItem('last', project.id)
   }
+  const loadJobs = useCallback(async () => {
+    const seq = ++jobsSeq.current
+    const current: Job[] = await api('jobs')
+    if (seq === jobsSeq.current) queue(current)
+  }, [])
   const refresh = useCallback(async (id?: string) => {
+    if (!id) {
+      if (booting.current) return
+      booting.current = true
+      try {
+        const all: Summary[] = await api('projects')
+        list(all)
+        const next = all.find((x) => x.id === localStorage.getItem('last')) ?? all[0]
+        if (next && !active.current.p) {
+          const loaded: Project = await api('projects/' + next.id)
+          if (!active.current.p) show(loaded)
+        }
+        init(true)
+      } finally {
+        booting.current = false
+      }
+      return
+    }
     const all: Summary[] = await api('projects')
     list(all)
     const state = active.current
-    if (!id) {
-      const next = all.find((x) => x.id === localStorage.getItem('last')) ?? all[0]
-      if (next && !state.p) show(await api('projects/' + next.id))
-      init(true)
-    } else if (
+    if (
       state.p?.id === id &&
       !state.busy &&
       all.some((x) => x.id === id && x.version > state.p!.version)
@@ -89,19 +110,21 @@ function App() {
     const events = new EventSource('/api/events')
     events.onopen = () => {
       status(true)
-      refresh(active.current.p?.id).catch(() => warn('OFFLINE'))
+      loadJobs().catch(() => status(false))
+      if (active.current.p?.id) refresh(active.current.p.id).catch(() => warn('OFFLINE'))
+      else if (!booting.current) refresh().catch(() => warn('OFFLINE'))
     }
     events.onerror = () => status(false)
     events.onmessage = async (e) => {
       try {
-        if (e.data === 'jobs') queue(await api('jobs'))
+        if (e.data === 'jobs') await loadJobs()
         else await refresh(e.data.split(' ')[1])
       } catch {
         status(false)
       }
     }
     return () => events.close()
-  }, [refresh])
+  }, [refresh, loadJobs])
   useEffect(() => {
     document.documentElement.lang = lang
     localStorage.setItem('lang', lang)
@@ -299,7 +322,10 @@ function App() {
             <button
               className="exports"
               title={t('Exportaciones', 'Exports')}
-              onClick={() => open('exports')}
+              onClick={() => {
+                open('exports')
+                loadJobs().catch(() => {})
+              }}
             >
               <ListVideo />
               {count > 0 && count}
@@ -314,7 +340,7 @@ function App() {
                     version: saved.version,
                     index: idx,
                   })
-                  queue(await api('jobs'))
+                  await loadJobs()
                   open('exports')
                 })
               }
