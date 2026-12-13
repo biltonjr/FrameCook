@@ -475,6 +475,16 @@ function App() {
                       {t('Aquí aparecerán los videos exportados.', 'Exports will appear here.')}
                     </p>
                   )}
+                  {jobs.some((j) => j.status === 'failed') && (
+                    <button
+                      className="new resume-jobs"
+                      disabled={busy}
+                      onClick={() => run(async () => void (await api('jobs/resume', 'POST', {})))}
+                    >
+                      <RefreshCw />
+                      {t('Reanudar exportaciones fallidas', 'Resume failed exports')}
+                    </button>
+                  )}
                   {jobs.map((j) => (
                     <article className="job" key={j.id}>
                       <div className="row">
@@ -492,6 +502,19 @@ function App() {
                             </a>
                           ))}
                           <small>{j.encoder}</small>
+                          {j.metrics && (
+                            <small>
+                              {(j.metrics.elapsedMs / 1000).toFixed(1)} s
+                              {j.metrics.totalSegments
+                                ? ' · ' +
+                                  j.metrics.cachedSegments +
+                                  '/' +
+                                  j.metrics.totalSegments +
+                                  ' ' +
+                                  t('caché', 'cached')
+                                : ''}
+                            </small>
+                          )}
                           {j.motion && (
                             <small>
                               {j.motion === 'cached' ? t('Caché', 'Cached') : 'Remotion'}

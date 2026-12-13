@@ -91,6 +91,40 @@ export function Editor({
     region?: 'top' | 'bottom' | 'both' | null
     error?: boolean
   }>({})
+  const [proxy, setProxy] = useState<{ ready: boolean; active: boolean; busy: boolean }>({
+    ready: false,
+    active: false,
+    busy: false,
+  })
+  useEffect(() => {
+    let live = true
+    setProxy({ ready: false, active: false, busy: false })
+    fetch('/api/projects/' + p.id + '/proxy')
+      .then((r) => (r.ok ? r.json() : { ready: false }))
+      .then((d) => {
+        if (live && d.ready) setProxy({ ready: true, active: false, busy: false })
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [p.id])
+  async function toggleProxy() {
+    if (proxy.busy) return
+    if (proxy.ready) {
+      setProxy((old) => ({ ...old, active: !old.active }))
+      return
+    }
+    setProxy((old) => ({ ...old, busy: true }))
+    try {
+      const res = await fetch('/api/projects/' + p.id + '/proxy', { method: 'POST' })
+      if (!res.ok) throw Error('PROXY_FAILED')
+      setProxy({ ready: true, active: true, busy: false })
+    } catch {
+      setProxy((old) => ({ ...old, busy: false }))
+    }
+  }
+  const videoSrc = '/api/projects/' + p.id + (proxy.active ? '/proxy/video' : '/video')
   const vid = useRef<HTMLVideoElement>(null)
   const auxVid = useRef<HTMLVideoElement>(null)
   const { edit: playback, marks } = useMemo(() => direct(clip, p.cues), [clip, p.cues])
@@ -612,6 +646,18 @@ export function Editor({
               <ChevronDown />
             </div>
             <button
+              className={'proxy-toggle' + (proxy.active ? ' chosen' : '')}
+              aria-pressed={proxy.active}
+              disabled={proxy.busy}
+              title={t(
+                'Proxy 480p solo para editar rápido en portátil (la exportación usa el original)',
+                '480p edit proxy for smooth laptop playback (export always uses the original)',
+              )}
+              onClick={() => void toggleProxy()}
+            >
+              {proxy.busy ? t('Proxy…', 'Proxy…') : proxy.active ? 'Proxy 480p' : 'Proxy'}
+            </button>
+            <button
               title={t('Nuevo clip desde aquí', 'New clip from playhead')}
               onClick={() => {
                 const start = Math.min(at, p.duration - 500000)
@@ -664,7 +710,7 @@ export function Editor({
                   <video
                     ref={auxVid}
                     className="bg-blur"
-                    src={'/api/projects/' + p.id + '/video'}
+                    src={videoSrc}
                     playsInline
                     muted
                     aria-hidden="true"
@@ -672,12 +718,12 @@ export function Editor({
                 )}
                 <video
                   ref={vid}
-                  src={'/api/projects/' + p.id + '/video'}
+                  src={videoSrc}
                   playsInline
                   muted={muted}
                   onClick={toggle}
                   onError={() => fail(true)}
-                  onLoadedMetadata={() => seek(segs[0].start)}
+                  onLoadedMetadata={() => seek(inClip(clip, at) ? at : segs[0].start)}
                   onPlay={() => play(true)}
                   onPause={() => play(false)}
                   style={videoStyle}
@@ -686,7 +732,7 @@ export function Editor({
                   <video
                     ref={auxVid}
                     className="split-bottom"
-                    src={'/api/projects/' + p.id + '/video'}
+                    src={videoSrc}
                     playsInline
                     muted
                     aria-hidden="true"
@@ -699,7 +745,7 @@ export function Editor({
                     muted
                     playsInline
                     preload="auto"
-                    src={'/api/projects/' + p.id + '/video#t=' + (clip.holdAt - 1000) / SECOND}
+                    src={videoSrc + '#t=' + (clip.holdAt - 1000) / SECOND}
                     style={{
                       ...videoStyle,
                       visibility:

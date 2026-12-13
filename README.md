@@ -255,7 +255,7 @@ npm run --silent fc -- audit JOB_ID
 
 ## Local storage
 
-The default library is `.framecook/` inside this directory. Back up the entire directory with the service stopped. This single-user service binds to loopback and has no login. Keep it private. Avoid running multiple servers against one library.
+The default library is `.framecook/` inside this directory. Back up the entire directory with the service stopped. This single-user service binds to loopback and has no login. Keep it private. Avoid running multiple servers against one library. For smoother editing on laptops, click **Proxy** in Studio (or run `npm run --silent fc -- proxy ID`) to build a 480p faststart edit proxy under `.framecook/proxies/` without touching the original file; final exports always read the original source and cache unchanged multi-segment fragments under `.framecook/cache/segments/`. After an interruption, restarting the service resumes waiting jobs automatically, and `npm run --silent fc -- resume [ID]` (or **Resume failed exports** in the Exports drawer) requeues failed jobs without duplicating finished cuts.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |

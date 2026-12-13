@@ -535,6 +535,13 @@ try {
   await overlayBatch.getByRole('button', { name: 'Save outcome' }).click()
   await overlayBatch.locator('.outcome-row').first().waitFor()
   assert.ok(await overlayBatch.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await overlayPage.keyboard.press('Escape')
+  // Laptop edit proxy toggle in clipbar.
+  await overlayPage.locator('.proxy-toggle').click()
+  await overlayPage.waitForFunction(
+    () => document.querySelector('.proxy-toggle')?.getAttribute('aria-pressed') === 'true',
+  )
+  await overlayPage.locator('.proxy-toggle').click()
   await overlayPage.close()
   assert.deepEqual(errors, [])
   console.log(

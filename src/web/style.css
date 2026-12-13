@@ -562,6 +562,13 @@ textarea {
   justify-content: center;
   flex-shrink: 0;
 }
+.proxy-toggle {
+  border: 1px solid var(--line);
+  padding: 5px 8px;
+  font-size: 11px;
+  color: var(--ink);
+  white-space: nowrap;
+}
 .clipbar > svg {
   color: var(--dim);
 }
