@@ -182,7 +182,33 @@ try {
   assert.equal(result.status(), 200)
   assert.ok((await result.body()).length > 1000)
   await page.keyboard.press('Escape')
+  const batch = page.locator('.batch')
+  await page.locator('.batch-open').click()
+  await batch.locator('summary').click()
+  await batch.getByLabel('Campaña', { exact: true }).fill('Sample')
+  await batch.getByLabel('Marca', { exact: true }).check()
+  await batch.getByRole('button', { name: 'Guardar perfil' }).click()
+  await batch.getByText('Revisar marca').first().waitFor()
+  await page.waitForFunction(() => document.querySelector('.batch video')?.readyState >= 1)
+  assert.equal(
+    await batch.locator('video').evaluate((v) => getComputedStyle(v).objectFit),
+    'contain',
+  )
+  await batch.locator('.watch select').selectOption('changes')
+  await batch.locator('.watch textarea').fill('Check the mark')
+  await batch.getByRole('button', { name: 'Guardar revisión' }).click()
+  await batch.getByText('Revisión guardada').waitFor()
+  await batch.locator('.cut.current input').check()
+  await batch.locator('.enqueue').click()
+  await batch.getByText('Ver progreso en Exportaciones.').waitFor()
+  await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 390, height: 820 })
+  await page.locator('.batch-open').click()
+  await batch.locator('.watch textarea').waitFor()
+  assert.equal(await batch.locator('.watch textarea').inputValue(), 'Check the mark')
+  await batch.locator('summary').click()
+  assert(await batch.evaluate((v) => v.scrollWidth <= v.clientWidth))
+  await page.keyboard.press('Escape')
   await page.locator('.lang').click()
   await page.getByText('Transcript', { exact: true }).waitFor()
   await style('Card').click()
@@ -200,7 +226,9 @@ try {
   assert.equal(await page.locator('.phrase').nth(1).textContent(), 'Una frase corregida')
   assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true)
   assert.deepEqual(errors, [])
-  console.log('Passed import, correction, playback, background export, download and mobile layout.')
+  console.log(
+    'Passed import, correction, playback, music, background export, campaign review, download and mobile layout.',
+  )
 } finally {
   await browser?.close()
   if (server.exitCode === null) {

@@ -1,0 +1,193 @@
+.batch {
+  margin: 0 0 0 auto;
+  height: 100dvh;
+  max-height: 100dvh;
+  max-width: 100%;
+  width: min(820px, 100vw);
+  border: 0;
+  border-left: 1px solid var(--line);
+  padding: 22px;
+  background: var(--panel);
+  color: var(--ink);
+  overscroll-behavior: contain;
+}
+.batch::backdrop {
+  background: #05070bbb;
+}
+.batch h2 {
+  font-size: 21px;
+  margin: 0;
+}
+.batch .spacer-close,
+.batch .enqueue {
+  margin-left: auto;
+}
+.batch .enqueue,
+.batch [role='status'] {
+  color: var(--mint);
+}
+.batch [role='status']:not(:empty) {
+  position: sticky;
+  bottom: 0;
+  background: #16191e;
+  padding: 10px;
+  border-radius: 8px;
+}
+.batch [role='alert'],
+.batch strong {
+  color: var(--gold);
+}
+.batch-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 24px;
+  margin-top: 12px;
+}
+.batch .brief {
+  background: #15171c;
+  padding: 12px 16px;
+  border-radius: 9px;
+  margin-top: 14px;
+}
+.batch summary {
+  color: var(--mint);
+  cursor: pointer;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.batch summary small {
+  margin-left: 6px;
+}
+.batch .brief[open] + .brief-notes {
+  display: none;
+}
+.batch .brief-notes {
+  margin-top: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.batch form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  margin-top: 14px;
+}
+.batch form .row {
+  flex-wrap: wrap;
+  gap: 13px;
+}
+.batch .wide {
+  grid-column: 1/-1;
+}
+.batch select {
+  appearance: auto;
+  background: #262930;
+  border: 1px solid var(--line);
+  padding: 9px;
+  border-radius: 7px;
+  color: var(--ink);
+}
+.batch label select {
+  margin-top: 8px;
+}
+.batch .row label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.batch input[type='checkbox'] {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--mint);
+  cursor: pointer;
+}
+.batch .cuts {
+  max-height: 56dvh;
+  overflow: auto;
+  margin: 8px 0 13px;
+}
+.cut {
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-top-color: var(--line);
+}
+.cut.current {
+  background: #73d9ce0d;
+  border-radius: 9px;
+  border-color: #73d9ce77;
+}
+.cut button {
+  display: grid;
+  flex: 1;
+  gap: 5px;
+  justify-content: stretch;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.cut small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cut small svg {
+  color: var(--mint);
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+.cut strong {
+  font-size: 12px;
+}
+.batch .watch {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+}
+.batch video {
+  object-fit: contain;
+  height: auto;
+  align-self: center;
+  max-width: 24.75dvh;
+  flex-shrink: 0;
+  max-height: 44dvh;
+  width: 100%;
+  aspect-ratio: 9/16;
+  border-radius: 9px;
+  background: #101217;
+}
+.batch textarea {
+  resize: vertical;
+}
+@media (max-width: 1100px) {
+  .batch-open span {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  .batch {
+    padding: 14px;
+  }
+  .batch-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .batch .cuts {
+    max-height: 29dvh;
+  }
+  .batch .brief {
+    padding: 11px;
+  }
+  .batch label {
+    min-width: 0;
+  }
+  .batch input[type='date'] {
+    min-width: 0;
+  }
+  header .batch-open,
+  header .save {
+    padding: 6px;
+  }
+}

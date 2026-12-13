@@ -11,12 +11,14 @@ import {
   ChevronDown,
   Video,
   ListVideo,
+  ClipboardList,
   LoaderCircle,
   Film,
   RefreshCw,
 } from 'lucide-react'
 import type { Job, Project, Summary } from '../model.ts'
 import { clock } from '../time.ts'
+import { Batch } from './batch.tsx'
 import { Editor } from './editor.tsx'
 import '@fontsource-variable/manrope'
 import '@fontsource/ibm-plex-mono/latin-500.css'
@@ -234,6 +236,25 @@ function App() {
         {p && (
           <>
             <button
+              className="batch-open"
+              disabled={busy || !online}
+              title={
+                dirty
+                  ? t('Guardar y revisar lote', 'Save and review batch')
+                  : t('Campaña y lote', 'Campaign and batch')
+              }
+              onClick={() =>
+                run(async () => {
+                  document.querySelector<HTMLVideoElement>('.monitor video')?.pause()
+                  await save()
+                  open('batch')
+                })
+              }
+            >
+              <ClipboardList />
+              <span>{t('Lote', 'Batch')}</span>
+            </button>
+            <button
               className="save"
               title={dirty ? t('Guardar', 'Save') : t('Guardado', 'Saved')}
               disabled={!dirty || busy}
@@ -350,84 +371,104 @@ function App() {
           </main>
         )
       )}
-      {panel && (
-        <div className="overlay" onClick={() => open('')}>
-          <section
-            className="drawer"
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="row">
-              <h2>
-                {panel === 'projects' ? t('Proyectos', 'Projects') : t('Exportaciones', 'Exports')}
-              </h2>
-              <button onClick={() => open('')}>
-                <X />
-              </button>
-            </div>
-            {panel === 'projects' ? (
-              <>
-                <button className="new" onClick={() => file.current?.click()} disabled={busy}>
-                  <Plus />
-                  {t('Importar video', 'Import video')}
+      {panel === 'batch' && p ? (
+        <Batch
+          key={p.id + p.version}
+          {...{ p, t, jobs, api }}
+          index={idx}
+          close={(i) => {
+            if (i !== undefined) choose(i)
+            open('')
+          }}
+          reload={(result, i) => {
+            show(result, i)
+            open('batch')
+          }}
+        />
+      ) : (
+        panel && (
+          <div className="overlay" onClick={() => open('')}>
+            <section
+              className="drawer"
+              role="dialog"
+              aria-modal="true"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="row">
+                <h2>
+                  {panel === 'projects'
+                    ? t('Proyectos', 'Projects')
+                    : t('Exportaciones', 'Exports')}
+                </h2>
+                <button onClick={() => open('')}>
+                  <X />
                 </button>
-                {projects.map((item) => (
-                  <button
-                    key={item.id}
-                    className="item"
-                    onClick={() => {
-                      if (discard()) run(async () => show(await api('projects/' + item.id)))
-                    }}
-                  >
-                    <Video />
-                    {item.name}
-                    <small>{clock(item.duration)}</small>
+              </div>
+              {panel === 'projects' ? (
+                <>
+                  <button className="new" onClick={() => file.current?.click()} disabled={busy}>
+                    <Plus />
+                    {t('Importar video', 'Import video')}
                   </button>
-                ))}
-              </>
-            ) : (
-              <>
-                {!jobs.length && (
-                  <p>{t('Aquí aparecerán los videos exportados.', 'Exports will appear here.')}</p>
-                )}
-                {jobs.map((j) => (
-                  <article className="job" key={j.id}>
-                    <div className="row">
-                      <Film />
-                      <strong>{j.label}</strong>
-                      <small>v{j.version}</small>
-                    </div>
-                    <small>{projects.find((a) => a.id === j.project)?.name}</small>
-                    {j.status === 'done' ? (
-                      <div className="links">
-                        {['mp4', 'srt', 'ass'].map((ext) => (
-                          <a key={ext} href={'/api/jobs/' + j.id + '/clip.' + ext} download>
-                            <ArrowDownToLine />
-                            {ext.toUpperCase()}
-                          </a>
-                        ))}
-                        <small>{j.encoder}</small>
-                      </div>
-                    ) : j.status === 'failed' ? (
-                      <p>
-                        {t(
-                          'Error de exportación. Revisa FFmpeg y vuelve a intentarlo.',
-                          'Export failed. Check FFmpeg and try again.',
-                        )}
-                      </p>
-                    ) : (
+                  {projects.map((item) => (
+                    <button
+                      key={item.id}
+                      className="item"
+                      onClick={() => {
+                        if (discard()) run(async () => show(await api('projects/' + item.id)))
+                      }}
+                    >
+                      <Video />
+                      {item.name}
+                      <small>{clock(item.duration)}</small>
+                    </button>
+                  ))}
+                </>
+              ) : (
+                <>
+                  {!jobs.length && (
+                    <p>
+                      {t('Aquí aparecerán los videos exportados.', 'Exports will appear here.')}
+                    </p>
+                  )}
+                  {jobs.map((j) => (
+                    <article className="job" key={j.id}>
                       <div className="row">
-                        <progress value={j.progress} max={100} />
-                        {j.status === 'waiting' ? t('En cola', 'Queued') : j.progress + '%'}
+                        <Film />
+                        <strong>{j.label}</strong>
+                        <small>v{j.version}</small>
                       </div>
-                    )}
-                  </article>
-                ))}
-              </>
-            )}
-          </section>
-        </div>
+                      <small>{projects.find((a) => a.id === j.project)?.name}</small>
+                      {j.status === 'done' ? (
+                        <div className="links">
+                          {['mp4', 'srt', 'ass'].map((ext) => (
+                            <a key={ext} href={'/api/jobs/' + j.id + '/clip.' + ext} download>
+                              <ArrowDownToLine />
+                              {ext.toUpperCase()}
+                            </a>
+                          ))}
+                          <small>{j.encoder}</small>
+                        </div>
+                      ) : j.status === 'failed' ? (
+                        <p>
+                          {t(
+                            'Error de exportación. Revisa FFmpeg y vuelve a intentarlo.',
+                            'Export failed. Check FFmpeg and try again.',
+                          )}
+                        </p>
+                      ) : (
+                        <div className="row">
+                          <progress value={j.progress} max={100} />
+                          {j.status === 'waiting' ? t('En cola', 'Queued') : j.progress + '%'}
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </>
+              )}
+            </section>
+          </div>
+        )
       )}
     </div>
   )

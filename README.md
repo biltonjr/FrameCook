@@ -116,6 +116,8 @@ Use the directory returned by `audio`. It contains a manifest and mono MP3 files
 
 ## Campaigns and batch review
 
+In Studio, **Batch** saves outstanding clip edits and opens a list with a player. Expand the campaign name to set the rules. Saving a profile creates a project revision. A matching mood suggests a track in the editor. Use the checkboxes to queue exports, or **Edit clip** to correct a single cut. Select a decision, enter notes and click **Save review** before leaving the panel. Each save adds the time this clip was selected with the tab visible. The summary shows the total for kept clips.
+
 Use `npm run --silent fc -- profiles` to list the most recent private profile per name across current projects. Save a profile with `edit` under `campaign` or detach it with `null`. A project stores a copy. Editing it leaves other projects alone.
 
 ```json

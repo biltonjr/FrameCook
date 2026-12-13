@@ -12,6 +12,7 @@ import {
   type Track,
   type Mood,
 } from '../music.ts'
+import { recommendation } from '../campaign.ts'
 import { SECOND, clock } from '../time.ts'
 import type { Edit, Project } from '../model.ts'
 import type { Translate } from './timeline.tsx'
@@ -44,6 +45,7 @@ export function MusicPanel({
   const [activity, setActivity] = useState<Window[]>([])
   const m = clip.music
   const length = clip.end - clip.start
+  const suggested = recommendation(p.campaign, tracks)
   const chosen = tracks.find((v) => v.id === m?.track)
   const names = {
     neutral: t('Neutra', 'Neutral'),
@@ -92,11 +94,14 @@ export function MusicPanel({
       frame = 0,
       stopped = false
     const pause = () => {
+      cancelAnimationFrame(frame)
       waiting = true
       bed.pause()
     }
     const resume = () => {
       waiting = false
+      cancelAnimationFrame(frame)
+      tick()
     }
     const tick = () => {
       if (!ready || !m || waiting || v.paused || v.seeking || v.ended) bed.pause()
@@ -117,7 +122,7 @@ export function MusicPanel({
             })
         }
       }
-      if (ready) frame = requestAnimationFrame(tick)
+      if (ready && !waiting && !v.paused && !v.ended) frame = requestAnimationFrame(tick)
     }
     v.addEventListener('waiting', pause)
     v.addEventListener('playing', resume)
@@ -213,6 +218,11 @@ export function MusicPanel({
           </option>
         ))}
       </select>
+      {suggested && suggested.id !== chosen?.id && (
+        <button onClick={() => change({ music: mixFor(suggested) })}>
+          {t('Sugerencia de campaña', 'Campaign suggestion')} · {suggested.name}
+        </button>
+      )}
       {m && chosen && (
         <>
           <div className="choices">
