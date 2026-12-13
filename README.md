@@ -4,6 +4,8 @@ A local editor for turning interviews into vertical clips. Find a line in a tran
 
 **Early preview** · Spanish and English interface · Tested on Linux
 
+See the [roadmap](docs/roadmap.md) for the next editing and automation milestones.
+
 ## Run locally
 
 Use Node.js 24 or newer, npm and a browser that plays your source files. Install FFmpeg and FFprobe on your PATH. The media pipeline uses libass, libx264, AAC, libmp3lame and the DejaVu Sans font. On Ubuntu, install `ffmpeg` and `fonts-dejavu-core`.
