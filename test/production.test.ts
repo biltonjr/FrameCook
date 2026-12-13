@@ -1,11 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { mkdtemp, writeFile, stat, rm, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Store } from '../src/server/store.ts'
 import { produce, scout } from '../src/server/production.ts'
-import { moments } from '../src/moments.ts'
+import { moments, scoutReport } from '../src/moments.ts'
+import { scanMediaSignals } from '../src/server/media.ts'
 import type { Project } from '../src/model.ts'
 
 const campaign = {
@@ -45,25 +47,79 @@ const p: Project = {
     ...(!i ? { wordStarts: text.split(' ').map((_, n) => n * 600000) } : {}),
   })),
 }
-test('scouting respects marked sentence edges, focus, duration, repeats and saved ranges', () => {
-  const result = scout(p, { version: 1, focus: 'dificiles', limit: 3 })
+test('scouting respects marked sentence edges, focus, duration, repeats and saved ranges', async () => {
+  const result = await scout(p, { version: 1, focus: 'dificiles', limit: 3 })
   assert.equal(result.moments.length, 1)
   const first = result.moments[0]
   assert.equal(first.start, 600000)
   assert.equal(first.before, 'Intro.')
   assert(first.text.startsWith('¿Por qué'))
+  assert.ok(first.payoff.length > 0)
   assert.deepEqual(first.overlaps, [0])
   assert.equal(moments(p, 3, 'dificiles', true).length, 0)
   const picks = moments(p, 8, '', true)
   assert.equal(picks.length, 1)
   assert(!picks[0].text.includes('Sponsor'))
   assert(picks.every((v) => v.end - v.start <= 12e6 && v.end - v.start >= 5e6))
-  assert.throws(() => scout(p, { version: 2 }), /CONFLICT/)
-  assert.throws(() => scout({ ...p, cues: [] }, { version: 1 }), /EMPTY_TRANSCRIPT/)
+  await assert.rejects(scout(p, { version: 2 }), /CONFLICT/)
+  await assert.rejects(scout({ ...p, cues: [] }, { version: 1 }), /EMPTY_TRANSCRIPT/)
   assert.deepEqual(
     moments({ ...p, campaign: { ...campaign, minSeconds: 61, maxSeconds: 120 } }),
     [],
   )
+  // Multimodal signals enrich candidates and record rejected duplicate ideas.
+  const report = scoutReport(p, 8, '', false, {
+    cuts: [20e6, 25e6],
+    visual: [{ start: 19e6, end: 29e6, score: 24 }],
+    audio: [{ start: 20e6, end: 28e6, peak: 85 }],
+  })
+  const visualMoment = report.moments.find((m) => m.start >= 18e6 && m.end <= 30e6)
+  assert.ok(visualMoment?.signals.includes('scene_cut'))
+  assert.ok(visualMoment?.signals.includes('visual_activity'))
+  assert.ok(visualMoment?.signals.includes('audio_peak'))
+  assert.ok(report.rejectedDuplicates.some((d) => d.reason === 'DUPLICATE_IDEA'))
+})
+
+test('scanMediaSignals extracts scene cuts, motion and audio energy from synthetic media', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'fc-signals-'))
+  try {
+    const file = join(dir, 'media.mp4')
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=black:s=160x90:r=10:d=2',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=white:s=160x90:r=10:d=2',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:duration=4',
+      '-filter_complex',
+      '[0:v][1:v]concat=n=2:v=1:a=0[v]',
+      '-map',
+      '[v]',
+      '-map',
+      '2:a',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      file,
+    ])
+    const signals = await scanMediaSignals(file, 4e6)
+    assert.ok(signals.cuts.length >= 1)
+    assert.ok(signals.visual.length >= 1)
+    assert.ok(signals.audio.length >= 1)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 test('produce creates an independent project on the same immutable source and queues exactly its cuts', async () => {
   const store = new Store(':memory:')

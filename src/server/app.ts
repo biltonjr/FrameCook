@@ -240,9 +240,10 @@ export function application(home: string, port: number) {
     signal('project ' + result.id)
     res.status(201).json(result)
   })
-  app.post('/api/projects/:id/scout', (req, res) =>
-    res.json(scout(store.read(req.params.id), req.body)),
-  )
+  app.post('/api/projects/:id/scout', async (req, res) => {
+    const p = store.read(req.params.id)
+    res.json(await scout(p, req.body, source(p.id)))
+  })
   app.post('/api/projects/:id/produce', async (req, res) => {
     const result = await produce(store, root, req.params.id, req.body)
     signal('project ' + result.id)

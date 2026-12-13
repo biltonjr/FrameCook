@@ -126,7 +126,8 @@ async function main() {
     return request(path + '/scout', 'POST', {
       version: p.version,
       limit: arg ? Number(arg) : undefined,
-      focus: extra,
+      focus: extra === '--multimodal' ? undefined : extra,
+      multimodal: extra === '--multimodal' || process.argv[6] === '--multimodal',
     })
   if (op === 'context') {
     const first = Number(arg ?? 0),

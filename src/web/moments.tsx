@@ -44,6 +44,9 @@ export function Moments({
     pause: t('Tras una pausa', 'After a pause'),
     topic: t('Tema', 'Topic'),
     estimate: t('Revisar límites', 'Check boundaries'),
+    scene_cut: t('Cambio de plano', 'Scene cut'),
+    visual_activity: t('Actividad visual', 'Visual motion'),
+    audio_peak: t('Energía de audio', 'Audio energy'),
   }
   function patch(i: number, next: Partial<Draft>) {
     set((old) => old?.map((v, k) => (k === i ? { ...v, ...next } : v)))

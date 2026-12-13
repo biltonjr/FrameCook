@@ -4,7 +4,8 @@ import { link, rm } from 'node:fs/promises'
 import { z } from 'zod'
 import { direct } from '../direction.ts'
 import { verifiedInsert } from './cutaways.ts'
-import { moments } from '../moments.ts'
+import { scoutReport } from '../moments.ts'
+import { scanMediaSignals } from './media.ts'
 import { within } from '../captions.ts'
 import type { Project, Edit } from '../model.ts'
 import { profile } from './batch.ts'
@@ -22,6 +23,7 @@ const options = z
     limit: z.number().int().min(1).max(20).default(8),
     focus: z.string().trim().max(100).default(''),
     exclude: z.boolean().default(false),
+    multimodal: z.boolean().default(false),
   })
   .strict()
 const plan = z
@@ -61,16 +63,21 @@ export async function directDraft(store: Store, home: string, source: string, ra
   return produce(store, home, source, { name: data.name, version: data.version, clips: data.clips })
 }
 
-export function scout(p: Project, raw: unknown) {
+export async function scout(p: Project, raw: unknown, sourcePath?: string) {
   const data = options.parse(raw)
   if (data.version !== p.version) throw Error('CONFLICT')
   if (!p.cues.length) throw Error('EMPTY_TRANSCRIPT')
+  const media =
+    data.multimodal && sourcePath ? await scanMediaSignals(sourcePath, p.duration) : undefined
+  const report = scoutReport(p, data.limit, data.focus, data.exclude, media)
   return {
     version: p.version,
     source: p.id,
     timebase: 'source microseconds',
     campaign: p.campaign,
-    moments: moments(p, data.limit, data.focus, data.exclude),
+    multimodal: !!media,
+    moments: report.moments,
+    rejectedDuplicates: report.rejectedDuplicates,
   }
 }
 function validateRanges(p: Project, clips: Edit[]) {

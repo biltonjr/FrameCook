@@ -1,17 +1,43 @@
 import type { Project } from './model.ts'
 import { SECOND } from './time.ts'
 
-export type Signal = 'question' | 'example' | 'contrast' | 'pause' | 'topic' | 'estimate'
+export type Signal =
+  | 'question'
+  | 'example'
+  | 'contrast'
+  | 'pause'
+  | 'topic'
+  | 'estimate'
+  | 'scene_cut'
+  | 'visual_activity'
+  | 'audio_peak'
+
+export interface MediaSignals {
+  cuts: number[]
+  visual: { start: number; end: number; score: number }[]
+  audio: { start: number; end: number; peak: number }[]
+}
+
 export type Moment = {
   start: number
   end: number
   first: number
   last: number
   text: string
+  payoff: string
+  takeaway: string
   before: string
   after: string
   signals: Signal[]
   overlaps: number[]
+  media?: { cuts: number; visualPeak: number; audioPeak: number }
+}
+export type RejectedDuplicate = {
+  start: number
+  end: number
+  payoff: string
+  reason: 'DUPLICATE_IDEA'
+  duplicateOf: number
 }
 type Unit = {
   first: number
@@ -29,11 +55,16 @@ const clean = (s: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
+const stopWords = new Set(
+  'sobre porque donde cuando desde hasta entre mientras entonces tambien siempre nunca todos todas estas estos estan tiene tienen puede pueden hacer forma parte cosas mucho mucha ahora despues antes about where which there their these those would could should because really going think'.split(
+    ' ',
+  ),
+)
 const keywords = (s: string) =>
   new Set(
     clean(s)
       .split(' ')
-      .filter((v) => v.length > 4),
+      .filter((v) => v.length > 4 && !stopWords.has(v)),
   )
 const intersects = (a: { start: number; end: number }, b: { start: number; end: number }) =>
   a.start < b.end && a.end > b.start
@@ -70,11 +101,23 @@ function repeated(a: Set<string>, b: Set<string>) {
   if (!a.size || !b.size) return false
   let common = 0
   for (const word of a) if (b.has(word)) common++
-  return common / Math.min(a.size, b.size) > 0.72
+  return common / Math.min(a.size, b.size) >= 0.55
 }
 
-// Rank audition points using observable language and timing, never predicted views.
-export function moments(p: Project, limit = 8, focus = '', exclude = false): Moment[] {
+function extractPayoff(parts: Unit[]) {
+  const last = parts.at(-1)?.text.trim() ?? ''
+  const sentences = last.split(/(?<=[.!?…])\s+/).filter(Boolean)
+  return sentences.at(-1) ?? last
+}
+
+// Rank audition points using observable language, timing and optional media activity, never predicted views.
+export function scoutReport(
+  p: Project,
+  limit = 8,
+  focus = '',
+  exclude = false,
+  media?: MediaSignals,
+): { moments: Moment[]; rejectedDuplicates: RejectedDuplicate[] } {
   const units = phrases(p)
   const max = Math.min(60, p.campaign?.maxSeconds ?? 48) * SECOND
   const min = Math.max(0.5, p.campaign?.minSeconds ?? Math.min(16, max / SECOND)) * SECOND
@@ -83,7 +126,13 @@ export function moments(p: Project, limit = 8, focus = '', exclude = false): Mom
   const normalized = units.map((u) => clean(u.text))
   const ad =
     /\b(suscribete|patrocinador|sponsor|subscribe|codigo de descuento|en la descripcion|hasta el proximo|gracias por venir|thank you for watching|nos vemos en el siguiente)\b/
-  const pool: { score: number; a: number; b: number; signals: Signal[] }[] = []
+  const pool: {
+    score: number
+    a: number
+    b: number
+    signals: Signal[]
+    mediaSummary?: { cuts: number; visualPeak: number; audioPeak: number }
+  }[] = []
   for (const [a, u] of units.entries()) {
     const prev = units[a - 1]
     const pause = prev && u.start - prev.end >= 420000
@@ -126,6 +175,39 @@ export function moments(p: Project, limit = 8, focus = '', exclude = false): Mom
         signals.push('contrast')
         score += 2
       }
+      let mediaSummary: { cuts: number; visualPeak: number; audioPeak: number } | undefined
+      if (media) {
+        const cuts = media.cuts.filter((t) => t > u.start && t < v.end).length
+        const visualPeak = Math.max(
+          0,
+          ...media.visual
+            .filter((w) => intersects({ start: u.start, end: v.end }, w))
+            .map((w) => w.score),
+        )
+        const audioPeak = Math.max(
+          0,
+          ...media.audio
+            .filter((w) => intersects({ start: u.start, end: v.end }, w))
+            .map((w) => w.peak),
+        )
+        mediaSummary = {
+          cuts,
+          visualPeak: Number(visualPeak.toFixed(1)),
+          audioPeak: Number(audioPeak.toFixed(1)),
+        }
+        if (cuts > 0) {
+          signals.push('scene_cut')
+          score += Math.min(1.5, cuts * 0.5)
+        }
+        if (visualPeak >= 12) {
+          signals.push('visual_activity')
+          score += 1.2
+        }
+        if (audioPeak >= 70) {
+          signals.push('audio_peak')
+          score += 1
+        }
+      }
       if (soft || !v.closed) signals.push('estimate')
       if (soft) score -= 3
       if (!v.closed) score -= 3
@@ -140,37 +222,69 @@ export function moments(p: Project, limit = 8, focus = '', exclude = false): Mom
         score += 2
       if (score > best) {
         best = score
-        choice = { score, a, b, signals }
+        choice = { score, a, b, signals, mediaSummary }
       }
     }
     if (choice) pool.push(choice)
   }
   const results: Moment[] = [],
-    seen: Set<string>[] = []
-  for (const { a, b, signals } of pool.sort((x, y) => y.score - x.score || x.a - y.a)) {
+    seen: { words: Set<string>; payoff: string }[] = [],
+    rejectedDuplicates: RejectedDuplicate[] = []
+  for (const { a, b, signals, mediaSummary } of pool.sort(
+    (x, y) => y.score - x.score || x.a - y.a,
+  )) {
     const { first, start } = units[a],
       { last, end } = units[b]
     if (results.some((m) => intersects({ start, end }, m))) continue
-    const text = units
-      .slice(a, b + 1)
-      .map((v) => v.text)
-      .join(' ')
+    const slice = units.slice(a, b + 1)
+    const text = slice.map((v) => v.text).join(' ')
+    const payoff = extractPayoff(slice)
     const words = keywords(text)
-    if (seen.some((s) => repeated(words, s)) || results.some((r) => clean(r.text) === clean(text)))
+    const cleanPayoff = clean(payoff)
+    const dupIndex = seen.findIndex(
+      (s, i) =>
+        repeated(words, s.words) ||
+        (cleanPayoff.length >= 16 && s.payoff === cleanPayoff) ||
+        clean(results[i].text) === clean(text),
+    )
+    if (dupIndex >= 0) {
+      rejectedDuplicates.push({
+        start,
+        end,
+        payoff,
+        reason: 'DUPLICATE_IDEA',
+        duplicateOf: dupIndex,
+      })
       continue
+    }
+    const takeaway =
+      payoff.length > 140 ? payoff.slice(0, 137).replace(/\s+\S*$/, '') + '…' : payoff
     results.push({
       first,
       last,
       start,
       end,
       text,
+      payoff,
+      takeaway,
       signals,
       before: units[a - 1]?.text ?? '',
       after: units[b + 1]?.text ?? '',
       overlaps: p.clips.flatMap((c, i) => (intersects({ start, end }, c) ? [i] : [])),
+      ...(mediaSummary ? { media: mediaSummary } : {}),
     })
-    seen.push(words)
+    seen.push({ words, payoff: cleanPayoff })
     if (results.length >= limit) break
   }
-  return results
+  return { moments: results, rejectedDuplicates }
+}
+
+export function moments(
+  p: Project,
+  limit = 8,
+  focus = '',
+  exclude = false,
+  media?: MediaSignals,
+): Moment[] {
+  return scoutReport(p, limit, focus, exclude, media).moments
 }
