@@ -1,0 +1,92 @@
+.copy-editor summary,
+.technical summary,
+.receipt summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 680;
+}
+.copy-editor label {
+  display: block;
+  margin-top: 14px;
+}
+.delivery,
+.technical {
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 12px;
+}
+.delivery .row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.delivery .row button,
+.technical button,
+.technical summary,
+.receipt summary {
+  color: var(--mint);
+}
+.delivery p,
+.copy-editor p {
+  margin: 6px 0 10px;
+  font-size: 13px;
+}
+.delivery .pack {
+  background: #73d9ce12;
+  color: var(--mint);
+  border: 1px solid #73d9ce45;
+  width: 100%;
+}
+.delivery .receipt {
+  display: grid;
+  gap: 9px;
+  margin: 12px 0;
+}
+.receipt a {
+  background: var(--gold);
+  color: #15171c;
+}
+.receipt code {
+  display: block;
+  overflow-wrap: anywhere;
+  padding: 8px 0;
+  user-select: all;
+}
+.technical {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  padding: 8px 0 6px;
+  border-top: none;
+  border-bottom: 1px solid var(--line);
+}
+.technical summary,
+.technical small {
+  text-align: center;
+}
+.technical details > div {
+  max-height: 150px;
+  overflow: auto;
+}
+.technical button {
+  padding: 5px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.technical details button {
+  color: var(--ink);
+  font-size: 12px;
+  justify-content: flex-start;
+  width: 100%;
+}
+.technical time {
+  color: var(--mint);
+}
+.technical .meters {
+  font: 12px var(--mono);
+  justify-content: center;
+}
+.meters svg {
+  color: var(--mint);
+  width: 15px;
+}

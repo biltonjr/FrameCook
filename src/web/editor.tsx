@@ -1,3 +1,4 @@
+import { CopyEditor } from './delivery.tsx'
 import { MusicPanel } from './music.tsx'
 import { useHookAudio } from './sound.ts'
 import { SpokenOpening } from './lead.tsx'
@@ -346,6 +347,7 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
                       ...clip,
                       start,
                       end: Math.min(start + 30e6, p.duration),
+                      post: undefined,
                       title: 'Clip ' + (p.clips.length + 1),
                       hook: '',
                       overlay: undefined,
@@ -744,6 +746,7 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
               }}
             />
           </Opening>
+          <CopyEditor {...{ clip, t }} change={change} />
           <MusicPanel
             clip={clip}
             p={p}

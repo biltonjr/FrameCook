@@ -5,6 +5,8 @@ import { decisions } from '../campaign.ts'
 import type { Job, Project } from '../model.ts'
 import { moods } from '../music.ts'
 import type { Translate } from './timeline.tsx'
+import { Delivery, AuditPanel } from './delivery.tsx'
+import type { Report } from '../server/delivery.ts'
 import './batch.css'
 
 type Props = {
@@ -213,6 +215,17 @@ export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
   const [busy, lock] = useState(false)
   const [message, notify] = useState('')
   const [error, warn] = useState('')
+  const video = useRef<HTMLVideoElement>(null)
+  const [reports, remember] = useState<Record<string, Report>>({})
+  function update(items: Report[]) {
+    remember((old) => ({ ...old, ...Object.fromEntries(items.map((item) => [item.job, item])) }))
+  }
+  const unsaved = selected.some(
+    (k) =>
+      drafts[k] &&
+      (drafts[k].note !== (rows[k]?.decision?.note ?? '') ||
+        drafts[k].state !== (rows[k]?.decision?.state ?? 'pending')),
+  )
   const dialog = useRef<HTMLDialogElement>(null)
   const elapsed = useRef<Record<number, number>>({})
   const started = useRef<number | null>(null)
@@ -313,6 +326,7 @@ export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
         state: d.state,
         seconds,
       })
+      edit((prev) => ({ ...prev, [i]: { note: decision.note, state: decision.state } }))
       elapsed.current[i] = 0
       set((prev) => prev.map((r) => (r.index === i ? { ...r, decision } : r)))
       notify(t('Revisión guardada', 'Review saved'))
@@ -393,6 +407,9 @@ export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
                       {job && <Play />}
                       {labels[decision?.state ?? 'pending']} ·{' '}
                       {((p.clips[k].end - p.clips[k].start) / 1e6).toFixed(1)} s
+                      {job &&
+                        reports[job]?.integratedLUFS != null &&
+                        ' · ' + reports[job].integratedLUFS + ' LUFS'}
                       {task?.status === 'running'
                         ? ' · ' + task.progress + '%'
                         : task?.status === 'waiting'
@@ -411,11 +428,13 @@ export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
             {t('Conservados', 'Kept')} {keeps.length} / {rows.length} ·{' '}
             {keeps.reduce((n, r) => n + (r.decision?.seconds ?? 0), 0)} s
           </small>
+          <Delivery {...{ p, t, api, rows, selected, update, unsaved }} choose={check} />
         </div>
         {row && (
           <div className="watch">
             {row.job ? (
               <video
+                ref={video}
                 key={row.job}
                 playsInline
                 controls
@@ -426,6 +445,15 @@ export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
               <button disabled={busy} onClick={() => render([i])}>
                 {t('Exportar este clip', 'Export this clip')}
               </button>
+            )}
+            {row.job && (
+              <AuditPanel
+                key={row.job}
+                {...{ p, t, api, video, update }}
+                job={row.job}
+                index={i}
+                report={reports[row.job]}
+              />
             )}
             <button onClick={() => close(i)}>
               <Pencil />

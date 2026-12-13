@@ -144,6 +144,8 @@ Use `npm run --silent fc -- batch ID` to inspect flags, matching exports and dec
 
 ## Private delivery
 
+Edit **Clip settings → Post copy** and save. In **Batch**, use **Analyze MP4** to check a render. Click a quiet interval, black frame or unusual word duration to replay it with 300 ms of context. Check one or more rendered clips, choose **Prepare package**, then download the ZIP. You can also select all kept clips. The folder remains on disk after closing Studio.
+
 Use `npm run --silent fc -- deliver ID VERSION 0,2` for a selection of completed cuts. The service checks that every render matches, audits one video at a time and returns a private folder under `.framecook/deliveries`. It refuses stale versions and incomplete selections. Keep Studio running to download a ZIP from `/api/deliveries/DELIVERY_ID`. Downloads stream from the saved snapshot.
 
 Each numbered folder includes the MP4, SRT, ASS, review sheet, `post.txt` and `source.txt`. The manifest records source marks, rendered revision, campaign checks, word timing, media measurements and the saved review state. Times use microseconds unless a field specifies seconds. Private notes travel with the archive. Only share the intended media and reviewed copy with a publisher.
