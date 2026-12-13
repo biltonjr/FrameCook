@@ -263,9 +263,13 @@ async function renderProject(
   if (input.audio) layers.unshift('[0:a:0]')
   const audioMap = ['-map', '0:a:0?']
   if (extras.length) {
+    // Keep the filter graph finite even when the source is longer than the cut
+    // or a short accent is the only audio. Output -t alone leaves apad unbounded.
+    const seconds = duration / SECOND
     filters.push(
       layers.join('') +
-        `amix=inputs=${layers.length}:duration=longest:normalize=0,alimiter=limit=0.95:level=0:latency=1,apad[mixed]`,
+        `amix=inputs=${layers.length}:duration=longest:normalize=0,alimiter=limit=0.95:level=0:latency=1,` +
+        `atrim=duration=${seconds},apad=whole_dur=${seconds}[mixed]`,
     )
     audioMap.splice(0, 2, '-filter_complex', filters.join(';'), '-map', '[mixed]')
   }

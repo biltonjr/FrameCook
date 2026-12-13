@@ -80,3 +80,46 @@ test('mixing a tap keeps stereo and the effect lands in the second beat', async 
     await rm(dir, { force: true, recursive: true })
   }
 })
+
+test('a short accent on a silent video pads only to the cut boundary', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'fc-pad-'))
+  try {
+    const source = join(dir, 'silent.mp4')
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=size=160x90:duration=3:r=10',
+      '-c:v',
+      'libx264',
+      source,
+    ])
+    await render(
+      source,
+      dir,
+      { ...clip, start: 0, end: 1500000, hookStyle: 'classic', hookSound: 'tap' },
+      [],
+      () => {},
+    )
+    const pcm = execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-i',
+      join(dir, 'clip.mp4'),
+      '-ar',
+      '8000',
+      '-ac',
+      '1',
+      '-f',
+      's16le',
+      '-',
+    ])
+    assert.ok(pcm.subarray(0, 7000).some((v) => v > 10))
+    assert.ok(Math.abs(pcm.length / 16000 - 1.5) < 0.05)
+    assert.ok(pcm.subarray(-8000).every((v) => v === 0))
+  } finally {
+    await rm(dir, { force: true, recursive: true })
+  }
+})
