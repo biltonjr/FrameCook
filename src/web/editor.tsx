@@ -1,3 +1,4 @@
+import { MusicPanel } from './music.tsx'
 import { useHookAudio } from './sound.ts'
 import { SpokenOpening } from './lead.tsx'
 import { ZoomControls } from './zoom.tsx'
@@ -743,6 +744,16 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
               }}
             />
           </Opening>
+          <MusicPanel
+            clip={clip}
+            p={p}
+            t={t}
+            change={change}
+            video={vid}
+            at={at}
+            muted={muted || original}
+            replay={replayOpening}
+          />
         </aside>
       </main>
       <Timeline project={p} clip={clip} at={at} seek={seek} t={t} />

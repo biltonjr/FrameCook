@@ -1057,3 +1057,54 @@ progress {
   border-left: 2px solid var(--gold);
   padding-left: 10px;
 }
+.music,
+.music details,
+.music label {
+  min-width: 0;
+}
+.music summary {
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--mint);
+}
+.music details[open] > * + * {
+  display: block;
+  margin-top: 12px;
+}
+.music details[open] button {
+  display: flex;
+}
+.music .audition {
+  color: var(--mint);
+  padding: 4px;
+}
+.music select {
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+.music output {
+  font: 12px var(--mono);
+  color: var(--ink);
+}
+.music small {
+  line-height: 1.5;
+  display: block;
+}
+.music label .row {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.music input[type='range'] {
+  max-width: 100%;
+}
+.mix-level {
+  height: 4px;
+  background: var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.mix-level span {
+  display: block;
+  height: 100%;
+  background: var(--mint);
+}

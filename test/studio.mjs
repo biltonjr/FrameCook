@@ -105,6 +105,24 @@ try {
     'scale(1.06)',
   )
   await punches.locator('input').first().press('ArrowRight')
+  const music = page.locator('.music')
+  const tone = join(temp, 'Keys.wav')
+  execFileSync('ffmpeg', [
+    '-v',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=880:duration=2',
+    tone,
+  ])
+  await music.locator('details summary').last().click()
+  await music.locator('input[type=file]').setInputFiles(tone)
+  const tracks = music.locator('select').first()
+  await tracks.selectOption({ index: 1 })
+  await music.getByRole('button', { name: 'Sin música' }).click()
+  await music.getByRole('button', { name: 'Con música' }).click()
+  await music.getByRole('slider', { name: 'Bajar al hablar' }).press('ArrowRight')
   await page.locator('.scan').click()
   if (existsSync('.framecook-tools/yunet.onnx')) {
     await page.locator('.report .view').first().waitFor()
@@ -141,7 +159,12 @@ try {
   )
   assert.equal(await opening.locator('input').first().inputValue(), '2.9')
   assert.equal(await style('Toque').getAttribute('aria-pressed'), 'true')
+  assert.equal(await music.getByRole('slider', { name: 'Bajar al hablar' }).inputValue(), '9')
   await style('Probar inicio').click()
+  await page.waitForFunction(() => {
+    const a = document.querySelector('audio')
+    return !a.paused && a.currentTime > 0.08 && a.volume < 0.09
+  })
   await page.locator('.hook.accent').waitFor()
   assert.equal(await page.locator('.hook').innerText(), 'Mira el mercado')
   await page.waitForFunction(() => {

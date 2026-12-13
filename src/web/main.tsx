@@ -144,6 +144,14 @@ function App() {
     LEAD_BUSY: t('Ya se está montando otra copia.', 'Another copy is being assembled.'),
     NO_AUDIO: t('El video no contiene audio.', 'The video has no audio.'),
     TOO_MANY_SHOTS: t('Reduce la cantidad de planos.', 'Reduce the number of shots.'),
+    INVALID_MUSIC_RANGE: t(
+      'Revisa el recorte y la pista de música.',
+      'Check the music track and trim.',
+    ),
+    MUSIC_LENGTH: t(
+      'La mezcla admite clips de hasta 5 minutos.',
+      'Music accepts clips up to 5 minutes.',
+    ),
     INVALID_DATA: t('Revisa los campos vacíos y la duración.', 'Check empty fields and duration.'),
     EMPTY_TRANSCRIPT: t(
       'No hay frases dentro de este intervalo.',

@@ -77,6 +77,8 @@ For agents, set up to 12 sorted `zoomBeats` entries per clip. Each takes an abso
 
 ## Background music
 
+In **Clip settings → Background music**, expand **Import music**, choose a mood and select an audio file. Select it in the track list. **Music off** keeps your mix for comparison. Adjust gain, attenuation, fades and loop bounds while playing. Source view and mute silence the background track. Save to include the mix in the next export.
+
 Use `npm run --silent fc -- music FILE focus` to import authorized audio, and `npm run --silent fc -- music` to list the private library. Choose `neutral`, `calm`, `focus` or `energy`. The service decodes WAV, MP3, M4A, AAC, Ogg, WebM or FLAC into stereo WAV, keyed by content. The first import supplies the name and mood. Input limits are 100 MiB and 0.5 to 300 seconds. Music is off by default.
 
 A clip can store a `music` object with `track` (library ID), `enabled`, `start` and `end` (loop bounds in track microseconds), `gain` (-48 to 0 dB), `duck` (0 to 24 dB of extra attenuation), and `fadeIn` and `fadeOut` (0 to 10000000 microseconds). Clips with music can run up to five minutes. The voice keeps its original level until peak limiting. Ducking follows transcript timing, merging brief gaps. Without a transcript it estimates activity from source level, so noise or existing music can also trigger attenuation. Review the final MP4 for intelligibility and peaks.
