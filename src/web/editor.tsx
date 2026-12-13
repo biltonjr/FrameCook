@@ -39,11 +39,13 @@ import {
   Trash2,
   Clapperboard,
   Layers,
+  Repeat,
+  ScanText,
   X,
 } from 'lucide-react'
 import { overlayRoles, overlayStatus } from '../campaign.ts'
 import { layouts, platforms, safeAreaWarnings, safeZone } from '../layout.ts'
-import { highlights } from '../captions.ts'
+import { cueGaps, cueSource, highlights, nudgeWordStart, type TimingSource } from '../captions.ts'
 import { clock, SECOND } from '../time.ts'
 import { panAt, shotAt, type Edit, type Project } from '../model.ts'
 import { Timeline, type Translate } from './timeline.tsx'
@@ -82,6 +84,13 @@ export function Editor({
   const [failed, fail] = useState(false)
   const [importing, setFile] = useState<File>()
   const [offset, shift] = useState('0')
+  const [loopRange, setLoopRange] = useState<{ start: number; end: number }>()
+  const [embedded, setEmbedded] = useState<{
+    busy?: boolean
+    suspect?: boolean
+    region?: 'top' | 'bottom' | 'both' | null
+    error?: boolean
+  }>({})
   const vid = useRef<HTMLVideoElement>(null)
   const auxVid = useRef<HTMLVideoElement>(null)
   const { edit: playback, marks } = useMemo(() => direct(clip, p.cues), [clip, p.cues])
@@ -206,6 +215,17 @@ export function Editor({
     function tick() {
       const video = vid.current
       const now = Math.round((video?.currentTime ?? 0) * SECOND)
+      if (loopRange) {
+        if (now >= loopRange.end) {
+          if (video) video.currentTime = loopRange.start / SECOND
+          setAt(loopRange.start)
+          frame = requestAnimationFrame(tick)
+          return
+        }
+        setAt(now)
+        frame = requestAnimationFrame(tick)
+        return
+      }
       if (!original && segs.length > 1) {
         const s = segs[segIdx.current] ?? segs[0]
         const outNow = s.outStart + Math.max(0, now - s.start)
@@ -242,7 +262,7 @@ export function Editor({
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [playing, clip.end, original, segs])
+  }, [playing, clip.end, original, segs, loopRange])
   useEffect(() => {
     if (editing < 0 && !query && current >= 0) {
       const el = list.current?.querySelector<HTMLElement>('[data-active=true]')
@@ -322,6 +342,27 @@ export function Editor({
   const matches = p.cues
     .map((c, i) => ({ c, i }))
     .filter(({ c }) => c.text.toLowerCase().includes(query.toLowerCase()))
+  const gaps = useMemo(() => cueGaps(p.cues, clip.start, clip.end), [p.cues, clip.start, clip.end])
+  const sourceLabels: Record<TimingSource, string> = {
+    vtt: 'VTT',
+    aligned: t('Alineado', 'Aligned'),
+    estimated: t('Estimado', 'Estimated'),
+    manual: 'Manual',
+  }
+  async function checkEmbeddedText() {
+    setEmbedded({ busy: true })
+    try {
+      const res = await fetch('/api/projects/' + p.id + '/embedded-text', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ start: clip.start, end: clip.end }),
+      })
+      if (!res.ok) throw Error('FAILED')
+      setEmbedded(await res.json())
+    } catch {
+      setEmbedded({ error: true })
+    }
+  }
   return (
     <>
       <main className="studio">
@@ -389,59 +430,170 @@ export function Editor({
                   onChange={(e) => search(e.target.value)}
                 />
               </label>
-              <div className="phrases" ref={list}>
-                {!matches.length && <p>{t('Sin resultados', 'No results')}</p>}
-                {matches.map(({ c, i }) => (
-                  <div
-                    className={
-                      'cue ' +
-                      (segs.some((s) => c.end > s.start && c.start < s.end) ? 'included' : '')
-                    }
-                    key={i}
-                    data-active={i === current}
-                  >
-                    <button className="stamp" onClick={() => seek(c.start)}>
-                      {clock(c.start)}
-                    </button>
-                    {editing === i ? (
-                      <textarea
-                        autoFocus
-                        rows={3}
-                        value={c.text}
-                        onChange={(e) =>
-                          update({
-                            ...p,
-                            cues: p.cues.map((q, n) =>
-                              n === i ? { ...q, text: e.target.value, wordStarts: undefined } : q,
-                            ),
-                          })
-                        }
-                      />
-                    ) : (
+              {!!gaps.length && (
+                <div
+                  className="gap-list"
+                  role="region"
+                  aria-label={t('Huecos sin subtítulo', 'Uncaptioned gaps')}
+                >
+                  <small>
+                    {t(
+                      'Huecos sin subtítulo (comprobar audio; no asume diálogo faltante):',
+                      'Uncaptioned gaps (check audio; does not assume missing speech):',
+                    )}
+                  </small>
+                  <div>
+                    {gaps.map((g) => (
                       <button
-                        className="phrase"
+                        key={g.start}
+                        className="gap-chip"
                         onClick={() => {
-                          vid.current?.pause()
-                          seek(
-                            Math.max(
-                              c.start,
-                              c.start < clip.start && c.end > clip.start ? clip.start : c.start,
-                            ),
-                          )
+                          setLoopRange(undefined)
+                          replay(g.start, g.end)
                         }}
                       >
-                        {c.text}
+                        {clock(g.start, true)}–{clock(g.end, true)}
                       </button>
-                    )}
-                    <button
-                      className="edit"
-                      title={editing === i ? t('Listo', 'Done') : t('Corregir', 'Edit')}
-                      onClick={() => edit(editing === i ? -1 : i)}
-                    >
-                      {editing === i ? <Check /> : <Pencil />}
-                    </button>
+                    ))}
                   </div>
-                ))}
+                </div>
+              )}
+              <div className="phrases" ref={list}>
+                {!matches.length && <p>{t('Sin resultados', 'No results')}</p>}
+                {matches.map(({ c, i }) => {
+                  const prov = cueSource(c)
+                  const isLooping = loopRange?.start === c.start && loopRange?.end === c.end
+                  const words = editing === i ? c.text.trim().split(/\s+/) : []
+                  const wordTimes = editing === i ? highlights(c, 1) : []
+                  return (
+                    <div
+                      className={
+                        'cue ' +
+                        (segs.some((s) => c.end > s.start && c.start < s.end) ? 'included' : '')
+                      }
+                      key={i}
+                      data-active={i === current}
+                    >
+                      <div className="cue-meta">
+                        <button className="stamp" onClick={() => seek(c.start)}>
+                          {clock(c.start)}
+                        </button>
+                        <small className={'provenance ' + prov}>{sourceLabels[prov]}</small>
+                      </div>
+                      {editing === i ? (
+                        <div className="cue-editor">
+                          <textarea
+                            autoFocus
+                            rows={3}
+                            value={c.text}
+                            onChange={(e) =>
+                              update({
+                                ...p,
+                                cues: p.cues.map((q, n) =>
+                                  n === i
+                                    ? {
+                                        ...q,
+                                        text: e.target.value,
+                                        wordStarts: undefined,
+                                        timingSource: 'estimated',
+                                      }
+                                    : q,
+                                ),
+                              })
+                            }
+                          />
+                          <div className="row cue-tools">
+                            <button
+                              className={'loop-btn' + (isLooping ? ' chosen' : '')}
+                              aria-pressed={isLooping}
+                              onClick={() => {
+                                if (isLooping) {
+                                  setLoopRange(undefined)
+                                  vid.current?.pause()
+                                } else {
+                                  setLoopRange({ start: c.start, end: c.end })
+                                  seek(c.start)
+                                  void vid.current?.play().catch(() => fail(true))
+                                }
+                              }}
+                            >
+                              <Repeat />
+                              {isLooping ? t('Detener bucle', 'Stop loop') : t('Bucle', 'Loop')}
+                            </button>
+                          </div>
+                          {words.length > 1 && (
+                            <div className="word-nudge">
+                              {words.map((w, wi) => (
+                                <div key={wi} className="word-chip">
+                                  <span>{w}</span>
+                                  <small>
+                                    +{((wordTimes[wi].start - c.start) / SECOND).toFixed(2)}s
+                                  </small>
+                                  {wi > 0 && (
+                                    <>
+                                      <button
+                                        aria-label={t('Adelantar', 'Earlier') + ' ' + w}
+                                        onClick={() => {
+                                          const next = nudgeWordStart(c, wi, -50000)
+                                          if (next)
+                                            update({
+                                              ...p,
+                                              cues: p.cues.map((q, n) => (n === i ? next : q)),
+                                            })
+                                        }}
+                                      >
+                                        −
+                                      </button>
+                                      <button
+                                        aria-label={t('Retrasar', 'Later') + ' ' + w}
+                                        onClick={() => {
+                                          const next = nudgeWordStart(c, wi, 50000)
+                                          if (next)
+                                            update({
+                                              ...p,
+                                              cues: p.cues.map((q, n) => (n === i ? next : q)),
+                                            })
+                                        }}
+                                      >
+                                        +
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <button
+                          className="phrase"
+                          onClick={() => {
+                            setLoopRange(undefined)
+                            vid.current?.pause()
+                            seek(
+                              Math.max(
+                                c.start,
+                                c.start < clip.start && c.end > clip.start ? clip.start : c.start,
+                              ),
+                            )
+                          }}
+                        >
+                          {c.text}
+                        </button>
+                      )}
+                      <button
+                        className="edit"
+                        title={editing === i ? t('Listo', 'Done') : t('Corregir', 'Edit')}
+                        onClick={() => {
+                          if (editing === i) setLoopRange(undefined)
+                          edit(editing === i ? -1 : i)
+                        }}
+                      >
+                        {editing === i ? <Check /> : <Pencil />}
+                      </button>
+                    </div>
+                  )
+                })}
               </div>
             </>
           )}
@@ -1011,17 +1163,47 @@ export function Editor({
                   }}
                 />
                 <small className="hint">
-                  {cue?.wordStarts
-                    ? t('Frase con marcas de palabra.', 'Word times available for this phrase.')
-                    : cue
-                      ? t('Tiempos estimados para esta frase.', 'Estimated timing for this phrase.')
-                      : t(
-                          'Selecciona una frase para revisar sus tiempos.',
-                          'Select a phrase to check timing.',
-                        )}
+                  {cue
+                    ? t('Origen del tiempo: ', 'Timing source: ') + sourceLabels[cueSource(cue)]
+                    : t(
+                        'Selecciona una frase para revisar sus tiempos.',
+                        'Select a phrase to check timing.',
+                      )}
                 </small>
               </>
             )}
+            <div className="embedded-check">
+              <button
+                className="scan-text"
+                disabled={embedded.busy}
+                onClick={() => void checkEmbeddedText()}
+              >
+                <ScanText />
+                {embedded.busy
+                  ? t('Buscando texto incrustado…', 'Checking burned-in text…')
+                  : t('Detectar texto incrustado', 'Check burned-in text')}
+              </button>
+              {embedded.suspect && (
+                <strong className="safe-warn" role="status">
+                  {t(
+                    'Posible texto incrustado en el video (' +
+                      embedded.region +
+                      '). Revisa el encuadre.',
+                    'Possible burned-in text detected (' +
+                      embedded.region +
+                      '). Inspect the footage.',
+                  )}
+                </strong>
+              )}
+              {embedded.suspect === false && (
+                <small className="hint">
+                  {t(
+                    'Sin indicios claros de texto incrustado.',
+                    'No strong burned-in text signal.',
+                  )}
+                </small>
+              )}
+            </div>
             <label>
               {t('Altura', 'Height')} · {clip.position}%
               <input

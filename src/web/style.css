@@ -280,6 +280,92 @@ textarea {
   padding: 4px 0;
   font-size: 11px;
 }
+.cue-meta {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+}
+.provenance {
+  font-size: 9px;
+  line-height: 1.2;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #ffffff0e;
+  color: var(--dim);
+}
+.provenance.vtt,
+.provenance.aligned,
+.provenance.manual {
+  color: var(--mint);
+  background: #73d9ce18;
+}
+.gap-list {
+  display: grid;
+  gap: 5px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: #15171c;
+}
+.gap-list > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.gap-chip {
+  font: 11px var(--mono);
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  color: var(--gold);
+}
+.cue-editor {
+  display: grid;
+  gap: 6px;
+}
+.loop-btn {
+  padding: 4px 8px;
+  font-size: 11px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.loop-btn svg,
+.scan-text svg {
+  width: 13px;
+  height: 13px;
+}
+.word-nudge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.word-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: #15171c;
+  border: 1px solid var(--line);
+  font-size: 11px;
+}
+.word-chip small {
+  font: 10px var(--mono);
+  color: var(--dim);
+}
+.word-chip button {
+  padding: 0 4px;
+  font: 11px var(--mono);
+  color: var(--mint);
+}
+.embedded-check {
+  display: grid;
+  gap: 6px;
+}
+.scan-text {
+  border: 1px solid var(--line);
+  padding: 7px 10px;
+  font-size: 12px;
+  color: var(--ink);
+}
 .cue .phrase {
   display: block;
   text-align: left;

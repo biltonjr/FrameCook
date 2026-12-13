@@ -507,6 +507,21 @@ try {
   )
   await overlayPage.locator('.save').click()
   await overlayPage.waitForFunction(() => document.querySelector('.save').disabled)
+  // Verifiable subtitles: provenance badge, loop button, per-word nudge -> Manual, burned-in text check.
+  await overlayPage.locator('.cue .provenance').first().waitFor()
+  await overlayPage.locator('.cue .edit').first().click()
+  await overlayPage.locator('.loop-btn').click()
+  await overlayPage.locator('.loop-btn').click()
+  await overlayPage.locator('.word-nudge button').first().click()
+  await overlayPage.locator('.cue .provenance.manual').first().waitFor()
+  await overlayPage.locator('.cue .edit').first().click()
+  await overlayPage.locator('.scan-text').click()
+  await overlayPage
+    .locator('.embedded-check')
+    .getByText(/burned-in text/i)
+    .waitFor()
+  await overlayPage.locator('.save').click()
+  await overlayPage.waitForFunction(() => document.querySelector('.save').disabled)
   await overlayPage.close()
   assert.deepEqual(errors, [])
   console.log(
