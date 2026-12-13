@@ -142,4 +142,4 @@ npm run smoke
 
 The browser test runs an isolated service on port 3299 and synthesizes picture and audio. Set `CHROME_PATH` to use an existing Chromium executable. Rebuild after editing the web interface and restart the service after changing server code.
 
-See [architecture](docs/adr/0001-local-studio.md), [contribution guidelines](AGENTS.md), [MIT license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).
+See [architecture](docs/adr/0001-local-studio.md), [opening edits](docs/adr/0003-opening-edits.md), [contribution guidelines](AGENTS.md), [MIT license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).

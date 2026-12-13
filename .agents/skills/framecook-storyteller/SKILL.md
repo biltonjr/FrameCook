@@ -10,4 +10,8 @@ Use `npm run --silent fc -- get ID` for precise source marks. Read the surroundi
 1. Write down the premise, change in understanding and last useful example. Move the in point past unrelated lead-in. If a pronoun has no referent, include the question or put its truthful context in the opening card.
 2. Test the out point against the next sentence. Keep a limitation, exception, negation or price condition that changes the advice. Stop before the host repeats the answer. Select a different excerpt when the complete thought exceeds the brief.
 3. Preserve pauses that demonstrate the point or let a question land. Use the waveform for candidate gaps and check sound before trimming. Check a cut between two words against consonants and breaths. Never move a reply to a different question.
-4. Return source microseconds for the in point, pivot, payoff and out point, the reason for any pause kept, and the exact context excluded. FrameCook renders a continuous interval. Do not represent a proposed internal cut as rendered.
+4. Return source microseconds for the in point, pivot, payoff and out point, the reason for any pause kept, and the exact context excluded. The default export preserves the original order. Distinguish proposed edits from verified exports.
+
+## Optional spoken opening
+
+For an authorized alternative within the same answer, check the proposed order aloud and retain every qualification. Use `npm run --silent fc -- lead ID VERSION INDEX FIRST_US LAST_US` with the absolute start times of the first and last selected cues. It creates a new local project. Inspect its origin ranges, both joins, speaker continuity, framing, timing marks and closing sentence before rendering. Avoid chaining copies. Reject an arrangement that changes what a pronoun refers to or makes a claim sound more certain.
