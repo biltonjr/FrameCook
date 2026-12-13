@@ -607,9 +607,21 @@ try {
   assert.equal(await overlayPage.locator('.picture.split-view').count(), 0)
   await overlayPage.locator('.shot-pills button').first().click()
   await overlayPage.locator('.picture.split-view').waitFor()
+  // Viral caption theme, top retention bar and mid-clip callout preview on desktop + mobile.
+  await overlayPage.locator('.theme-choices').getByRole('button', { name: 'Pill' }).click()
+  await overlayPage.locator('.caption.theme-pill').waitFor()
+  await overlayPage.locator('.progress-toggle input').check()
+  await overlayPage.locator('.retention-bar').waitFor()
+  const callouts = overlayPage.locator('.callouts-panel')
+  await callouts.locator('summary').click()
+  await callouts.getByLabel('Headline').fill('$40M')
+  await callouts.getByLabel('Subtext (optional)').fill('in 48h')
+  await callouts.locator('.callout-add').click()
+  await overlayPage.locator('.callout-card.callout-stat').waitFor()
   await overlayPage.locator('.save').click()
   await overlayPage.waitForFunction(() => document.querySelector('.save').disabled)
   await overlayPage.setViewportSize({ width: 390, height: 820 })
+  assert.ok(await callouts.evaluate((el) => el.scrollWidth <= el.clientWidth))
   assert.equal(
     await overlayPage.evaluate(() => document.body.scrollWidth <= window.innerWidth),
     true,

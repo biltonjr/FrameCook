@@ -1,4 +1,6 @@
 import { SegmentsPanel } from './segments.tsx'
+import { CalloutPreview, CalloutsPanel } from './callouts.tsx'
+import { captionThemes, type CaptionTheme } from '../callouts.ts'
 import { clipCues, clipSegments, inClip, outputToSource, sourceToOutput } from '../segments.ts'
 import { Inserts, InsertPreview } from './cutaways.tsx'
 import { Emphasis } from './emphasis.tsx'
@@ -812,9 +814,24 @@ export function Editor({
                       </b>
                     )
                   )}
+                  {clip.progressBar && (
+                    <div className="retention-bar" aria-hidden="true">
+                      <span
+                        style={{
+                          width:
+                            Math.min(100, Math.max(0, (outAt / Math.max(1, totalDuration)) * 100)) +
+                            '%',
+                          background: captionColor(clip),
+                        }}
+                      />
+                    </div>
+                  )}
+                  <CalloutPreview clip={clip} outAt={outAt} />
                   {clip.style !== 'off' && (
                     <b
-                      className={'caption ' + clip.style}
+                      className={
+                        'caption ' + clip.style + ' theme-' + (clip.captionTheme ?? 'classic')
+                      }
                       style={{
                         bottom: clip.position + '%',
                         color: clip.style === 'gold' ? captionColor(clip) : undefined,
@@ -1224,6 +1241,41 @@ export function Editor({
                 </button>
               ))}
             </div>
+            {clip.style !== 'off' && (
+              <div className="caption-theme-row">
+                <small>{t('Estilo visual', 'Caption theme')}</small>
+                <div
+                  className="choices theme-choices"
+                  role="group"
+                  aria-label={t('Estilo visual', 'Caption theme')}
+                >
+                  {captionThemes.map((th: CaptionTheme) => (
+                    <button
+                      key={th}
+                      className={(clip.captionTheme ?? 'classic') === th ? 'chosen' : ''}
+                      aria-pressed={(clip.captionTheme ?? 'classic') === th}
+                      onClick={() => change({ captionTheme: th === 'classic' ? undefined : th })}
+                    >
+                      {th === 'classic'
+                        ? t('Clásico', 'Classic')
+                        : th === 'pill'
+                          ? t('Píldora', 'Pill')
+                          : th === 'punch'
+                            ? t('Impacto', 'Punch')
+                            : 'Editorial'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <label className="progress-toggle">
+              <input
+                type="checkbox"
+                checked={!!clip.progressBar}
+                onChange={(e) => change({ progressBar: e.target.checked || undefined })}
+              />
+              {t('Barra superior de retención', 'Top retention progress bar')}
+            </label>
             {clip.style === 'karaoke' && (
               <>
                 <div className="window">
@@ -1438,6 +1490,18 @@ export function Editor({
               vid.current?.pause()
               source(false)
               seek(time)
+            }}
+          />
+          <CalloutsPanel
+            clip={clip}
+            at={at}
+            inside={inside}
+            t={t}
+            change={change}
+            seek={(us) => {
+              vid.current?.pause()
+              source(false)
+              seek(us)
             }}
           />
           <CopyEditor {...{ p, idx, clip, t }} change={change} />

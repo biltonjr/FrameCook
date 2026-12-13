@@ -1,0 +1,97 @@
+.callout-card {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 84%;
+  padding: 6px 12px;
+  border-radius: 9px;
+  display: grid;
+  gap: 2px;
+  text-align: center;
+  pointer-events: none;
+  z-index: 3;
+  box-shadow: 0 8px 20px #00000070;
+}
+.callout-card strong {
+  font-size: 16px;
+  font-weight: 850;
+  line-height: 1.15;
+}
+.callout-card span {
+  font-size: 11px;
+  font-weight: 650;
+  opacity: 0.9;
+}
+.callout-stat {
+  color: #15171c;
+}
+.callout-quote {
+  background: #14161be8;
+  color: #fff;
+  border: 1px solid #ffffff26;
+  font-family: Georgia, 'DejaVu Serif', serif;
+}
+.callout-alert {
+  background: #e03c3b;
+  color: #fff;
+}
+.callouts-panel summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 680;
+}
+.callouts-panel summary svg {
+  width: 15px;
+  height: 15px;
+}
+.callouts-panel details > :not(summary) {
+  margin-top: 10px;
+}
+.callouts-panel .callout-add {
+  width: 100%;
+  border: 1px solid #73d9ce45;
+  background: #73d9ce10;
+  color: var(--mint);
+  font-size: 12px;
+}
+.callout-list {
+  display: grid;
+  gap: 6px;
+}
+.callout-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: #14161b;
+  border: 1px solid var(--line);
+}
+.callout-jump {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  padding: 2px 4px;
+  font-size: 12px;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.callout-jump time {
+  font: 11px var(--mono);
+  color: var(--mint);
+  flex-shrink: 0;
+}
+.callout-jump small {
+  color: var(--dim);
+  margin-left: auto;
+}
+.callout-row > button:last-child {
+  padding: 4px;
+}
+.callout-row svg {
+  width: 14px;
+  height: 14px;
+}

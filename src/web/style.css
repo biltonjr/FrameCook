@@ -1180,6 +1180,78 @@ progress {
   gap: 6px;
   margin-bottom: 10px;
 }
+.retention-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: #00000045;
+  pointer-events: none;
+  z-index: 4;
+}
+.retention-bar span {
+  display: block;
+  height: 100%;
+}
+.caption.theme-pill {
+  background: #15171ce6;
+  padding: 4px 10px;
+  border-radius: 8px;
+  text-shadow: none;
+  width: fit-content;
+  max-width: 88%;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+.caption.theme-punch {
+  text-transform: uppercase;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  text-shadow:
+    0 2px 0 #131010,
+    2px 0 0 #131010,
+    -2px 0 0 #131010,
+    0 -2px 0 #131010,
+    0 4px 10px #000000cc;
+}
+.caption.theme-editorial {
+  font-family: Georgia, 'DejaVu Serif', serif;
+  background: #111419d4;
+  padding: 4px 9px;
+  border-radius: 6px;
+  text-shadow: none;
+  width: fit-content;
+  max-width: 88%;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+.caption-theme-row {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.theme-choices {
+  flex-wrap: wrap;
+}
+.theme-choices button {
+  flex: 1 0 calc(25% - 6px);
+  min-width: 58px;
+}
+.progress-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.progress-toggle input {
+  width: auto;
+  margin: 0;
+}
 .punches {
   display: grid;
   gap: 10px;
