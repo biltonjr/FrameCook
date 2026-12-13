@@ -20,6 +20,7 @@ import { rename, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { Store } from './store.ts'
 import { render, probe, waveform, detectEmbeddedText } from './media.ts'
+import { summarizeOutcomes } from '../outcomes.ts'
 import { parseCaptions } from '../captions.ts'
 import type { Job } from '../model.ts'
 
@@ -370,6 +371,25 @@ export function application(home: string, port: number) {
         return [c]
       }),
     )
+  })
+  app.get('/api/projects/:id/outcomes', (req, res) => {
+    const items = store.listOutcomes(req.params.id)
+    res.json({ items, summary: summarizeOutcomes(items) })
+  })
+  app.post('/api/projects/:id/outcomes', (req, res) => {
+    const saved = store.saveOutcome(req.params.id, req.body)
+    signal('review ' + req.params.id)
+    res.status(201).json(saved)
+  })
+  app.patch('/api/projects/:id/outcomes/:outcomeId', (req, res) => {
+    const saved = store.saveOutcome(req.params.id, req.body, z.uuid().parse(req.params.outcomeId))
+    signal('review ' + req.params.id)
+    res.json(saved)
+  })
+  app.delete('/api/projects/:id/outcomes/:outcomeId', (req, res) => {
+    store.deleteOutcome(req.params.id, z.uuid().parse(req.params.outcomeId))
+    signal('review ' + req.params.id)
+    res.json({ deleted: true })
   })
   app.get('/api/projects/:id/batch', (req, res) => res.json(batch(store, req.params.id)))
   app.get('/api/projects/:id/variants', (req, res) => {

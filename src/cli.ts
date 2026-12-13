@@ -65,6 +65,7 @@ async function main() {
         'audit JOB_ID',
         'deliver ID',
         'deliver ID VERSION INDEX,INDEX',
+        'outcomes ID [FILE_OR_STDIN_DASH]',
         'batch ID',
         'batch ID VERSION INDEX,INDEX',
         'profiles',
@@ -85,6 +86,14 @@ async function main() {
       version: Number(arg),
       indices: extra.split(',').map(Number),
     })
+  }
+  if (op === 'outcomes') {
+    if (!arg) return request(path + '/outcomes')
+    return request(
+      path + '/outcomes',
+      'POST',
+      JSON.parse(arg === '-' ? await text(stdin) : await readFile(arg, 'utf8')),
+    )
   }
   if (op === 'get') return request(path + (arg ? '?version=' + Number(arg) : ''))
   if (op === 'lead')

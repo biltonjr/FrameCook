@@ -1,5 +1,6 @@
 import { overlayRoles } from '../campaign.ts'
 import { layouts, platforms } from '../layout.ts'
+import { outcomeInput, type Outcome } from '../outcomes.ts'
 import { clipDuration, maxSegments, sourceToOutput, validSegments } from '../segments.ts'
 import { directionSchema } from '../direction.ts'
 import { inserts } from './cutaways.ts'
@@ -135,6 +136,8 @@ export class Store {
  CREATE TABLE IF NOT EXISTS decisions(fingerprint TEXT NOT NULL,body TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS for_cut ON decisions(fingerprint);
  CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, body TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS outcomes(id TEXT PRIMARY KEY, project TEXT NOT NULL, body TEXT NOT NULL);
+ CREATE INDEX IF NOT EXISTS outcomes_project ON outcomes(project);
  `)
     for (const j of this.jobs())
       if (j.status === 'running') this.record({ ...j, status: 'waiting', progress: 0 })
@@ -200,5 +203,40 @@ export class Store {
         progress: 0,
       })
     )
+  }
+  listOutcomes(project: string): Outcome[] {
+    this.read(project)
+    return this.db
+      .prepare('SELECT body FROM outcomes WHERE project=? ORDER BY rowid DESC')
+      .all(project)
+      .map((row) => JSON.parse(String(row.body)))
+  }
+  saveOutcome(project: string, raw: unknown, existingId?: string): Outcome {
+    const data = outcomeInput.parse(raw)
+    const rev = this.read(project, data.version)
+    if (!rev.clips[data.clip]) throw Error('INVALID_RANGE')
+    const id = existingId ?? randomUUID()
+    if (existingId) {
+      const found = this.db
+        .prepare('SELECT id FROM outcomes WHERE id=? AND project=?')
+        .get(existingId, project)
+      if (!found) throw Error('NOT_FOUND')
+    }
+    const item: Outcome = {
+      ...data,
+      id,
+      project,
+      recordedAt: new Date().toISOString(),
+    }
+    this.db
+      .prepare(
+        'INSERT INTO outcomes(id, project, body) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body',
+      )
+      .run(id, project, JSON.stringify(item))
+    return item
+  }
+  deleteOutcome(project: string, id: string) {
+    const res = this.db.prepare('DELETE FROM outcomes WHERE id=? AND project=?').run(id, project)
+    if (!res.changes) throw Error('NOT_FOUND')
   }
 }
