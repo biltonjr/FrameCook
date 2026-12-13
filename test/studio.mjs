@@ -60,6 +60,7 @@ try {
   await page.locator('.importer .new').click()
   await page.getByText('Hola mundo', { exact: true }).first().waitFor()
   await page.waitForFunction(() => document.querySelector('video').readyState >= 2)
+  const originalID = await page.evaluate(() => localStorage.getItem('last'))
   await page.locator('.cue .edit').first().click()
   await page.locator('.cue textarea').fill('Una frase corregida')
   await page.locator('.cue .edit').first().click()
@@ -316,6 +317,62 @@ try {
   assert.ok(await inserts.evaluate((el) => el.scrollWidth <= el.clientWidth))
   await inserts.getByRole('button', { name: 'Remove insert' }).click()
   assert.equal(await page.locator('.insert-preview').count(), 0)
+  const director = await browser.newPage({ viewport: { width: 390, height: 820 } })
+  director.on('pageerror', (e) => errors.push(e.message))
+  await director.addInitScript((id) => localStorage.setItem('last', id), originalID)
+  await director.goto('http://127.0.0.1:3299')
+  const panel = director.locator('.direction-panel')
+  await panel.locator('summary').click()
+  const source = await (
+    await director.request.get(
+      new URL(await panel.locator('a').getAttribute('href'), director.url()).href,
+    )
+  ).json()
+  assert.equal(source.source, originalID)
+  const plan = {
+    source: source.source,
+    version: source.version,
+    name: 'Direction',
+    clips: [
+      {
+        start: 0,
+        end: 5e6,
+        title: 'Proposal',
+        direction: {
+          intent: 'Show the answer',
+          check: 'Keep the question',
+          steps: [
+            { role: 'setup', cue: 0, quote: 'Una frase corregida', why: 'Opening' },
+            {
+              role: 'payoff',
+              cue: 1,
+              quote: 'Continuamos',
+              why: 'Transition',
+              zoom: 4,
+              emphasis: true,
+              sound: 'tap',
+            },
+          ],
+        },
+      },
+    ],
+  }
+  await panel
+    .locator('input[type=file]')
+    .setInputFiles({
+      name: 'proposal.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(plan)),
+    })
+  await panel.locator('.cue-play').last().click()
+  await director.waitForFunction(() => document.querySelector('video').currentTime > 0.75)
+  assert.notEqual(await director.evaluate(() => localStorage.getItem('last')), originalID)
+  assert.equal(await director.locator('.direction-tick').count(), 2)
+  assert.equal(await director.locator('.zoom-span').count(), 1)
+  await panel.locator('input[type=checkbox]').uncheck()
+  assert.equal(await director.locator('.zoom-span').count(), 0)
+  assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await director.close()
   assert.deepEqual(errors, [])
   console.log(
     'Passed import, correction, playback, music, background export, campaign review, download and mobile layout.',

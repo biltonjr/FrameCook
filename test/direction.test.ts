@@ -55,6 +55,8 @@ const p: Project = {
 test('target a single word inside a cross-cue quote on the trimmed clock', () => {
   const { edit, marks } = direct(clip, p.cues)
   assert.equal(marks[1].at, 3.3e6)
+  assert.equal(marks[1].from, 3e6)
+  assert.ok(marks[1].until! > 4e6)
   assert.equal(marks[2].timed, false)
   assert.equal(zoomAt(edit, 3.3e6), 105)
   assert.deepEqual(

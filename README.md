@@ -73,6 +73,8 @@ Clip indexes start at zero. Source times are integer microseconds except for the
 
 Read [From a transcript to an editorial draft](docs/editorial-direction.md) for the agent plan format. Use `brief ID INDEX` to collect a cut with surrounding context, then `direct ID FILE` to create an independent project. An agent can choose exact spoken occurrences for emphasis, camera moves, sounds and local B-roll. The plan records the reason for each choice and the qualification to check before release.
 
+In **Clip settings → Editorial direction**, save the source and download **Context**. Share the file only with your chosen agent. Import the plan on the same project revision or open the draft created by the CLI. Click a quote to play it with a short lead-in. Mint marks show the focus times on the timeline. Uncheck a step to audition the original passage without its directed effects. Transcript edits can invalidate a quote. Correct or disable flagged steps before export.
+
 ## Caption emphasis
 
 In **Captions → Karaoke**, select up to 12 words from the clip. Suggestions rank title terms, numbers, length and repetitions locally. Review them in context. A selected word appears in capitals while spoken. Choose Still, Keywords or All for a short pulse on selected words or every spoken word. Words under 100 ms skip the pulse. Short windows reveal one or two words using the existing word clock. SRT phrase timings remain estimates. Motion travels with visual styles while the keyword list stays with the clip.

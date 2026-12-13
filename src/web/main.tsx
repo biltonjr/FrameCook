@@ -125,6 +125,35 @@ function App() {
       'No hay conexión con el servicio local. Recarga la página.',
       'Local service unavailable. Reload the page.',
     ),
+    WRONG_SOURCE: t(
+      'Este plan pertenece a otro proyecto.',
+      'This plan belongs to another project.',
+    ),
+    BAD_PLAN: t(
+      'Elige un plan JSON válido de hasta 10 MB.',
+      'Choose a valid JSON plan up to 10 MB.',
+    ),
+    MISSING_DIRECTION: t(
+      'El plan necesita una dirección editorial por clip.',
+      'Each clip needs editorial direction.',
+    ),
+    QUOTE_MISMATCH: t(
+      'Una cita falta o se repite. Revisa el texto y el índice de frase.',
+      'Missing or ambiguous quote. Check the text and cue index.',
+    ),
+    UNORDERED_STEPS: t(
+      'Ordena los pasos por tiempo de aparición.',
+      'Sort the steps by spoken time.',
+    ),
+    OUTSIDE_CUT: t('Hay una cita fuera del corte.', 'A quote falls outside the cut.'),
+    INVALID_INSERT_RANGE: t(
+      'Comprueba el archivo de apoyo y su duración.',
+      'Check the insert and its duration.',
+    ),
+    EFFECT_CONFLICT: t(
+      'Hay efectos incompatibles. Revisa los tiempos y los ajustes del clip.',
+      'Conflicting effects. Check timing and clip settings.',
+    ),
     INVALID_MEDIA: t(
       'Usa un MP4 H.264 o un video WebM compatible.',
       'Choose an H.264 MP4 or a compatible WebM video.',
@@ -315,7 +344,22 @@ function App() {
         <fieldset disabled={busy}>
           <Editor
             key={p.id}
-            {...{ p, idx, choose, t }}
+            {...{ p, idx, choose, t, dirty }}
+            importPlan={(file) =>
+              run(async () => {
+                if (dirty) throw Error('CONFLICT')
+                let plan: unknown
+                try {
+                  if (file.size > 10 * 1024 * 1024) throw Error()
+                  plan = JSON.parse(await file.text())
+                } catch {
+                  throw Error('BAD_PLAN')
+                }
+                const result = await api('projects/' + p.id + '/direct', 'POST', plan)
+                show(await api('projects/' + result.id))
+                list(await api('projects'))
+              })
+            }
             update={(next) => {
               load(next)
               mark(true)
@@ -456,20 +500,25 @@ function App() {
                         </div>
                       ) : j.status === 'failed' ? (
                         <p>
-                          {j.error === 'MOTION_UNAVAILABLE'
+                          {j.error === 'STALE_DIRECTION'
                             ? t(
-                                'Falta Remotion o Chromium. Elige Básico en Gancho o instala el módulo.',
-                                'Missing Remotion or Chromium. Choose Basic under Hook or set up the module.',
+                                'Revisa los pasos señalados en Dirección editorial.',
+                                'Review the flagged steps in Editorial direction.',
                               )
-                            : j.error === 'MOTION_FAILED'
+                            : j.error === 'MOTION_UNAVAILABLE'
                               ? t(
-                                  'Falló la animación. Reintenta o elige Básico en Gancho.',
-                                  'Animation failed. Retry or choose Basic under Hook.',
+                                  'Falta Remotion o Chromium. Elige Básico en Gancho o instala el módulo.',
+                                  'Missing Remotion or Chromium. Choose Basic under Hook or set up the module.',
                                 )
-                              : t(
-                                  'Error de exportación. Revisa FFmpeg y vuelve a intentarlo.',
-                                  'Export failed. Check FFmpeg and try again.',
-                                )}
+                              : j.error === 'MOTION_FAILED'
+                                ? t(
+                                    'Falló la animación. Reintenta o elige Básico en Gancho.',
+                                    'Animation failed. Retry or choose Basic under Hook.',
+                                  )
+                                : t(
+                                    'Error de exportación. Revisa FFmpeg y vuelve a intentarlo.',
+                                    'Export failed. Check FFmpeg and try again.',
+                                  )}
                         </p>
                       ) : (
                         <div className="row">

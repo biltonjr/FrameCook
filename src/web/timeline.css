@@ -133,3 +133,12 @@
   background: var(--mint);
   border-radius: 5px 5px 0 0;
 }
+.direction-tick {
+  position: absolute;
+  top: 21px;
+  transform: translateX(-50%) rotate(45deg);
+  height: 7px;
+  width: 7px;
+  background: var(--mint);
+  box-shadow: 0 0 0 2px var(--panel);
+}

@@ -47,6 +47,8 @@ export type Playback = Edit & { pins?: { at: number; emphasis?: boolean; sound?:
 type Mark = {
   step: Step
   at?: number
+  from?: number
+  until?: number
   timed?: boolean
   issue?: 'QUOTE_MISMATCH' | 'OUTSIDE_CUT' | 'EFFECT_CONFLICT' | 'UNORDERED_STEPS'
 }
@@ -71,7 +73,7 @@ function anchor(clip: Edit, cues: Cue[], step: Step): Mark {
   const from = matches[0]
   // Resolve on the same trimmed clock used by karaoke, even for a phrase-only SRT.
   let offset = 0
-  let result: Mark | undefined
+  const result: Mark = { step }
   for (let i = step.cue; i < cues.length && offset < from + words.length; i++) {
     const c = cues[i]
     const count = tokens(c.text).length
@@ -89,12 +91,21 @@ function anchor(clip: Edit, cues: Cue[], step: Step): Mark {
       offset + skip + tokens(local.text).length < Math.min(offset + count, from + words.length)
     )
       return { step, issue: 'OUTSIDE_CUT' }
-    const n = from + focus - offset - skip
-    const span = highlights(local, 1)[n]
-    if (span) result = { step, at: clip.start + span.start, timed: !!local.wordStarts }
+    const spans = highlights(local, 1)
+    const relative = from - offset - skip
+    const span = spans[relative + focus]
+    if (spans[relative]) result.from = clip.start + spans[relative].start
+    if (span) {
+      result.at = clip.start + span.start
+      result.timed = !!local.wordStarts
+    }
+    const last = spans[relative + words.length - 1]
+    if (last) result.until = clip.start + last.end
     offset += count
   }
-  return result ?? missing
+  return result.from !== undefined && result.at !== undefined && result.until !== undefined
+    ? result
+    : missing
 }
 
 // Virtual effects keep the manual timeline intact when a reviewer mutes a step.

@@ -13,7 +13,9 @@ import { zoomAt } from '../zoom.ts'
 import { Opening } from './opening.tsx'
 import { hookSpans, hookFrame, hookDefault } from '../hooks.ts'
 import { ShotReview } from './assistant.tsx'
-import { useEffect, useRef, useState } from 'react'
+import { direct } from '../direction.ts'
+import { DirectionPanel } from './direction.tsx'
+import { useMemo, useEffect, useRef, useState } from 'react'
 import {
   Captions,
   Search,
@@ -47,10 +49,22 @@ interface Props {
   choose: (i: number) => void
   t: Translate
   update: (p: Project) => void
+  dirty: boolean
+  importPlan: (file: File) => void
   makeLead: (first: number, last: number) => Promise<void>
   importTrack: (f: File, offset: number) => Promise<void>
 }
-export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Props) {
+export function Editor({
+  p,
+  idx,
+  choose,
+  t,
+  update,
+  importTrack,
+  makeLead,
+  dirty,
+  importPlan,
+}: Props) {
   const clip = p.clips[idx]
   const [at, setAt] = useState(clip.start)
   const [playing, play] = useState(false)
@@ -62,7 +76,8 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
   const [importing, setFile] = useState<File>()
   const [offset, shift] = useState('0')
   const vid = useRef<HTMLVideoElement>(null)
-  const enableAudio = useHookAudio(vid, clip, p.cues, muted || original)
+  const { edit: playback, marks } = useMemo(() => direct(clip, p.cues), [clip, p.cues])
+  const enableAudio = useHookAudio(vid, playback, p.cues, muted || original)
   const stopAt = useRef<number | undefined>(undefined)
   const file = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -80,11 +95,14 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
     setAt(us)
   }
   function replayOpening() {
+    replay(clip.start, clip.start + 5 * SECOND)
+  }
+  function replay(start: number, stop: number) {
     const video = vid.current!
     source(false)
     if (!muted) enableAudio()
-    seek(clip.start)
-    stopAt.current = clip.start + 5 * SECOND
+    seek(Math.max(start, clip.start))
+    stopAt.current = stop
     if (window.matchMedia('(max-width: 840px)').matches)
       video.closest('.monitor')?.scrollIntoView({ block: 'center' })
     video.play().catch((error) => {
@@ -203,17 +221,17 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
     highlights(local, clip.wordWindow).find(
       (s) => s.start <= at - clip.start && s.end > at - clip.start,
     )
-  const effect = highlighted && wordEffect(clip, highlighted)
+  const effect = highlighted && wordEffect(playback, highlighted)
   const zoom = clip.zoom ?? 100
   const [preset, setPreset] = useState(() => localStorage.getItem('caption-look'))
   const videoStyle = {
     objectPosition: (original ? 50 : pan) + '% center',
-    transform: original ? 'none' : 'scale(' + zoomAt(clip, at) / 100 + ')',
+    transform: original ? 'none' : 'scale(' + zoomAt(playback, at) / 100 + ')',
   }
   const title = t('Transcripción', 'Transcript')
   const range = t('Corte', 'Trim')
   const frame = t('Encuadre', 'Framing')
-  const insert = clip.inserts?.find((i) => at >= i.at && at < i.at + i.duration)
+  const insert = playback.inserts?.find((i) => at >= i.at && at < i.at + i.duration)
   const inside = at >= clip.start && at < clip.end
   const opening = hookSpans(clip).find((s) => s.start <= at - clip.start && s.end > at - clip.start)
   const matches = p.cues
@@ -370,6 +388,7 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
                       post: undefined,
                       title: 'Clip ' + (p.clips.length + 1),
                       hook: '',
+                      direction: undefined,
                       keywords: undefined,
                       inserts: undefined,
                       overlay: undefined,
@@ -538,6 +557,12 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
             <h2>{t('Ajustes del clip', 'Clip settings')}</h2>
             <small>v{p.version}</small>
           </div>
+          <DirectionPanel
+            key={'direction-' + idx}
+            {...{ clip, at, marks, t, change, dirty, importPlan }}
+            play={replay}
+            briefUrl={p.cues.length ? '/api/projects/' + p.id + '/brief?index=' + idx : undefined}
+          />
           <section>
             <label>
               {t('Nombre', 'Name')}
@@ -863,7 +888,7 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
           />
         </aside>
       </main>
-      <Timeline project={p} clip={clip} at={at} seek={seek} t={t} />
+      <Timeline project={p} clip={playback} marks={marks} at={at} seek={seek} t={t} />
     </>
   )
 }

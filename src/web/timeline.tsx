@@ -8,11 +8,13 @@ export type Translate = (es: string, en: string) => string
 
 export function Timeline({
   project,
+  marks,
   clip,
   at,
   seek,
   t,
 }: {
+  marks: ReturnType<typeof import('../direction.ts').direct>['marks']
   project: Project
   clip: Edit
   at: number
@@ -98,6 +100,14 @@ export function Timeline({
           (s) =>
             s.at > left &&
             s.at < right && <div key={s.at} className="marker" style={{ left: pct(s.at) }} />,
+        )}
+        {marks.map(
+          (m, i) =>
+            m.at !== undefined &&
+            !m.issue &&
+            !m.step.disabled && (
+              <i className="direction-tick" key={i} style={{ left: pct(m.at) }} />
+            ),
         )}
         {at >= left && at <= right && <div className="pointer" style={{ left: pct(at) }} />}
         <input
