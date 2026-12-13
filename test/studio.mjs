@@ -145,6 +145,12 @@ try {
   await copy.locator('input').fill('A new post')
   await copy.locator('textarea').first().fill('A description')
   await copy.locator('textarea').last().fill('#demo')
+  await copy.locator('.platform-tabs').getByRole('tab', { name: 'Shorts' }).click()
+  await copy.getByRole('button', { name: 'Copiar título' }).waitFor()
+  await copy.getByRole('button', { name: 'Copiar descripción' }).waitFor()
+  await copy.locator('.platform-tabs').getByRole('tab', { name: 'Reels' }).click()
+  await copy.getByRole('button', { name: 'Copiar texto' }).waitFor()
+  assert.ok(await copy.evaluate((el) => el.scrollWidth <= el.clientWidth))
   const music = page.locator('.music')
   const tone = join(temp, 'Keys.wav')
   execFileSync('ffmpeg', [
@@ -542,6 +548,35 @@ try {
     () => document.querySelector('.proxy-toggle')?.getAttribute('aria-pressed') === 'true',
   )
   await overlayPage.locator('.proxy-toggle').click()
+  // Platform-tailored post drafts: >100-char Shorts warning, per-platform override, reload persistence on mobile + desktop.
+  await overlayCopy
+    .locator('input')
+    .first()
+    .fill('Host explains ' + 'details '.repeat(14).trim())
+  await overlayCopy.locator('.platform-tabs').getByRole('tab', { name: 'Shorts' }).click()
+  await overlayCopy
+    .locator('.platform-warn')
+    .getByText('Title exceeds 100 characters on Shorts')
+    .waitFor()
+  await overlayCopy.locator('.platform-customize').click()
+  await overlayCopy.locator('.platform-override input').fill('Host explains the short setup')
+  assert.equal(await overlayCopy.locator('.platform-warn').count(), 0)
+  assert.ok(await overlayCopy.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  assert.equal(
+    await overlayPage.evaluate(() => document.body.scrollWidth <= window.innerWidth),
+    true,
+  )
+  await overlayPage.locator('.save').click()
+  await overlayPage.waitForFunction(() => document.querySelector('.save').disabled)
+  await overlayPage.setViewportSize({ width: 1280, height: 800 })
+  await overlayPage.reload()
+  await overlayCopy.locator('summary').click()
+  await overlayCopy.locator('.platform-tabs').getByRole('tab', { name: 'Shorts' }).click()
+  assert.equal(
+    await overlayCopy.locator('.platform-override input').inputValue(),
+    'Host explains the short setup',
+  )
+  assert.ok(await overlayCopy.evaluate((el) => el.scrollWidth <= el.clientWidth))
   await overlayPage.close()
   assert.deepEqual(errors, [])
   console.log(

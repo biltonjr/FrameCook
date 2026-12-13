@@ -22,6 +22,146 @@
   display: block;
   margin-top: 6px;
 }
+.copy-editor .platform-drafts {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 10px;
+}
+.copy-editor .platform-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.copy-editor .platform-label {
+  font-size: 12px;
+  font-weight: 680;
+  color: var(--dim);
+}
+.copy-editor .platform-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  background: #14161b;
+  border: 1px solid var(--line);
+}
+.copy-editor .platform-tabs button {
+  padding: 5px 9px;
+  font-size: 12px;
+  color: var(--dim);
+  gap: 5px;
+}
+.copy-editor .platform-tabs button.active {
+  background: #ffffff14;
+  color: var(--ink);
+}
+.copy-editor .platform-tabs .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.copy-editor .platform-tabs .dot.warn {
+  background: var(--gold);
+}
+.copy-editor .platform-tabs .dot.custom {
+  background: var(--mint);
+}
+.copy-editor .platform-card {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 9px;
+  background: #14161b;
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.copy-editor .platform-warn {
+  color: var(--gold);
+  font-size: 12px;
+}
+.copy-editor .platform-block {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.copy-editor .platform-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.copy-editor .platform-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.copy-editor .platform-actions code {
+  font: 11px var(--mono);
+  color: var(--dim);
+}
+.copy-editor .platform-actions code.over {
+  color: var(--gold);
+  font-weight: 680;
+}
+.copy-editor .copy-btn {
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--mint);
+  background: #73d9ce10;
+  border: 1px solid #73d9ce30;
+  gap: 5px;
+}
+.copy-editor .copy-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.copy-editor .platform-preview {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--panel);
+  border: 1px solid #2b2e37;
+  font:
+    12.5px/1.45 'Manrope Variable',
+    sans-serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 132px;
+  overflow: auto;
+}
+.copy-editor .platform-customize,
+.copy-editor .platform-reset {
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--mint);
+  border: 1px solid #73d9ce35;
+  background: #73d9ce0d;
+}
+.copy-editor .platform-customize {
+  width: 100%;
+}
+.copy-editor .platform-override {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 4px;
+}
+.copy-editor .platform-override label {
+  margin-top: 8px;
+}
+.copy-editor .custom-tag {
+  color: var(--mint);
+  font-weight: 650;
+}
 .delivery,
 .technical {
   font-size: 13px;

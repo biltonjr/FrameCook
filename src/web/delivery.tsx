@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react'
-import { FolderDown, Download, ScanLine, CircleCheck } from 'lucide-react'
-import type { Edit, Project } from '../model.ts'
+import { FolderDown, Download, ScanLine, CircleCheck, Copy, Check } from 'lucide-react'
+import type { Edit, PlatformPostOverride, Project, Publication } from '../model.ts'
 import { postChecks, type BatchRow } from '../campaign.ts'
+import { platforms, type Platform } from '../layout.ts'
+import {
+  basePost,
+  cleanPlatformOverrides,
+  tailorClipPosts,
+  type PostPlatformWarning,
+} from '../post.ts'
 import type { Report } from '../server/delivery.ts'
 import { review } from '../review.ts'
 import { clock, SECOND } from '../time.ts'
@@ -20,6 +27,30 @@ export function postRuleLabels(t: Translate): Record<string, string> {
   }
 }
 
+export function platformWarningLabels(t: Translate): Record<PostPlatformWarning, string> {
+  return {
+    EMPTY_TITLE: t('Falta título para Shorts', 'Missing Shorts title'),
+    TITLE_TOO_LONG: t(
+      'Título supera 100 caracteres en Shorts',
+      'Title exceeds 100 characters on Shorts',
+    ),
+    CAPTION_TOO_LONG: t(
+      'El texto supera el límite de esta red',
+      'Caption exceeds this platform limit',
+    ),
+    TOO_MANY_HASHTAGS: t(
+      'Demasiados hashtags para esta red',
+      'Too many hashtags for this platform',
+    ),
+  }
+}
+
+const platformNames: Record<Platform, string> = {
+  tiktok: 'TikTok',
+  reels: 'Reels',
+  shorts: 'Shorts',
+}
+
 export function CopyEditor({
   p,
   idx,
@@ -33,16 +64,70 @@ export function CopyEditor({
   t: Translate
   change: (patch: Partial<Edit>) => void
 }) {
-  const post = clip.post ?? {
-    title: clip.title,
-    description: hookSpans(clip)
-      .map((x) => x.text)
-      .join(' '),
-    hashtags: '',
-  }
+  const hook = hookSpans(clip)
+    .map((x) => x.text)
+    .join(' ')
+  const post = basePost(clip, hook)
+  const [platform, setPlatform] = useState<Platform>(clip.safePlatform ?? 'tiktok')
+  const [copied, setCopied] = useState<'title' | 'body' | null>(null)
+  useEffect(() => {
+    setCopied(null)
+  }, [idx, platform])
   const flags = postChecks(p, idx)
   const labels = postRuleLabels(t)
+  const warnLabels = platformWarningLabels(t)
   const mention = p.campaign?.postRules?.finalMention
+  const tailored = useMemo(
+    () => tailorClipPosts(clip, p.campaign?.postRules, hook),
+    [clip, p.campaign?.postRules, hook],
+  )
+  const current = tailored[platform]
+  const override = clip.post?.platforms?.[platform]
+  function updatePost(next: Publication) {
+    const cleaned = cleanPlatformOverrides(next.platforms)
+    change({
+      post: {
+        title: next.title,
+        description: next.description,
+        hashtags: next.hashtags,
+        ...(cleaned ? { platforms: cleaned } : {}),
+      },
+    })
+  }
+  function updatePlatform(patch: Partial<PlatformPostOverride>) {
+    updatePost({
+      ...post,
+      platforms: {
+        ...post.platforms,
+        [platform]: {
+          title: override?.title ?? post.title,
+          description: override?.description ?? post.description,
+          hashtags: override?.hashtags ?? post.hashtags,
+          ...patch,
+        },
+      },
+    })
+  }
+  function resetPlatform() {
+    if (!post.platforms) return
+    const next = { ...post.platforms }
+    delete next[platform]
+    updatePost({ ...post, platforms: next })
+  }
+  async function copyText(kind: 'title' | 'body', value: string) {
+    if (!value) return
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopied(kind)
+      window.setTimeout(() => setCopied((v) => (v === kind ? null : v)), 1500)
+    } catch {
+      // Clipboard access can be blocked outside a focused secure gesture.
+    }
+  }
+  const activeAlerts = [
+    ...current.warnings.map((w) => warnLabels[w]),
+    ...(current.customized ? current.campaignChecks.map((f) => labels[f] ?? f) : []),
+  ]
   return (
     <section className="copy-editor">
       <details>
@@ -60,7 +145,7 @@ export function CopyEditor({
           <input
             maxLength={250}
             value={post.title}
-            onChange={(e) => change({ post: { ...post, title: e.target.value } })}
+            onChange={(e) => updatePost({ ...post, title: e.target.value })}
           />
         </label>
         <small className="hint">
@@ -75,7 +160,7 @@ export function CopyEditor({
             rows={4}
             maxLength={4000}
             value={post.description}
-            onChange={(e) => change({ post: { ...post, description: e.target.value } })}
+            onChange={(e) => updatePost({ ...post, description: e.target.value })}
           />
         </label>
         <label>
@@ -84,9 +169,196 @@ export function CopyEditor({
             rows={2}
             maxLength={600}
             value={post.hashtags}
-            onChange={(e) => change({ post: { ...post, hashtags: e.target.value } })}
+            onChange={(e) => updatePost({ ...post, hashtags: e.target.value })}
           />
         </label>
+        <div className="platform-drafts">
+          <div className="platform-head">
+            <span className="platform-label">{t('Borrador por red', 'Platform drafts')}</span>
+            <div
+              className="platform-tabs"
+              role="tablist"
+              aria-label={t('Red destino', 'Destination platform')}
+            >
+              {platforms.map((plat) => {
+                const item = tailored[plat]
+                const hasWarn =
+                  item.warnings.length > 0 || (item.customized && item.campaignChecks.length > 0)
+                return (
+                  <button
+                    key={plat}
+                    type="button"
+                    role="tab"
+                    aria-selected={platform === plat}
+                    className={platform === plat ? 'active' : ''}
+                    onClick={() => setPlatform(plat)}
+                  >
+                    {platformNames[plat]}
+                    {hasWarn ? (
+                      <span className="dot warn" aria-hidden="true" />
+                    ) : item.customized ? (
+                      <span className="dot custom" aria-hidden="true" />
+                    ) : null}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <div className="platform-card" role="tabpanel">
+            {!!activeAlerts.length && (
+              <strong className="platform-warn" role="status">
+                {activeAlerts.join(' · ')}
+              </strong>
+            )}
+            {current.overFold && !activeAlerts.length && (
+              <small className="hint">
+                {t(
+                  'La primera línea supera el corte visible antes de «ver más».',
+                  'Opening line exceeds the visible preview fold.',
+                )}
+              </small>
+            )}
+            {current.mode === 'split' ? (
+              <>
+                <div className="platform-block">
+                  <div className="platform-meta">
+                    <span>{t('Título', 'Title')}</span>
+                    <span className="platform-actions">
+                      <code
+                        className={
+                          current.chars.titleLimit && current.chars.title > current.chars.titleLimit
+                            ? 'over'
+                            : ''
+                        }
+                      >
+                        {current.chars.title}/{current.chars.titleLimit}
+                      </code>
+                      <button
+                        type="button"
+                        className="copy-btn"
+                        disabled={!current.title}
+                        onClick={() => copyText('title', current.title)}
+                      >
+                        {copied === 'title' ? <Check /> : <Copy />}
+                        {copied === 'title'
+                          ? t('Copiado', 'Copied')
+                          : t('Copiar título', 'Copy title')}
+                      </button>
+                    </span>
+                  </div>
+                  <pre className="platform-preview">{current.title || '—'}</pre>
+                </div>
+                <div className="platform-block">
+                  <div className="platform-meta">
+                    <span>{t('Descripción', 'Description')}</span>
+                    <span className="platform-actions">
+                      <code
+                        className={
+                          current.chars.body > current.chars.bodyLimit ||
+                          current.hashtagCount > current.hashtagLimit
+                            ? 'over'
+                            : ''
+                        }
+                      >
+                        {current.chars.body}/{current.chars.bodyLimit} · #{current.hashtagCount}/
+                        {current.hashtagLimit}
+                      </code>
+                      <button
+                        type="button"
+                        className="copy-btn"
+                        disabled={!current.body}
+                        onClick={() => copyText('body', current.body)}
+                      >
+                        {copied === 'body' ? <Check /> : <Copy />}
+                        {copied === 'body'
+                          ? t('Copiado', 'Copied')
+                          : t('Copiar descripción', 'Copy description')}
+                      </button>
+                    </span>
+                  </div>
+                  <pre className="platform-preview">{current.body || '—'}</pre>
+                </div>
+              </>
+            ) : (
+              <div className="platform-block">
+                <div className="platform-meta">
+                  <span>{t('Texto listo', 'Ready caption')}</span>
+                  <span className="platform-actions">
+                    <code
+                      className={
+                        current.chars.body > current.chars.bodyLimit ||
+                        current.hashtagCount > current.hashtagLimit
+                          ? 'over'
+                          : ''
+                      }
+                    >
+                      {current.chars.body}/{current.chars.bodyLimit} · #{current.hashtagCount}/
+                      {current.hashtagLimit}
+                    </code>
+                    <button
+                      type="button"
+                      className="copy-btn"
+                      disabled={!current.body}
+                      onClick={() => copyText('body', current.body)}
+                    >
+                      {copied === 'body' ? <Check /> : <Copy />}
+                      {copied === 'body'
+                        ? t('Copiado', 'Copied')
+                        : t('Copiar texto', 'Copy caption')}
+                    </button>
+                  </span>
+                </div>
+                <pre className="platform-preview">{current.body || '—'}</pre>
+              </div>
+            )}
+            {current.customized ? (
+              <div className="platform-override">
+                <div className="platform-meta">
+                  <span className="custom-tag">
+                    {t('Personalizado para ', 'Customized for ') + platformNames[platform]}
+                  </span>
+                  <button type="button" className="platform-reset" onClick={resetPlatform}>
+                    {t('Usar texto base', 'Use base copy')}
+                  </button>
+                </div>
+                <label>
+                  {t('Título en ', 'Title on ') + platformNames[platform]}
+                  <input
+                    maxLength={250}
+                    value={override?.title ?? post.title}
+                    onChange={(e) => updatePlatform({ title: e.target.value })}
+                  />
+                </label>
+                <label>
+                  {t('Descripción en ', 'Description on ') + platformNames[platform]}
+                  <textarea
+                    rows={3}
+                    maxLength={4000}
+                    value={override?.description ?? post.description}
+                    onChange={(e) => updatePlatform({ description: e.target.value })}
+                  />
+                </label>
+                <label>
+                  {t('Hashtags en ', 'Hashtags on ') + platformNames[platform]}
+                  <textarea
+                    rows={2}
+                    maxLength={600}
+                    value={override?.hashtags ?? post.hashtags}
+                    onChange={(e) => updatePlatform({ hashtags: e.target.value })}
+                  />
+                </label>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="platform-customize"
+                onClick={() => updatePlatform({})}
+              >
+                {t('Personalizar para ', 'Customize for ') + platformNames[platform]}
+              </button>
+            )}
+          </div>
+        </div>
         {mention && (
           <small className="hint">
             {t('Comprueba en la red destino que ', 'Verify on the destination platform that ')}
@@ -216,8 +488,8 @@ export function Delivery({
                   'Save your pending reviews to include them.',
                 )
               : t(
-                  'Incluye MP4, subtítulos, textos y notas privadas.',
-                  'Includes MP4s, captions, post copy and private notes.',
+                  'Incluye MP4, subtítulos, borradores por red y notas privadas.',
+                  'Includes MP4s, captions, platform post drafts and private notes.',
                 )}
       </p>
       <button
