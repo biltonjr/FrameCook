@@ -77,6 +77,8 @@ Agent edits accept `captionMotion` values `still`, `keys` and `all`, and a `keyw
 
 ## Editorial zoom
 
+In the karaoke word panel, **Add zooms** creates editable 6% pushes on selected words. Each starts 420 ms early, peaks as the word is spoken and ends before a hard cut, freeze or clip end. Automatic starts stay four seconds apart and avoid existing pushes. Inspect each result in Framing. Zooms are independent source-time anchors after creation. Changing a keyword does not retime existing edits.
+
 In **Framing**, use **Zoom here** at a phrase or **Suggest** to try an emphasis based on pauses, questions and contrasts in the transcript. Check faces and gestures at peak magnification. A mint mark on the timeline shows each active interval. Click its timestamp to check the peak. Adjust boost and duration, or remove it with the trash button.
 
 For agents, set up to 12 sorted `zoomBeats` entries per clip. Each takes an absolute source time `at`, a `duration` of 500000 to 5000000 microseconds and an `amount` of 1 to 15 percentage points above base zoom. Effective zoom is capped at 130%. The ramp returns to base before another beat, a hard shot change, a held image or the clip end. Beats outside the selection or with less than half a second available stay inactive. `review` returns active spans and a possible next beat. Check a suggestion in context before saving it.

@@ -298,6 +298,11 @@ try {
   assert.ok(await library.evaluate((el) => el.scrollWidth <= el.clientWidth))
   await library.getByText('Undo style').click()
   assert.equal(await style('Basic').getAttribute('aria-pressed'), 'true')
+  await page.locator('.looks').getByText('Karaoke').click()
+  await emphasis.locator('select').selectOption({ label: 'ejemplo' })
+  await emphasis.locator('.key-zooms').click()
+  await page.locator('.zoom-detail').first().waitFor()
+  assert.ok(await emphasis.locator('.key-zooms').isDisabled())
   assert.deepEqual(errors, [])
   console.log(
     'Passed import, correction, playback, music, background export, campaign review, download and mobile layout.',

@@ -54,3 +54,25 @@ test('trim, select and animate a spoken word on its original clock', () => {
   assert.equal(lookOf(c).captionMotion, 'keys')
   assert.ok(!('keywords' in lookOf(c)))
 })
+
+import { keywordZooms, zoomAt } from '../src/zoom.ts'
+test('reach the word on the zoom plateau and protect cuts and previous edits', () => {
+  const clip = { ...c, end: 14e6 }
+  const hits = [2e6, 3e6, 6e6, 7e6, 11e6].map((at) => ({ at, end: at + 400000 }))
+  const beats = keywordZooms(clip, hits)
+  assert.deepEqual(
+    beats.map((b) => b.at),
+    [1580000, 5580000, 10580000],
+  )
+  const done = { ...clip, zoomBeats: beats }
+  assert.equal(zoomAt(done, 2e6), 106)
+  assert.deepEqual(keywordZooms(done, hits), [])
+  assert.deepEqual(
+    keywordZooms({ ...clip, shots: [{ at: 2e6, x: 0 }], holdAt: 6e6 }, hits).map((b) => b.at),
+    [2580000],
+  )
+  assert.deepEqual(
+    keywordZooms({ ...clip, zoomBeats: [{ at: 1e6, duration: 5e6, amount: 5 }] }, [hits[2]]),
+    [],
+  )
+})

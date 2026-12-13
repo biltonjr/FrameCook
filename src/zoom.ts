@@ -83,3 +83,31 @@ export function suggestBeat(clip: Edit, track: Cue[]): ZoomBeat | undefined {
     ? { at: best.at, duration: Math.floor(best.duration / 100000) * 100000, amount: 6 }
     : undefined
 }
+
+// Approach before the word, reach the plateau on its onset. Leave manual beats untouched.
+export function keywordZooms(clip: Edit, hits: { at: number; end: number }[]) {
+  const existing = clip.zoomBeats ?? []
+  const added: ZoomBeat[] = []
+  if ((clip.zoom ?? 100) >= 130) return added
+  for (const hit of hits) {
+    if (existing.length + added.length >= maxBeats) break
+    const at = hit.at - 420000
+    if (
+      at < clip.start ||
+      [...existing, ...added].some(
+        (b) => Math.abs(at - b.at) < 4 * SECOND || (b.at <= at && b.at + b.duration > at),
+      )
+    )
+      continue
+    const next = clip.shots?.find((s) => !s.smooth && s.at > at)
+    const end = Math.min(
+      clip.end,
+      clip.holdAt ?? clip.end,
+      next?.at ?? clip.end,
+      hit.at + Math.max(1050000, hit.end - hit.at + 520000),
+      at + 2600000,
+    )
+    if (end - at >= 1260000) added.push({ at, duration: end - at, amount: 6 })
+  }
+  return added
+}

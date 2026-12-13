@@ -1,3 +1,4 @@
+import { keywordZooms } from '../zoom.ts'
 import { useMemo } from 'react'
 import { type Cue } from '../captions.ts'
 import { captionMotions, focused, suggestKeys, wordHits } from '../emphasis.ts'
@@ -31,6 +32,7 @@ export function Emphasis({
     [words, clip.keywords],
   )
   const hits = useMemo(() => words.filter((h) => focused(clip, h.key)), [clip, words])
+  const zooms = useMemo(() => keywordZooms(clip, hits), [clip, hits])
   const mode = clip.captionMotion ?? 'still'
   function toggle(word: string) {
     const on = keys.includes(word)
@@ -84,6 +86,20 @@ export function Emphasis({
           <option key={w}>{w}</option>
         ))}
       </select>
+      {!!hits.length && (
+        <button
+          className="key-zooms"
+          disabled={!zooms.length}
+          onClick={() => {
+            change({ zoomBeats: [...(clip.zoomBeats ?? []), ...zooms].sort((a, b) => a.at - b.at) })
+            seek(zooms[0].at + 420000)
+          }}
+        >
+          {zooms.length
+            ? t('Añadir zooms', 'Add zooms') + ' (' + zooms.length + ')'
+            : t('Sin espacio para más zooms', 'No room for more zooms')}
+        </button>
+      )}
       {keys.length > 0 && (
         <small>
           {hits.length} {t('coincidencias', 'matches')} ·{' '}
