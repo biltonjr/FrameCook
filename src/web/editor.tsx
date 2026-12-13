@@ -42,6 +42,7 @@ import {
   X,
 } from 'lucide-react'
 import { overlayRoles, overlayStatus } from '../campaign.ts'
+import { layouts, platforms, safeAreaWarnings, safeZone } from '../layout.ts'
 import { highlights } from '../captions.ts'
 import { clock, SECOND } from '../time.ts'
 import { panAt, shotAt, type Edit, type Project } from '../model.ts'
@@ -82,6 +83,7 @@ export function Editor({
   const [importing, setFile] = useState<File>()
   const [offset, shift] = useState('0')
   const vid = useRef<HTMLVideoElement>(null)
+  const auxVid = useRef<HTMLVideoElement>(null)
   const { edit: playback, marks } = useMemo(() => direct(clip, p.cues), [clip, p.cues])
   const enableAudio = useHookAudio(vid, playback, p.cues, muted || original)
   const stopAt = useRef<number | undefined>(undefined)
@@ -103,6 +105,7 @@ export function Editor({
     const hit = segs.findIndex((s) => us >= s.start && us < s.end)
     if (hit >= 0) segIdx.current = hit
     if (vid.current) vid.current.currentTime = us / SECOND
+    if (auxVid.current) auxVid.current.currentTime = us / SECOND
     setAt(us)
   }
   function seekOutput(outUs: number) {
@@ -293,9 +296,21 @@ export function Editor({
   const effect = highlighted && wordEffect(playback, highlighted)
   const zoom = clip.zoom ?? 100
   const [preset, setPreset] = useState(() => localStorage.getItem('caption-look'))
+  const layout = clip.layout ?? 'fill'
+  const safe = clip.safePlatform ? safeZone(clip.safePlatform) : undefined
+  const safeWarnings = safeAreaWarnings(clip)
+  useEffect(() => {
+    const a = auxVid.current,
+      v = vid.current
+    if (!a || !v || original || layout === 'fill') return
+    if (Math.abs(a.currentTime - v.currentTime) > 0.08) a.currentTime = v.currentTime
+    if (playing && a.paused) void a.play().catch(() => {})
+    if (!playing && !a.paused) a.pause()
+  }, [playing, at, original, layout])
   const videoStyle = {
-    objectPosition: (original ? 50 : pan) + '% center',
-    transform: original ? 'none' : 'scale(' + zoomAt(playback, at) / 100 + ')',
+    objectPosition: (original || layout === 'fit' ? 50 : pan) + '% center',
+    objectFit: (!original && layout === 'fit' ? 'contain' : 'cover') as 'contain' | 'cover',
+    transform: original || layout !== 'fill' ? 'none' : 'scale(' + zoomAt(playback, at) / 100 + ')',
   }
   const title = t('Transcripción', 'Transcript')
   const range = t('Corte', 'Trim')
@@ -465,6 +480,7 @@ export function Editor({
                       segments: undefined,
                       overlay: undefined,
                       overlayDeclaration: undefined,
+                      brandOverlay: undefined,
                       shots: [],
                       zoomBeats: [],
                       holdAt: undefined,
@@ -482,7 +498,26 @@ export function Editor({
               className={'preview ' + (original ? 'original' : clip.captionBand ? 'band' : '')}
               style={original ? { aspectRatio: p.width + '/' + p.height } : undefined}
             >
-              <div className="picture">
+              <div
+                className={
+                  'picture' +
+                  (!original && layout === 'fit'
+                    ? ' fit-view'
+                    : !original && layout === 'split'
+                      ? ' split-view'
+                      : '')
+                }
+              >
+                {!original && layout === 'fit' && (
+                  <video
+                    ref={auxVid}
+                    className="bg-blur"
+                    src={'/api/projects/' + p.id + '/video'}
+                    playsInline
+                    muted
+                    aria-hidden="true"
+                  />
+                )}
                 <video
                   ref={vid}
                   src={'/api/projects/' + p.id + '/video'}
@@ -495,6 +530,17 @@ export function Editor({
                   onPause={() => play(false)}
                   style={videoStyle}
                 />
+                {!original && layout === 'split' && (
+                  <video
+                    ref={auxVid}
+                    className="split-bottom"
+                    src={'/api/projects/' + p.id + '/video'}
+                    playsInline
+                    muted
+                    aria-hidden="true"
+                    style={{ objectPosition: (clip.splitX ?? 75) + '% center' }}
+                  />
+                )}
                 {clip.holdAt !== undefined && (
                   <video
                     className="hold"
@@ -536,6 +582,27 @@ export function Editor({
                         zIndex: 1,
                       }}
                     />
+                  )}
+                  {clip.brandOverlay && (
+                    <img
+                      alt=""
+                      src={'/api/overlays/' + clip.brandOverlay}
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        width: '100%',
+                        height: '100%',
+                        pointerEvents: 'none',
+                        zIndex: 2,
+                      }}
+                    />
+                  )}
+                  {safe && (
+                    <div className="safe-guide" aria-hidden="true">
+                      <span className="safe-top" style={{ height: safe.top + '%' }} />
+                      <span className="safe-right" style={{ width: safe.right + '%' }} />
+                      <span className="safe-bottom" style={{ height: safe.bottom + '%' }} />
+                    </div>
                   )}
                   {clip.graphics ? (
                     <GraphicPreview clip={clip} elapsed={outAt} />
@@ -704,6 +771,31 @@ export function Editor({
               <h3>{frame}</h3>
               <small>{pan}%</small>
             </div>
+            <div
+              className="choices layout-choices"
+              role="group"
+              aria-label={t('Modo de encuadre', 'Framing layout')}
+            >
+              {layouts.map((mode) => (
+                <button
+                  key={mode}
+                  aria-pressed={layout === mode}
+                  className={layout === mode ? 'chosen' : ''}
+                  onClick={() =>
+                    change({
+                      layout: mode === 'fill' ? undefined : mode,
+                      ...(mode === 'split' && clip.splitX === undefined ? { splitX: 75 } : {}),
+                    })
+                  }
+                >
+                  {mode === 'fill'
+                    ? t('Vertical', 'Vertical')
+                    : mode === 'fit'
+                      ? t('Ancho + blur', 'Fit + blur')
+                      : t('Dividida', 'Split')}
+                </button>
+              ))}
+            </div>
             <ShotReview
               key={[p.id, p.version, idx, clip.start, clip.end].join('-')}
               p={p}
@@ -726,6 +818,53 @@ export function Editor({
                 )
               }}
             />
+            {layout === 'split' && (
+              <label>
+                {t('Plano inferior', 'Bottom pane')} · {clip.splitX ?? 75}%
+                <input
+                  type="range"
+                  aria-label={t('Plano inferior', 'Bottom pane')}
+                  value={clip.splitX ?? 75}
+                  onChange={(e) => change({ splitX: +e.target.value })}
+                />
+              </label>
+            )}
+            <div className="safe-block">
+              <small>{t('Márgenes de plataforma', 'Platform safe area')}</small>
+              <div
+                className="choices safe-choices"
+                role="group"
+                aria-label={t('Márgenes de plataforma', 'Platform safe area')}
+              >
+                {([undefined, ...platforms] as const).map((plat) => (
+                  <button
+                    key={plat ?? 'off'}
+                    aria-pressed={clip.safePlatform === plat}
+                    className={clip.safePlatform === plat ? 'chosen' : ''}
+                    onClick={() => change({ safePlatform: plat })}
+                  >
+                    {plat === undefined
+                      ? t('Sin guía', 'Off')
+                      : plat === 'tiktok'
+                        ? 'TikTok'
+                        : plat === 'reels'
+                          ? 'Reels'
+                          : 'Shorts'}
+                  </button>
+                ))}
+              </div>
+              {!!safeWarnings.length && (
+                <strong className="safe-warn" role="status">
+                  {safeWarnings
+                    .map((w) =>
+                      w === 'SAFE_BOTTOM_CAPTIONS'
+                        ? t('Subtítulos en zona de botones', 'Captions inside bottom UI zone')
+                        : t('Título en zona superior', 'Title inside top UI zone'),
+                    )
+                    .join(' · ')}
+                </strong>
+              )}
+            </div>
             <label>
               Zoom · {zoom}%
               <input

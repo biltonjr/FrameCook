@@ -127,6 +127,35 @@ export function ShotReview({
                 : t('Aplicar encuadres', 'Apply framing')}
             </button>
           )}
+          {plan.recommendedLayout && plan.recommendedLayout !== (clip.layout ?? 'fill') && (
+            <button
+              className="apply"
+              onClick={() =>
+                change({
+                  layout: plan.recommendedLayout,
+                  ...(plan.split ? { x: plan.split.x, splitX: plan.split.splitX } : {}),
+                })
+              }
+            >
+              {plan.recommendedLayout === 'split'
+                ? t('Probar pantalla dividida', 'Try split screen')
+                : t('Probar ancho con fondo desenfocado', 'Try blur-fit landscape')}
+            </button>
+          )}
+          {plan.reviewChecks?.length ? (
+            <small className="hint">
+              {t('Revisar en el vídeo: ', 'Inspect in footage: ')}
+              {plan.reviewChecks
+                .map((c) =>
+                  c === 'faces'
+                    ? t('caras', 'faces')
+                    : c === 'wide_action'
+                      ? t('acción ancha / objetos', 'wide action / objects')
+                      : t('texto ya incrustado', 'embedded text'),
+                )
+                .join(' · ')}
+            </small>
+          ) : null}
           {plan.zoom > 100 && plan.zoom !== clip.zoom && (!stale || applied) && (
             <button className="apply" onClick={() => change({ zoom: plan.zoom })}>
               {t('Probar zoom', 'Try zoom')} · {plan.zoom}%

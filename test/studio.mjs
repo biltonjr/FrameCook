@@ -494,6 +494,19 @@ try {
   )
   await overlayPage.locator('.save').click()
   await overlayPage.waitForFunction(() => document.querySelector('.save').disabled)
+  // Layout framing modes (Fit + blur, Split) and platform safe-area guides on desktop + mobile.
+  await overlayPage.locator('.layout-choices').getByRole('button', { name: 'Fit + blur' }).click()
+  await overlayPage.locator('.picture.fit-view .bg-blur').waitFor()
+  await overlayPage.locator('.layout-choices').getByRole('button', { name: 'Split' }).click()
+  await overlayPage.locator('.picture.split-view .split-bottom').waitFor()
+  await overlayPage.locator('.safe-choices').getByRole('button', { name: 'TikTok' }).click()
+  await overlayPage.locator('.safe-guide').waitFor()
+  assert.equal(
+    await overlayPage.evaluate(() => document.body.scrollWidth <= window.innerWidth),
+    true,
+  )
+  await overlayPage.locator('.save').click()
+  await overlayPage.waitForFunction(() => document.querySelector('.save').disabled)
   await overlayPage.close()
   assert.deepEqual(errors, [])
   console.log(
