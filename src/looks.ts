@@ -1,6 +1,6 @@
 import { keywordZooms } from './zoom.ts'
 import type { Cue } from './captions.ts'
-import { hookSounds, wordSoundModes } from './sound.ts'
+import { hookSounds, voicePresets, wordSoundModes } from './sound.ts'
 import { captionMotions, focused, wordHits, suggestKeys } from './emphasis.ts'
 import { z } from 'zod'
 import { captionThemes } from './callouts.ts'
@@ -45,6 +45,7 @@ const treatment = z.object({
   hookLevel: level,
   wordSound: z.enum(wordSoundModes),
   wordLevel: level,
+  voice: z.enum(voicePresets).optional(),
 })
 const library = z.array(
   z.object({
@@ -120,18 +121,99 @@ export const starters = [
       hookStyle: 'classic',
       hookDuration: 3500000,
       style: 'white',
+      captionTheme: 'editorial',
       position: 18,
+    },
+  },
+  {
+    name: 'Finance',
+    treatment: {
+      keys: 3,
+      boost: 4,
+      hookSound: 'ding',
+      hookLevel: -28,
+      wordSound: 'tap',
+      wordLevel: -30,
+      voice: 'clean',
+    },
+    look: {
+      captionMotion: 'keys',
+      captionTheme: 'pill',
+      progressBar: true,
+      graphics: defaults.editorial,
+      hookStyle: 'split',
+      hookDuration: 3000000,
+      style: 'karaoke',
+      wordWindow: 2,
+      position: 18,
+    },
+  },
+  {
+    name: 'Sports',
+    treatment: {
+      keys: 5,
+      boost: 11,
+      hookSound: 'hit',
+      hookLevel: -23,
+      wordSound: 'whoosh',
+      wordLevel: -25,
+      voice: 'punch',
+    },
+    look: {
+      captionMotion: 'all',
+      captionTheme: 'punch',
+      progressBar: true,
+      graphics: defaults.impact,
+      hookStyle: 'classic',
+      hookDuration: 1800000,
+      style: 'karaoke',
+      wordWindow: 1,
+      position: 22,
+    },
+  },
+  {
+    name: 'Comedy',
+    treatment: {
+      keys: 4,
+      boost: 6,
+      hookSound: 'pop',
+      hookLevel: -26,
+      wordSound: 'pop',
+      wordLevel: -28,
+      voice: 'punch',
+    },
+    look: {
+      captionMotion: 'keys',
+      captionTheme: 'pill',
+      graphics: defaults.marker,
+      hookStyle: 'split',
+      hookDuration: 2600000,
+      style: 'karaoke',
+      wordWindow: 2,
+      position: 19,
     },
   },
 ] satisfies Library
 
 export function applyLook(clip: Edit, look: Look): Edit {
-  const { graphics, hookStyle, hookDuration, hookMotion, hookTop, style, position, wordWindow } =
-    look
+  const {
+    graphics,
+    hookStyle,
+    hookDuration,
+    hookMotion,
+    hookTop,
+    style,
+    position,
+    wordWindow,
+    captionTheme,
+    progressBar,
+  } = look
   const hidden = clip.hookStyle === 'off'
   return {
     ...clip,
     captionMotion: look.captionMotion,
+    captionTheme,
+    progressBar,
     graphics: graphics && { ...graphics, focus: clip.graphics?.focus },
     hookStyle: hidden ? 'off' : hookStyle,
     hookMotion,
@@ -154,6 +236,7 @@ export function presetOf(name: string, clip: Edit): Library[number] {
       hookLevel: clip.hookLevel ?? -27,
       wordSound: clip.wordSound ?? 'off',
       wordLevel: clip.wordLevel ?? -29,
+      ...(clip.voice && clip.voice !== 'off' ? { voice: clip.voice } : {}),
     },
   }
 }
@@ -163,12 +246,20 @@ export function applyTemplate(clip: Edit, preset: Library[number], cues: Cue[]):
   const result = applyLook(clip, preset.look)
   const options = preset.treatment
   if (!options) return result
-  const { keys, boost, hookSound, hookLevel, wordSound, wordLevel } = options
+  const { keys, boost, hookSound, hookLevel, wordSound, wordLevel, voice } = options
   const suggestions = keys && !clip.keywords ? suggestKeys(clip, cues).slice(0, keys) : []
   const keywords = clip.keywords ?? (suggestions.length ? suggestions : undefined)
   // Keep the reserved artwork gap on clips using a separate footer.
   if (clip.captionBand && clip.overlay) result.position = clip.position
-  const next = { ...result, keywords, hookSound, hookLevel, wordSound, wordLevel }
+  const next = {
+    ...result,
+    keywords,
+    hookSound,
+    hookLevel,
+    wordSound,
+    wordLevel,
+    ...(voice ? { voice } : {}),
+  }
   if (!boost || clip.zoomBeats?.length || !keywords?.length) return next
   const hits = wordHits(next, cues).filter((h) => focused(next, h.key))
   next.zoomBeats = keywordZooms(next, hits).map((z) => ({ ...z, amount: boost }))

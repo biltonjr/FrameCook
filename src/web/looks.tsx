@@ -174,6 +174,15 @@ export function StyleLibrary({
                 ? names[template]
                 : t('Básico', 'Basic')}{' '}
             · {captions[look.style]}
+            {look.captionTheme && look.captionTheme !== 'classic'
+              ? ' · ' +
+                (look.captionTheme === 'pill'
+                  ? t('Píldora', 'Pill')
+                  : look.captionTheme === 'punch'
+                    ? t('Impacto', 'Punch')
+                    : 'Editorial')
+              : ''}
+            {look.progressBar ? ' · ' + t('Barra', 'Bar') : ''}
           </span>
           {current.treatment && (
             <div className="template-mode">
