@@ -32,6 +32,7 @@ async function main() {
     if (arg) data.append('mood', arg)
     return request('music', 'POST', data)
   }
+  if (op === 'profiles') return request('profiles')
   if (op === 'projects' || op === 'jobs') return request(op)
   if (op === 'overlay' && id) return registerOverlay(id)
   if (op === 'import' && id) {
@@ -58,6 +59,9 @@ async function main() {
         'lead ID VERSION INDEX FIRST_US LAST_US',
         'render ID VERSION INDEX',
         'audit JOB_ID',
+        'batch ID',
+        'batch ID VERSION INDEX,INDEX',
+        'profiles',
         'jobs',
       ],
     }
@@ -68,6 +72,14 @@ async function main() {
     return audit(job)
   }
   const path = 'projects/' + id
+  if (op === 'batch') {
+    if (!arg && !extra) return request(path + '/batch')
+    if (!arg || !extra || !/^\d+(,\d+)*$/.test(extra)) throw Error('INVALID_RANGE')
+    return request(path + '/batch', 'POST', {
+      version: Number(arg),
+      indices: extra.split(',').map(Number),
+    })
+  }
   if (op === 'get') return request(path + (arg ? '?version=' + Number(arg) : ''))
   if (op === 'lead')
     return request(path + '/lead', 'POST', {

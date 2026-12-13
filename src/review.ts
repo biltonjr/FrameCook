@@ -1,3 +1,4 @@
+import { checks } from './campaign.ts'
 import { soundAt } from './sound.ts'
 import { zoomSpans, suggestBeat } from './zoom.ts'
 import { hookSpans } from './hooks.ts'
@@ -75,6 +76,7 @@ export function review(p: Project, index: number) {
       spans: openingTitle,
     },
     flags,
+    campaignChecks: checks(p, index),
     related,
     before: p.cues.filter((c) => c.end <= start).slice(-2),
     opening: cues.slice(0, 2),

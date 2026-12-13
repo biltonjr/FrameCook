@@ -1,0 +1,113 @@
+import { createHash } from 'node:crypto'
+import { z } from 'zod'
+import { checks, decisions, type BatchRow, type Decision } from '../campaign.ts'
+import type { Project } from '../model.ts'
+import { within } from '../captions.ts'
+import type { Store } from './store.ts'
+import { moods } from '../music.ts'
+import { overlayId } from './overlay.ts'
+
+export const profile = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    briefDate: z.iso.date(),
+    minSeconds: z.number().min(0).max(3600),
+    maxSeconds: z.number().min(0.5).max(3600),
+    requireTitle: z.boolean(),
+    requireCaptions: z.boolean(),
+    requireLogo: z.boolean(),
+    logo: overlayId.optional(),
+    audio: z.enum(['optional', 'required', 'forbidden']),
+    mood: z.enum(moods),
+    notes: z.string().trim().max(2000),
+  })
+  .refine((p) => p.minSeconds <= p.maxSeconds)
+const version = z.number().int().positive(),
+  index = z.number().int().nonnegative()
+const ballot = z.object({
+  index,
+  version,
+  state: z.enum(decisions),
+  note: z.string().trim().max(1200),
+  seconds: z.number().int().min(0).max(86400),
+})
+const enqueue = z.object({ version, indices: z.array(index).min(1).max(100) })
+
+// Include only the cues used by this clip. Render reuse ignores unrelated edits
+// and human notes. A changed brief must invalidate the review even if pixels match.
+function digest(data: unknown) {
+  return createHash('sha256')
+    .update(
+      JSON.stringify(data, (_, v) =>
+        v && typeof v === 'object' && !Array.isArray(v)
+          ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
+          : v,
+      ),
+    )
+    .digest('hex')
+}
+function cutKey(p: Project, i: number) {
+  const c = p.clips[i]
+  return digest([c, within(p.cues, c.start, c.end)])
+}
+function decisionKey(p: Project, i: number) {
+  return digest([p.id, i, cutKey(p, i), p.campaign])
+}
+function current(store: Store, id: string, v: number) {
+  const p = store.read(id)
+  if (p.version !== v) throw Error('CONFLICT')
+  return p
+}
+export function decide(store: Store, id: string, data: unknown) {
+  const d = ballot.parse(data)
+  const p = current(store, id, d.version)
+  if (!p.clips[d.index]) throw Error('INVALID_RANGE')
+  const key = decisionKey(p, d.index)
+  const previous = last(store, key)
+  const result = { ...d, seconds: (previous?.seconds ?? 0) + d.seconds }
+  store.db
+    .prepare('INSERT INTO decisions(fingerprint,body) VALUES (?,?)')
+    .run(key, JSON.stringify(result))
+  return result
+}
+function last(store: Store, key: string): Decision | undefined {
+  const row = store.db
+    .prepare('SELECT body FROM decisions WHERE fingerprint=? ORDER BY rowid DESC LIMIT 1')
+    .get(key)
+  return row ? JSON.parse(String(row.body)) : undefined
+}
+export function batch(store: Store, id: string) {
+  const p = store.read(id)
+  const history = new Map<number, Project>([[p.version, p]])
+  const jobs = store.jobs().filter((j) => j.project === id && j.status === 'done')
+  const rows: BatchRow[] = p.clips.map((clip, index) => {
+    const key = cutKey(p, index)
+    const job = jobs.find((j) => {
+      if (j.index !== index) return false
+      if (!history.has(j.version)) history.set(j.version, store.read(id, j.version))
+      return cutKey(history.get(j.version)!, index) === key
+    })
+    return {
+      index,
+      flags: checks(p, index),
+      decision: last(store, decisionKey(p, index)),
+      job: job?.id,
+    }
+  })
+  return { version: p.version, rows }
+}
+export function queueBatch(store: Store, id: string, data: unknown) {
+  const d = enqueue.parse(data)
+  const p = current(store, id, d.version)
+  const indices = [...new Set(d.indices)]
+  if (indices.some((i) => !p.clips[i])) throw Error('INVALID_RANGE')
+  store.db.exec('BEGIN IMMEDIATE')
+  try {
+    const jobs = indices.map((i) => store.enqueue(id, d.version, i))
+    store.db.exec('COMMIT')
+    return jobs
+  } catch (err) {
+    store.db.exec('ROLLBACK')
+    throw err
+  }
+}

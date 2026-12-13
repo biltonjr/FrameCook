@@ -1,3 +1,4 @@
+import { profile } from './batch.ts'
 import { trackID } from './music.ts'
 import { maxMusicDuration } from '../music.ts'
 import { hookSounds } from '../sound.ts'
@@ -72,12 +73,13 @@ export const patch = z
   .object({
     version: z.number().int().positive(),
     name: z.string().trim().min(1).max(120).optional(),
+    campaign: profile.nullable().optional(),
     cues: z.array(cue).max(50000).optional(),
     clips: z.array(edit).min(1).max(100).optional(),
   })
   .strict()
 function validate(p: Project) {
-  patch.parse({ version: p.version, clips: p.clips, cues: p.cues })
+  patch.parse({ version: p.version, campaign: p.campaign, clips: p.clips, cues: p.cues })
   for (const [i, c] of p.cues.entries())
     if (c.end <= c.start || c.end > p.duration || c.start < (p.cues[i - 1]?.end ?? 0))
       throw Error('INVALID_CUE')
@@ -98,6 +100,8 @@ export class Store {
     this.db.exec(`
  PRAGMA journal_mode = WAL;
  CREATE TABLE IF NOT EXISTS revisions(id TEXT, version INTEGER, body TEXT NOT NULL, PRIMARY KEY(id,version));
+ CREATE TABLE IF NOT EXISTS decisions(fingerprint TEXT NOT NULL,body TEXT NOT NULL);
+ CREATE INDEX IF NOT EXISTS for_cut ON decisions(fingerprint);
  CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, body TEXT NOT NULL);
  `)
     for (const j of this.jobs())

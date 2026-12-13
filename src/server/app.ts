@@ -1,3 +1,4 @@
+import { batch, decide, queueBatch } from './batch.ts'
 import { importMusic, listMusic, activity, trackFile } from './music.ts'
 import { moods, maxMusicDuration } from '../music.ts'
 import { leadPlan, reorder } from '../lead.ts'
@@ -230,6 +231,7 @@ export function application(home: string, port: number) {
         container: 'mp4',
         clips: [draft.clip],
         cues: draft.cues,
+        campaign: p.campaign,
         origin: { project: p.id, version: p.version, index: data.index, parts },
       })
       signal('project ' + id)
@@ -290,6 +292,29 @@ export function application(home: string, port: number) {
     const p = store.change(old.id, { version, cues })
     signal('project ' + p.id)
     res.json(p)
+  })
+  app.get('/api/profiles', (_, res) => {
+    const seen = new Set<string>()
+    res.json(
+      store.list().flatMap((s) => {
+        const c = store.read(s.id).campaign
+        if (!c || seen.has(c.name)) return []
+        seen.add(c.name)
+        return [c]
+      }),
+    )
+  })
+  app.get('/api/projects/:id/batch', (req, res) => res.json(batch(store, req.params.id)))
+  app.post('/api/projects/:id/decisions', (req, res) => {
+    const saved = decide(store, req.params.id, req.body)
+    signal('review ' + req.params.id)
+    res.json(saved)
+  })
+  app.post('/api/projects/:id/batch', (req, res) => {
+    const jobs = queueBatch(store, req.params.id, req.body)
+    signal('jobs')
+    res.status(202).json(jobs)
+    setImmediate(next)
   })
   app.get('/api/jobs', (_, res) => res.json(store.jobs()))
   app.post('/api/projects/:id/render', (req, res) => {

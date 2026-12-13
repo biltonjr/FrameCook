@@ -114,6 +114,32 @@ Use the directory returned by `audio`. It contains a manifest and mono MP3 files
 
 `stitch` expects every SRT and writes a new file without changing the project. It reconciles matching phrases in the overlap. Review the reported join times for split or repeated sentences before importing. A pre-existing `joined.srt` must be moved aside before another run.
 
+## Campaigns and batch review
+
+Use `npm run --silent fc -- profiles` to list the most recent private profile per name across current projects. Save a profile with `edit` under `campaign` or detach it with `null`. A project stores a copy. Editing it leaves other projects alone.
+
+```json
+{
+  "version": 1,
+  "campaign": {
+    "name": "Interview",
+    "briefDate": "2026-01-01",
+    "minSeconds": 10,
+    "maxSeconds": 60,
+    "requireTitle": true,
+    "requireCaptions": true,
+    "requireLogo": false,
+    "audio": "optional",
+    "mood": "focus",
+    "notes": "Review the opening in context."
+  }
+}
+```
+
+Set `logo` to the private overlay ID to require a specific image. Audio rules refer to added background music (`optional`, `required` or `forbidden`). Timing bounds are inclusive. Automatic checks test configuration and cue presence. Human review covers meaning, rights, legibility and rules written in the notes.
+
+Use `npm run --silent fc -- batch ID` to inspect flags, matching exports and decisions. Use `npm run --silent fc -- batch ID VERSION 0,2` to enqueue selected zero-based indices together. Warnings allow draft renders. A matching export can be played across revisions if the edit, index and relevant cues still match. A review also requires the same campaign. Decisions and cumulative review seconds are stored locally against that combination. Nothing is published.
+
 ## Direct and verify a batch
 
 The editor coordinates five local skills for [scouting](.agents/skills/framecook-scout/SKILL.md), [story structure](.agents/skills/framecook-storyteller/SKILL.md), [hooks](.agents/skills/framecook-hook/SKILL.md), [direction](.agents/skills/framecook-director/SKILL.md) and [final review](.agents/skills/framecook-critic/SKILL.md). These are instructions for an agent with access to this checkout. The server does not launch agents.

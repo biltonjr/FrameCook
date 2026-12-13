@@ -26,6 +26,7 @@ export interface Edit {
   hookTop?: number
 }
 export interface Project {
+  campaign?: import('./campaign.ts').Campaign | null
   origin?: {
     project: string
     version: number
