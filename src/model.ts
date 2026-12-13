@@ -8,6 +8,7 @@ export interface Publication {
   hashtags: string
 }
 export interface Edit {
+  direction?: import('./direction.ts').Direction
   captionMotion?: (typeof import('./emphasis.ts').captionMotions)[number]
   keywords?: string[]
   inserts?: import('./cutaways.ts').Cutaway[]

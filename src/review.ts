@@ -1,5 +1,6 @@
 import { checks } from './campaign.ts'
 import { soundAt } from './sound.ts'
+import { direct } from './direction.ts'
 import { zoomSpans, suggestBeat } from './zoom.ts'
 import { hookSpans } from './hooks.ts'
 import { highlights, within } from './captions.ts'
@@ -7,8 +8,9 @@ import type { Project } from './model.ts'
 
 // Provide evidence for editorial review, leaving the recommendation to a person or agent.
 export function review(p: Project, index: number) {
-  const clip = p.clips[index]
-  if (!clip) throw Error('INVALID_CLIP')
+  const original = p.clips[index]
+  if (!original) throw Error('INVALID_CLIP')
+  const { edit: clip, marks } = direct(original, p.cues)
   const { start, end } = clip
   const openingTitle = hookSpans(clip)
   const hook = openingTitle.map((s) => s.text).join(' ')
@@ -62,6 +64,9 @@ export function review(p: Project, index: number) {
   })
   return {
     version: p.version,
+    editorial: clip.direction
+      ? { intent: clip.direction.intent, check: clip.direction.check, marks }
+      : undefined,
     index,
     timebase: 'source microseconds',
     title: clip.title,

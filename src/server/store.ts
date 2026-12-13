@@ -1,3 +1,4 @@
+import { directionSchema } from '../direction.ts'
 import { inserts } from './cutaways.ts'
 import { visualFields } from '../looks.ts'
 import { profile } from './batch.ts'
@@ -40,6 +41,7 @@ export const publication = z.object({
 })
 export const edit = z.object({
   ...visualFields,
+  direction: directionSchema.optional(),
   inserts: inserts.optional(),
   wordSound: z.enum(['off', 'auto', 'tap', 'air']).optional(),
   wordLevel: z.number().int().min(-36).max(-18).optional(),

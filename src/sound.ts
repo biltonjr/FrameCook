@@ -50,9 +50,13 @@ function synth(at: number, tap: boolean, level: number) {
 
 export const wordLevelDefault = -29
 
-export function wordSounds(clip: Edit, track: Cue[]) {
+export function wordSounds(clip: import('./direction.ts').Playback, track: Cue[]) {
   const mode = clip.wordSound
-  const events: { at: number; tap: boolean }[] = []
+  const events = (clip.pins ?? []).flatMap((p) =>
+    p.sound
+      ? [{ at: p.at - clip.start - (p.sound === 'air' ? 100000 : 0), tap: p.sound === 'tap' }]
+      : [],
+  )
   if (!mode || mode === 'off' || !clip.keywords?.length || clip.style !== 'karaoke') return events
   const hook = soundAt(clip)
   const zooms = zoomSpans(clip)
@@ -63,11 +67,11 @@ export function wordSounds(clip: Edit, track: Cue[]) {
     const at = hit.at - clip.start - (tap ? 0 : 100000)
     if (at < 0 || at + (tap ? 120000 : 200000) > clip.end - clip.start) continue
     if (hook !== undefined && Math.abs(at - hook) < 900000) continue
-    if (events.length && at - events.at(-1)!.at < 2500000) continue
-    events.push({ at, tap })
     if (events.length >= 12) break
+    if (events.some((e) => Math.abs(at - e.at) < 2500000)) continue
+    events.push({ at, tap })
   }
-  return events
+  return events.sort((a, b) => a.at - b.at)
 }
 export function mixAccents(clip: Edit, track: Cue[]) {
   const hook = accentSamples(clip)

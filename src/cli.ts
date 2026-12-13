@@ -53,6 +53,8 @@ async function main() {
         'captions ID FILE [OFFSET_SECONDS]',
         'context ID [FIRST_CUE [COUNT]]',
         'scout ID [LIMIT [FOCUS]]',
+        'brief ID INDEX',
+        'direct ID FILE_OR_STDIN_DASH',
         'produce ID FILE_OR_STDIN_DASH',
         'analyze ID INDEX',
         'align ID INDEX',
@@ -94,6 +96,13 @@ async function main() {
     })
   if (op === 'render')
     return request(path + '/render', 'POST', { version: Number(arg), index: Number(extra) })
+  if (op === 'brief') return request(path + '/brief?index=' + Number(arg))
+  if (op === 'direct')
+    return request(
+      path + '/direct',
+      'POST',
+      JSON.parse(arg === '-' ? await text(stdin) : await readFile(arg, 'utf8')),
+    )
   if (op === 'edit' || op === 'produce')
     return request(
       op === 'produce' ? path + '/produce' : path,

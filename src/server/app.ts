@@ -1,6 +1,7 @@
 import { importInsert, insertFile } from './cutaways.ts'
 import { motionReady } from './graphics.ts'
-import { produce, scout } from './production.ts'
+import { brief, direct } from '../direction.ts'
+import { directDraft, produce, scout } from './production.ts'
 import { deliveries } from './delivery.ts'
 import { batch, decide, queueBatch } from './batch.ts'
 import { importMusic, listMusic, activity, trackFile } from './music.ts'
@@ -68,7 +69,9 @@ export function application(home: string, port: number) {
       const code = e instanceof Error ? e.message : ''
       update({
         status: 'failed',
-        error: ['MOTION_UNAVAILABLE', 'MOTION_FAILED'].includes(code) ? code : 'RENDER_FAILED',
+        error: ['MOTION_UNAVAILABLE', 'MOTION_FAILED', 'STALE_DIRECTION'].includes(code)
+          ? code
+          : 'RENDER_FAILED',
       })
     } finally {
       busy = false
@@ -225,6 +228,18 @@ export function application(home: string, port: number) {
     const v = req.query.version
     res.json(store.read(req.params.id, v ? z.coerce.number().int().positive().parse(v) : undefined))
   })
+  app.get('/api/projects/:id/brief', (req, res) => {
+    const p = store.read(req.params.id)
+    const i = z.coerce.number().int().nonnegative().parse(req.query.index)
+    res
+      .attachment('framecook-' + p.id.slice(0, 8) + '-v' + p.version + '-' + i + '.json')
+      .json(brief(p, i))
+  })
+  app.post('/api/projects/:id/direct', async (req, res) => {
+    const result = await directDraft(store, root, req.params.id, req.body)
+    signal('project ' + result.id)
+    res.status(201).json(result)
+  })
   app.post('/api/projects/:id/scout', (req, res) =>
     res.json(scout(store.read(req.params.id), req.body)),
   )
@@ -255,7 +270,8 @@ export function application(home: string, port: number) {
     if (assembling) throw Error('LEAD_BUSY')
     const { bsize, bavail } = statfsSync(root)
     if (bsize * bavail < 5 * 1024 ** 3) throw Error('LOW_SPACE')
-    const draft = reorder(c, p.cues, parts)
+    const { pins, ...timeline } = direct(c, p.cues).edit
+    const draft = reorder(timeline, p.cues, parts)
     const id = randomUUID()
     assembling = true
     try {

@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { link, rm } from 'node:fs/promises'
 import { z } from 'zod'
+import { direct } from '../direction.ts'
+import { verifiedInsert } from './cutaways.ts'
 import { moments } from '../moments.ts'
 import { within } from '../captions.ts'
 import type { Project, Edit } from '../model.ts'
@@ -46,6 +48,18 @@ const plan = z
       .max(20),
   })
   .strict()
+
+// The import surface deliberately excludes rendering, campaign overrides and automatic edits.
+export async function directDraft(store: Store, home: string, source: string, raw: unknown) {
+  const data = plan
+    .pick({ name: true, version: true, clips: true })
+    .extend({ source: z.string() })
+    .strict()
+    .parse(raw)
+  if (source !== data.source) throw Error('WRONG_SOURCE')
+  if (data.clips.some((c) => !c.direction)) throw Error('MISSING_DIRECTION')
+  return produce(store, home, source, { name: data.name, version: data.version, clips: data.clips })
+}
 
 export function scout(p: Project, raw: unknown) {
   const data = options.parse(raw)
@@ -108,6 +122,15 @@ export async function produce(store: Store, home: string, source: string, raw: u
     if (data.autoZoom && !c.zoomBeats?.length) {
       const beat = suggestBeat(c, p.cues)
       if (beat) c.zoomBeats = [beat]
+    }
+    if (c.direction) {
+      const { edit: resolved, marks } = direct(c, p.cues)
+      const issue = marks.find((m) => m.issue)?.issue
+      if (issue) throw Error(issue)
+      for (const item of resolved.inserts ?? [])
+        await verifiedInsert(home, item).catch(() => {
+          throw Error('INVALID_INSERT_RANGE')
+        })
     }
     clips.push(c)
   }

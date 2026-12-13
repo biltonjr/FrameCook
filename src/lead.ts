@@ -76,6 +76,7 @@ export function reorder(clip: Edit, cues: Cue[], parts: { start: number; end: nu
   if (inserts.length > maxInserts) throw Error('TOO_MANY_INSERTS')
   const variant: Edit = {
     ...clip,
+    direction: undefined,
     start: 0,
     end: cursor,
     x: panAt(clip, parts[0].start),

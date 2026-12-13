@@ -1,3 +1,4 @@
+import { direct } from '../direction.ts'
 import { trimInserts } from '../cutaways.ts'
 import { insertFilter, verifiedInsert } from './cutaways.ts'
 import { wordEffect } from '../emphasis.ts'
@@ -187,6 +188,9 @@ export async function render(
   home = process.env.FRAMECOOK_HOME || '.framecook',
   onMotion: (phase: 'animating' | 'cached' | 'rendered') => void = () => {},
 ) {
+  const resolved = direct(clip, track)
+  if (resolved.marks.some((m) => !m.step.disabled && m.issue)) throw Error('STALE_DIRECTION')
+  clip = resolved.edit
   await mkdir(dir, { recursive: true })
   try {
     const plan = graphicPlan(clip)

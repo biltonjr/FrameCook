@@ -48,9 +48,10 @@ export function focused(clip: Edit, word: string) {
 }
 
 type Span = ReturnType<typeof highlights>[number]
-export function wordEffect(clip: Edit, span: Span) {
+export function wordEffect(clip: import('./direction.ts').Playback, span: Span) {
   const word = span.words[span.active]
-  const marked = focused(clip, word)
+  const marked =
+    focused(clip, word) || clip.pins?.some((p) => p.at === clip.start + span.start && p.emphasis)
   const enabled = clip.captionMotion === 'all' || (clip.captionMotion === 'keys' && marked)
   const duration = Math.floor((span.end - span.start) / 1000)
   const rise = Math.min(74, Math.floor(duration * 0.3))
