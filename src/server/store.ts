@@ -39,6 +39,7 @@ export const publication = z.object({
 })
 export const edit = z.object({
   ...visualFields,
+  keywords: z.array(z.string().trim().min(1).max(36)).max(12).optional(),
   post: publication.optional(),
   music: musicMix.optional(),
   title: z.string().trim().min(1).max(120),

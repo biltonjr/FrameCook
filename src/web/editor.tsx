@@ -1,3 +1,5 @@
+import { Emphasis } from './emphasis.tsx'
+import { wordEffect, wordScale } from '../emphasis.ts'
 import { StyleLibrary } from './looks.tsx'
 import { GraphicPreview, titleTime } from './graphics.tsx'
 import { captionColor, graphicPlan } from '../graphics.ts'
@@ -200,6 +202,7 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
     highlights(local, clip.wordWindow).find(
       (s) => s.start <= at - clip.start && s.end > at - clip.start,
     )
+  const effect = highlighted && wordEffect(clip, highlighted)
   const zoom = clip.zoom ?? 100
   const [preset, setPreset] = useState(() => localStorage.getItem('caption-look'))
   const videoStyle = {
@@ -365,6 +368,7 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
                       post: undefined,
                       title: 'Clip ' + (p.clips.length + 1),
                       hook: '',
+                      keywords: undefined,
                       overlay: undefined,
                       shots: [],
                       zoomBeats: [],
@@ -465,7 +469,26 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
                               className={highlighted.active === i ? 'gold' : 'white'}
                             >
                               {i ? ' ' : ''}
-                              {word}
+                              {highlighted.active === i && effect ? (
+                                <span
+                                  style={
+                                    effect.animate
+                                      ? {
+                                          display: 'inline-block',
+                                          transformOrigin: 'center bottom',
+                                          transform:
+                                            'scale(' +
+                                            wordScale(effect, at - clip.start - highlighted.start) +
+                                            ')',
+                                        }
+                                      : undefined
+                                  }
+                                >
+                                  {effect.text}
+                                </span>
+                              ) : (
+                                word
+                              )}
                             </span>
                           ))
                         : local?.text}
@@ -724,6 +747,15 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
                         : t('Grupos de hasta cuatro palabras.', 'Groups of up to four words.')}
                   </small>
                 </div>
+                <Emphasis
+                  {...{ clip, t, change }}
+                  cues={p.cues}
+                  seek={(time) => {
+                    vid.current?.pause()
+                    source(false)
+                    seek(time)
+                  }}
+                />
                 <small className="hint">
                   {cue?.wordStarts
                     ? t('Frase con marcas de palabra.', 'Word times available for this phrase.')
@@ -752,6 +784,7 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
                   const data = JSON.stringify({
                     style: clip.style,
                     position: clip.position,
+                    captionMotion: clip.captionMotion,
                     wordWindow: clip.wordWindow,
                     captionBand: clip.captionBand,
                   })
@@ -765,8 +798,9 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
                 disabled={!preset}
                 onClick={() => {
                   if (!preset) return
-                  const { style, position, wordWindow, captionBand } = JSON.parse(preset)
-                  change({ style, position, wordWindow, captionBand })
+                  const { style, position, wordWindow, captionBand, captionMotion } =
+                    JSON.parse(preset)
+                  change({ style, position, wordWindow, captionBand, captionMotion })
                 }}
               >
                 {t('Usar mi estilo', 'Use my style')}

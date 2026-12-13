@@ -1,3 +1,4 @@
+import { wordEffect } from '../emphasis.ts'
 import { captionColor, fps, graphicPlan, stripInset } from '../graphics.ts'
 import { layer } from './graphics.ts'
 import { activity, writeBed } from './music.ts'
@@ -105,12 +106,28 @@ export function subtitles(clip: Edit, cues: Cue[]) {
     for (const c of cues) {
       if (clip.style === 'karaoke') {
         for (const span of highlights(c, clip.wordWindow)) {
+          const { animate, text, peak, rise, settle } = wordEffect(clip, span)
+          const scale = animate
+            ? '\\fscx96\\fscy96\\t(0,' +
+              rise +
+              ',\\fscx' +
+              peak +
+              '\\fscy' +
+              peak +
+              ')\\t(' +
+              rise +
+              ',' +
+              settle +
+              ',\\fscx100\\fscy100)'
+            : ''
           line(
             span.start,
             span.end,
             span.words
               .map((w, i) =>
-                i === span.active ? '{\\1c&H' + accentBgr + '&}' + plain(w) + '{\\r}' : plain(w),
+                i === span.active
+                  ? '{\\1c&H' + accentBgr + '&' + scale + '}' + plain(text) + '{\\r}'
+                  : plain(w),
               )
               .join(' '),
           )

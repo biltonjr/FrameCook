@@ -8,6 +8,8 @@ export interface Publication {
   hashtags: string
 }
 export interface Edit {
+  captionMotion?: (typeof import('./emphasis.ts').captionMotions)[number]
+  keywords?: string[]
   graphics?: import('./graphics.ts').Graphics
   post?: Publication
   music?: import('./music.ts').Mix

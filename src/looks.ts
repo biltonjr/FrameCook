@@ -1,9 +1,11 @@
+import { captionMotions } from './emphasis.ts'
 import { z } from 'zod'
 import { designs, defaults } from './graphics.ts'
 import { hookMotions, hookStyles } from './hooks.ts'
 import type { Edit } from './model.ts'
 
 export const visualFields = {
+  captionMotion: z.enum(captionMotions).optional(),
   graphics: z
     .object({
       template: z.enum(designs),
@@ -56,6 +58,7 @@ export const starters = [
   {
     name: 'Gaming',
     look: {
+      captionMotion: 'all',
       graphics: defaults.impact,
       hookStyle: 'classic',
       hookDuration: 1800000,
@@ -82,6 +85,7 @@ export function applyLook(clip: Edit, look: Look): Edit {
   const hidden = clip.hookStyle === 'off'
   return {
     ...clip,
+    captionMotion: look.captionMotion,
     graphics: graphics && { ...graphics, focus: clip.graphics?.focus },
     hookStyle: hidden ? 'off' : hookStyle,
     hookMotion,
