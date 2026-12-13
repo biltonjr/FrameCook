@@ -528,6 +528,12 @@ try {
   await overlayPage.locator('.batch-open').click()
   await overlayBatch.getByRole('button', { name: 'Compare A/B' }).click()
   await overlayBatch.locator('.compare-empty, .compare-panel').first().waitFor()
+  // Manual outcome logging tab in Batch (desktop + mobile layout check).
+  await overlayBatch.getByRole('button', { name: 'Outcomes' }).click()
+  await overlayBatch.locator('.outcomes-panel input[type=url]').fill('https://example.com/post/1')
+  await overlayBatch.getByLabel('Views 24h').fill('900')
+  await overlayBatch.getByRole('button', { name: 'Save outcome' }).click()
+  await overlayBatch.locator('.outcome-row').first().waitFor()
   assert.ok(await overlayBatch.evaluate((el) => el.scrollWidth <= el.clientWidth))
   await overlayPage.close()
   assert.deepEqual(errors, [])

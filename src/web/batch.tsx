@@ -8,6 +8,7 @@ import { clipDuration } from '../segments.ts'
 import type { Translate } from './timeline.tsx'
 import { Moments } from './moments.tsx'
 import { ComparePanel } from './compare.tsx'
+import { OutcomesPanel } from './outcomes.tsx'
 import { Delivery, AuditPanel, postRuleLabels } from './delivery.tsx'
 import type { Report } from '../server/delivery.ts'
 import './batch.css'
@@ -319,7 +320,7 @@ function Profile({
 type Draft = Pick<Decision, 'note' | 'state'>
 export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
   const [i, select] = useState(index)
-  const [mode, setMode] = useState<'clips' | 'moments' | 'compare'>('clips')
+  const [mode, setMode] = useState<'clips' | 'moments' | 'compare' | 'outcomes'>('clips')
   const [profiles, list] = useState<Campaign[]>([])
   const [rows, set] = useState<BatchRow[]>([])
   const [selected, check] = useState<number[]>([])
@@ -505,12 +506,25 @@ export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
         >
           {t('Comparar A/B', 'Compare A/B')}
         </button>
+        <button
+          disabled={busy}
+          aria-pressed={mode === 'outcomes'}
+          onClick={() => {
+            dialog.current?.querySelectorAll<HTMLVideoElement>('video').forEach((v) => v.pause())
+            setMode('outcomes')
+          }}
+        >
+          {t('Resultados', 'Outcomes')}
+        </button>
       </div>
       <div hidden={mode !== 'moments'}>
         <Moments {...{ p, t, api, busy, lock }} open={(project) => reload(project, 0)} />
       </div>
       <div hidden={mode !== 'compare'}>
         {mode === 'compare' && <ComparePanel {...{ p, t, api }} exportsKey={exports} />}
+      </div>
+      <div hidden={mode !== 'outcomes'}>
+        {mode === 'outcomes' && <OutcomesPanel {...{ p, t, api }} index={i} />}
       </div>
       <div hidden={mode !== 'clips'}>
         <Profile
