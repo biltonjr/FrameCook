@@ -1,0 +1,113 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { safeReviewSheet, sampleClipFrames, sampleTimestamps } from '../src/server/frames.ts'
+
+test('sampleTimestamps stays bounded inside clip edges and respects count clamp', () => {
+  const times = sampleTimestamps(4_000_000, 6)
+  assert.equal(times.length, 6)
+  assert.equal(times[0], 150000)
+  assert.equal(times.at(-1), 3_850_000)
+  assert.equal(sampleTimestamps(1_000_000, 1).length, 2)
+  assert.equal(sampleTimestamps(10_000_000, 50).length, 12)
+})
+
+test('extracts ordered keyframes and contact sheet for multi-segment clips and safe-area sheets for exports', async () => {
+  const temp = await mkdtemp(join(tmpdir(), 'fc-frames-'))
+  const home = join(temp, '.framecook')
+  await mkdir(home, { recursive: true })
+  try {
+    const projectId = '11111111-1111-4111-8111-111111111111'
+    const source = join(home, projectId + '.video')
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=size=640x360:rate=15:duration=4',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      '-f',
+      'mp4',
+      source,
+    ])
+    const project = {
+      id: projectId,
+      version: 2,
+      name: 'Sample',
+      duration: 4_000_000,
+      width: 640,
+      height: 360,
+      cues: [],
+      clips: [
+        {
+          title: 'Reordered',
+          start: 0,
+          end: 4_000_000,
+          segments: [
+            { start: 3_000_000, end: 4_000_000 },
+            { start: 0, end: 1_500_000 },
+          ],
+          x: 50,
+          style: 'off' as const,
+          position: 20,
+          hook: '',
+        },
+      ],
+    }
+    const result = await sampleClipFrames(project, 0, { count: 4, home })
+    assert.equal(result.frames.length, 4)
+    // First output sample falls in the first segment (source 3s..4s); last falls in second segment (0..1.5s).
+    assert(result.frames[0].sourceUs >= 3_000_000)
+    assert(result.frames[3].sourceUs <= 1_500_000)
+    for (const f of result.frames) {
+      const info = await stat(f.file)
+      assert(info.size > 500)
+    }
+    const sheetInfo = await stat(result.sheet)
+    assert(sheetInfo.size > 1000)
+
+    const jobId = '22222222-2222-4222-8222-222222222222'
+    const exportDir = join(home, 'exports', jobId)
+    await mkdir(exportDir, { recursive: true })
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=size=1080x1920:rate=10:duration=2',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      join(exportDir, 'clip.mp4'),
+    ])
+    const job = {
+      id: jobId,
+      project: projectId,
+      version: 2,
+      index: 0,
+      label: 'Reordered',
+      status: 'done' as const,
+      progress: 100,
+    }
+    const safe = await safeReviewSheet(job, 'tiktok', home)
+    assert.equal(safe.platform, 'tiktok')
+    assert.equal(safe.zone.top, 13)
+    assert.equal(safe.sampledFrames.length, 8)
+    assert((await stat(safe.sheet)).size > 2000)
+    await assert.rejects(
+      safeReviewSheet({ ...job, status: 'running' }, 'tiktok', home),
+      /JOB_NOT_READY/,
+    )
+  } finally {
+    await rm(temp, { recursive: true, force: true })
+  }
+})

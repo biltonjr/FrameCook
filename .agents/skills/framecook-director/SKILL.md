@@ -5,7 +5,7 @@ description: Decide framing, camera changes, caption treatment and overlay place
 
 # Direct the cut
 
-From the checkout run `npm run --silent fc -- get ID` and `npm run --silent fc -- analyze ID INDEX`. Inspect original frames on both sides of each change. Face detection cannot identify the speaker. Check which side holds the guest in a wide shot. If a host reaction displaces the required subject, change the excerpt or flag it.
+From the checkout run `npm run --silent fc -- get ID`, `npm run --silent fc -- analyze ID INDEX` and `npm run --silent fc -- frames ID INDEX 6`. Inspect the extracted contact sheet and original frames on both sides of each change before choosing layout, framing or hooks. Face detection cannot identify the speaker. Check which side holds the guest in a wide shot. If a host reaction displaces the required subject, change the excerpt or flag it.
 
 FrameCook x is a percentage of the available horizontal travel. Use the face center minus half the crop width, divided by source width minus crop width. Clamp to the travel range. Set 50 when no travel is possible. Use absolute source times for shots, snap on real cuts and use smooth destinations only for continuous motion. Keep a stable frame when movement is negligible.
 

@@ -1,4 +1,5 @@
 import { audit } from './audit.ts'
+import { sampleClipFrames, safeReviewSheet } from './server/frames.ts'
 import type { Job } from './model.ts'
 import { alignClip } from './align.ts'
 import { registerOverlay } from './server/overlay.ts'
@@ -62,11 +63,13 @@ async function main() {
         'analyze ID INDEX',
         'align ID INDEX',
         'review ID INDEX',
+        'frames ID INDEX [COUNT]',
         'post ID INDEX [tiktok|reels|shorts]',
         'edit ID FILE_OR_STDIN_DASH',
         'lead ID VERSION INDEX FIRST_US LAST_US',
         'render ID VERSION INDEX',
         'audit JOB_ID',
+        'safe-sheet JOB_ID [tiktok|reels|shorts]',
         'deliver ID',
         'deliver ID VERSION INDEX,INDEX',
         'outcomes ID [FILE_OR_STDIN_DASH]',
@@ -80,10 +83,13 @@ async function main() {
       ],
     }
   if (!/^[\da-f-]{36}$/.test(id)) throw Error('INVALID_ID')
-  if (op === 'audit') {
+  if (op === 'audit' || op === 'safe-sheet') {
     const job = (await request('jobs')).find((j: Job) => j.id === id)
     if (!job) throw Error('NOT_FOUND')
-    return audit(job)
+    if (op === 'audit') return audit(job)
+    const plat = (arg || 'tiktok') as Platform
+    if (!platforms.includes(plat)) throw Error('INVALID_PLATFORM')
+    return safeReviewSheet(job, plat)
   }
   const path = 'projects/' + id
   if (op === 'batch' || op === 'deliver') {
@@ -129,6 +135,8 @@ async function main() {
   const p: Project = await request(path)
   if (op === 'align') return alignClip(p, Number(arg))
   if (op === 'review') return review(p, Number(arg))
+  if (op === 'frames')
+    return sampleClipFrames(p, Number(arg), { count: extra ? Number(extra) : undefined })
   if (op === 'post') {
     const index = Number(arg)
     const clip = p.clips[index]
