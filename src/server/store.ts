@@ -1,4 +1,5 @@
 import { overlayRoles } from '../campaign.ts'
+import { clipDuration, maxSegments, sourceToOutput, validSegments } from '../segments.ts'
 import { directionSchema } from '../direction.ts'
 import { inserts } from './cutaways.ts'
 import { visualFields } from '../looks.ts'
@@ -58,6 +59,11 @@ export const edit = z.object({
   title: z.string().trim().min(1).max(120),
   start: us,
   end: us,
+  segments: z
+    .array(z.object({ start: us, end: us }).strict())
+    .min(1)
+    .max(maxSegments)
+    .optional(),
   x: z.number().min(0).max(100),
   overlay: overlayId.optional(),
   overlayDeclaration: overlayDeclaration.optional(),
@@ -98,14 +104,18 @@ function validate(p: Project) {
   for (const [i, c] of p.cues.entries())
     if (c.end <= c.start || c.end > p.duration || c.start < (p.cues[i - 1]?.end ?? 0))
       throw Error('INVALID_CUE')
-  for (const c of p.clips)
-    if (c.music?.enabled && c.end - c.start > maxMusicDuration) throw Error('MUSIC_LENGTH')
-    else if (
-      c.holdAt !== undefined &&
-      (c.holdAt < c.start + 200000 || c.holdAt >= c.end || c.end - c.holdAt > 500000)
-    )
+  for (const c of p.clips) {
+    if (c.segments && !validSegments(c.segments, p.duration)) throw Error('INVALID_RANGE')
+    const total = clipDuration(c)
+    if (c.music?.enabled && total > maxMusicDuration) throw Error('MUSIC_LENGTH')
+    if (c.holdAt !== undefined) {
+      const holdOut = sourceToOutput(c, c.holdAt)
+      if (holdOut === undefined || holdOut < 200000 || holdOut >= total || total - holdOut > 500000)
+        throw Error('INVALID_RANGE')
+    }
+    if (c.end > p.duration || (!c.segments && c.end - c.start < 500000))
       throw Error('INVALID_RANGE')
-    else if (c.end > p.duration || c.end - c.start < 500000) throw Error('INVALID_RANGE')
+  }
   return p
 }
 export class Store {

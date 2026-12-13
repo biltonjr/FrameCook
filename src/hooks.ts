@@ -1,4 +1,5 @@
 import type { Edit } from './model.ts'
+import { clipDuration } from './segments.ts'
 import { SECOND } from './time.ts'
 
 export const hookStyles = ['classic', 'card', 'split', 'off'] as const
@@ -29,7 +30,7 @@ export function hookSpans(clip: Edit) {
   const text = clip.hook.trim()
   const style = clip.hookStyle ?? 'classic'
   if (!text || style === 'off') return []
-  const end = Math.min(clip.end - clip.start, clip.hookDuration ?? hookDefault)
+  const end = Math.min(clipDuration(clip), clip.hookDuration ?? hookDefault)
   const parts = style === 'split' ? split(text) : [text]
   const pivot = Math.round(end / 20000) * 10000 // ASS uses centiseconds
   return parts.map(

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { checks, decisions, postChecks, type BatchRow, type Decision } from '../campaign.ts'
 import type { Project } from '../model.ts'
-import { within } from '../captions.ts'
+import { clipCues } from '../segments.ts'
 import type { Store } from './store.ts'
 import { moods } from '../music.ts'
 import { overlayId } from './overlay.ts'
@@ -68,7 +68,7 @@ function digest(data: unknown) {
 function cutKey(p: Project, i: number) {
   // Publication copy and overlay declarations do not alter rendered pixels or audio.
   const { post, overlayDeclaration, ...c } = p.clips[i]
-  return digest([c, within(p.cues, c.start, c.end)])
+  return digest([c, clipCues(c, p.cues)])
 }
 function decisionKey(p: Project, i: number) {
   const { overlayDeclaration } = p.clips[i]

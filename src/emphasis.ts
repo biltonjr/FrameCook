@@ -1,5 +1,6 @@
 import { highlights, within, type Cue } from './captions.ts'
 import type { Edit } from './model.ts'
+import { clipSegments, sourceToOutput } from './segments.ts'
 
 export const captionMotions = ['still', 'keys', 'all'] as const
 function token(word: string) {
@@ -14,16 +15,20 @@ const ignored = new Set(
   ),
 )
 
-// Use the same trimmed word clock as the karaoke exporter. All anchors are in source time.
+// Use the same trimmed word clock as the karaoke exporter. Source and output times stay linked.
 export function wordHits(clip: Edit, track: Cue[]) {
-  return within(track, clip.start, clip.end)
-    .flatMap((c) =>
-      highlights(c, 1).map((s) => ({
-        at: clip.start + s.start,
-        end: clip.start + s.end,
-        key: token(s.words[0]),
-        timed: !!c.wordStarts,
-      })),
+  return clipSegments(clip)
+    .flatMap((seg) =>
+      within(track, seg.start, seg.end).flatMap((c) =>
+        highlights(c, 1).map((s) => ({
+          at: seg.start + s.start,
+          end: seg.start + s.end,
+          outAt: seg.outStart + s.start,
+          outEnd: seg.outStart + s.end,
+          key: token(s.words[0]),
+          timed: !!c.wordStarts,
+        })),
+      ),
     )
     .filter((s) => s.key && s.end > s.at)
 }
@@ -51,7 +56,8 @@ type Span = ReturnType<typeof highlights>[number]
 export function wordEffect(clip: import('./direction.ts').Playback, span: Span) {
   const word = span.words[span.active]
   const marked =
-    focused(clip, word) || !!clip.pins?.some((p) => p.at === clip.start + span.start && p.emphasis)
+    focused(clip, word) ||
+    !!clip.pins?.some((p) => p.emphasis && sourceToOutput(clip, p.at) === span.start)
   const enabled = clip.captionMotion === 'all' || (clip.captionMotion === 'keys' && marked)
   const duration = Math.floor((span.end - span.start) / 1000)
   const rise = Math.min(74, Math.floor(duration * 0.3))

@@ -16,6 +16,7 @@ import type { Response } from 'express'
 import { z } from 'zod'
 import { audit } from '../audit.ts'
 import { review } from '../review.ts'
+import { clipCues, clipSegments } from '../segments.ts'
 import { clock } from '../time.ts'
 import type { Job } from '../model.ts'
 import { batch, selection } from './batch.ts'
@@ -125,6 +126,7 @@ export function deliveries(store: Store, home: string) {
         if (!clip.post) copyChecks.push('DRAFT_COPY')
         const manualChecks = details.postManualChecks ?? []
         const checks = [...new Set([...videoChecks, ...copyChecks])]
+        const segs = clipSegments(clip)
         const item = {
           index,
           folder: number,
@@ -133,6 +135,7 @@ export function deliveries(store: Store, home: string) {
           title: clip.title,
           start: clip.start,
           end: clip.end,
+          ...(clip.segments?.length ? { segments: segs } : {}),
           hook: details.hook,
           ...(details.overlay ? { overlay: details.overlay } : {}),
           post,
@@ -154,7 +157,20 @@ export function deliveries(store: Store, home: string) {
           join(target, 'source.txt'),
           [
             p.name + ' · v' + version,
-            clock(clip.start, true) + ' – ' + clock(clip.end, true),
+            clip.segments?.length
+              ? segs
+                  .map(
+                    (s) =>
+                      clock(s.outStart, true) +
+                      ' – ' +
+                      clock(s.outEnd, true) +
+                      ' ← ' +
+                      clock(s.start, true) +
+                      ' – ' +
+                      clock(s.end, true),
+                  )
+                  .join(' | ')
+              : clock(clip.start, true) + ' – ' + clock(clip.end, true),
             job.id + ' · v' + job.version,
             p.campaign?.name,
             p.campaign?.notes,
@@ -162,9 +178,7 @@ export function deliveries(store: Store, home: string) {
             videoChecks.length ? 'Video: ' + videoChecks.join(' · ') : '',
             copyChecks.length ? 'Post: ' + copyChecks.join(' · ') : '',
             manualChecks.length ? 'Manual: ' + manualChecks.join(' · ') : '',
-            ...p.cues
-              .filter((c) => c.end > clip.start && c.start < clip.end)
-              .map((c) => clock(c.start, true) + '  ' + c.text),
+            ...clipCues(clip, p.cues).map((c) => clock(c.start, true) + '  ' + c.text),
           ]
             .filter(Boolean)
             .join('\n') + '\n',

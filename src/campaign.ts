@@ -1,6 +1,7 @@
 import { hookSpans } from './hooks.ts'
 import type { Edit, Project } from './model.ts'
 import type { Mood, Track } from './music.ts'
+import { clipCues, clipDuration } from './segments.ts'
 export const overlayRoles = ['title', 'logo', 'both'] as const
 export type OverlayRole = (typeof overlayRoles)[number]
 export interface OverlayDeclaration {
@@ -59,16 +60,13 @@ export function checks(p: Project, index: number) {
     profile = p.campaign
   const flags: string[] = []
   if (!profile) return flags
-  const seconds = (c.end - c.start) / 1e6
+  const seconds = clipDuration(c) / 1e6
   if (seconds < profile.minSeconds || seconds > profile.maxSeconds) flags.push('DURATION')
   const overlay = overlayStatus(c)
   const hasFixedTitle =
     overlay.status === 'verified' && (overlay.role === 'title' || overlay.role === 'both')
   if (profile.requireTitle && !hookSpans(c).length && !hasFixedTitle) flags.push('TITLE')
-  if (
-    profile.requireCaptions &&
-    (c.style === 'off' || !p.cues.some((t) => t.start < c.end && t.end > c.start))
-  )
+  if (profile.requireCaptions && (c.style === 'off' || !clipCues(c, p.cues).length))
     flags.push('CAPTIONS')
   const lacksLogo =
     !c.overlay ||

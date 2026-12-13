@@ -1,11 +1,18 @@
 import { direct } from '../direction.ts'
-import { trimInserts } from '../cutaways.ts'
 import { insertFilter, verifiedInsert } from './cutaways.ts'
 import { wordEffect } from '../emphasis.ts'
 import { captionColor, fps, graphicPlan, stripInset } from '../graphics.ts'
 import { layer } from './graphics.ts'
 import { activity, writeBed } from './music.ts'
 import { speechWindows } from '../music.ts'
+import {
+  clipCues,
+  clipDuration,
+  clipInserts,
+  clipSegments,
+  segmentClip,
+  sourceToOutput,
+} from '../segments.ts'
 import { mixAccents, sampleRate } from '../sound.ts'
 import { zoomExpression } from '../zoom.ts'
 import { hookMotion, hookSpans, hookTop } from '../hooks.ts'
@@ -15,7 +22,7 @@ import { existsSync } from 'node:fs'
 import { open, mkdir, writeFile, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
-import { highlights, srt, within, type Cue } from '../captions.ts'
+import { highlights, srt, type Cue } from '../captions.ts'
 import { clock, SECOND } from '../time.ts'
 import { loadOverlay } from './overlay.ts'
 import { panSegments, type Edit } from '../model.ts'
@@ -203,23 +210,7 @@ export async function render(
     if (clip.music?.enabled) await rm(join(dir, 'bed.pcm'), { force: true })
   }
 }
-async function renderProject(
-  source: string,
-  dir: string,
-  clip: Edit,
-  track: Cue[],
-  progress: (n: number) => void,
-  home: string,
-) {
-  if (clip.overlay) await writeFile(join(dir, 'overlay.png'), await loadOverlay(home, clip.overlay))
-  const items = trimInserts(clip.inserts, clip.start, clip.end)
-  for (const [i, item] of items.entries())
-    await writeFile(join(dir, 'insert' + i + '.mp4'), await verifiedInsert(home, item))
-  const cues = within(track, clip.start, clip.end)
-  await writeFile(join(dir, 'clip.ass'), subtitles(clip, cues))
-  await writeFile(join(dir, 'clip.srt'), srt(cues))
-  const duration = clip.end - clip.start
-  const device = '/dev/dri/renderD128'
+function cropChain(clip: Edit, picture: number, hold = '') {
   let pan = ''
   for (const s of panSegments(clip)) {
     const at = (s.at - clip.start) / SECOND
@@ -243,26 +234,11 @@ async function renderProject(
     emphasis || zoom === 100
       ? ''
       : ',crop=w=trunc(iw*50/' + zoom + ')*2:h=trunc(ih*50/' + zoom + ')*2'
-  const hold =
-    clip.holdAt === undefined
-      ? ''
-      : ',trim=end=' +
-        (clip.holdAt - clip.start) / SECOND +
-        ',tpad=stop_mode=clone:stop_duration=0.6'
-  const picture = clip.captionBand ? 1296 : 1920
   // Overscan the cropped picture only. Hold, captions and campaign marks stay in output coordinates.
   const resize = emphasis
     ? `,scale=w='4*round(1080*(${zoom}+${emphasis})/400)':h='4*round(${picture}*(${zoom}+${emphasis})/400)':eval=frame,crop=1080:${picture}`
     : ',scale=1080:' + picture
-  const plan = graphicPlan(clip)
-  const motion = plan
-    ? '[base];movie=graphics.mov:dec_threads=1[words];[base][words]overlay=x=0:y=' +
-      (hookTop(clip) - stripInset) +
-      ":eof_action=pass:repeatlast=0:enable='lt(t," +
-      plan.frames / fps +
-      ")'"
-    : ''
-  const base =
+  return (
     'crop=w=trunc(min(iw\\,ih*1080/' +
     picture +
     ')/2)*2:h=trunc(min(ih\\,iw*' +
@@ -272,8 +248,44 @@ async function renderProject(
     ':y=(ih-oh)/2' +
     magnify +
     (emphasis ? resize + hold : hold + resize) +
-    ',setsar=1' +
-    insertFilter(items, clip.start, picture) +
+    ',setsar=1'
+  )
+}
+async function renderProject(
+  source: string,
+  dir: string,
+  clip: Edit,
+  track: Cue[],
+  progress: (n: number) => void,
+  home: string,
+) {
+  if (clip.overlay) await writeFile(join(dir, 'overlay.png'), await loadOverlay(home, clip.overlay))
+  const segs = clipSegments(clip)
+  const multi = segs.length > 1
+  const outItems = clipInserts(clip)
+  for (const [i, item] of outItems.entries())
+    await writeFile(join(dir, 'insert' + i + '.mp4'), await verifiedInsert(home, item))
+  const cues = clipCues(clip, track)
+  await writeFile(join(dir, 'clip.ass'), subtitles(clip, cues))
+  await writeFile(join(dir, 'clip.srt'), srt(cues))
+  const duration = clipDuration(clip)
+  const device = '/dev/dri/renderD128'
+  const holdOut = clip.holdAt !== undefined ? sourceToOutput(clip, clip.holdAt) : undefined
+  const hold =
+    holdOut === undefined
+      ? ''
+      : ',trim=end=' + holdOut / SECOND + ',tpad=stop_mode=clone:stop_duration=0.6'
+  const picture = clip.captionBand ? 1296 : 1920
+  const plan = graphicPlan(clip)
+  const motion = plan
+    ? '[base];movie=graphics.mov:dec_threads=1[words];[base][words]overlay=x=0:y=' +
+      (hookTop(clip) - stripInset) +
+      ":eof_action=pass:repeatlast=0:enable='lt(t," +
+      plan.frames / fps +
+      ")'"
+    : ''
+  const finish =
+    insertFilter(outItems, 0, picture) +
     (clip.captionBand ? ',pad=1080:1920:0:0:color=0x111419' : '') +
     ',ass=clip.ass' +
     motion +
@@ -303,41 +315,117 @@ async function renderProject(
   const layers: string[] = []
   const filters: string[] = []
   const channels = input.audio ? input.channels : music ? 2 : 1
+  const baseInputs = multi ? segs.length : 1
   function addLayer(path: string, format: string, count: number) {
-    const index = layers.length + 1
+    const index = baseInputs + layers.length
     extras.push('-f', format, '-ar', String(sampleRate), '-ac', String(count), '-i', path)
     // Pin auxiliary inputs before amix negotiates the output channel layout.
     filters.push(`[${index}:a:0]aformat=channel_layouts=${channels}c[layer${index}]`)
     layers.push(`[layer${index}]`)
   }
   if (music) {
-    const windows = cues.length
-      ? speechWindows(cues, 0, duration)
-      : input.audio && music.duck
-        ? await activity(source, clip.start, clip.end)
-        : []
+    let windows = cues.length ? speechWindows(cues, 0, duration) : []
+    if (!cues.length && input.audio && music.duck) {
+      windows = []
+      for (const s of segs) {
+        const found = await activity(source, s.start, s.end)
+        for (const w of found)
+          windows.push({ start: w.start + s.outStart, end: w.end + s.outStart })
+      }
+    }
     await writeBed(home, dir, music, duration, windows)
     addLayer('bed.pcm', 's16le', 2)
   }
   if (accents.length) addLayer('accent.pcm', 'f32le', 1)
-  if (input.audio) layers.unshift('[0:a:0]')
-  const audioMap = ['-map', '0:a:0?']
+  const sourceInputs: string[] = []
+  const multiAudio: string[] = []
+  if (multi) {
+    for (const [i, s] of segs.entries()) {
+      const sec = (s.end - s.start) / SECOND
+      sourceInputs.push(
+        ...restrict,
+        '-ss',
+        String(s.start / SECOND),
+        '-t',
+        String(sec + 0.1),
+        '-i',
+        source,
+      )
+      if (input.audio) {
+        const fade = Math.min(0.004, sec / 4)
+        multiAudio.push(
+          `[${i}:a:0]aresample=48000:first_pts=0,apad,atrim=duration=${sec},asetpts=N/SR/TB,afade=t=in:d=${fade},afade=t=out:st=${Math.max(0, sec - fade)}:d=${fade}[a${i}]`,
+        )
+      }
+    }
+    if (input.audio) {
+      multiAudio.push(
+        `${segs.map((_, i) => `[a${i}]`).join('')}concat=n=${segs.length}:v=0:a=1[srca]`,
+      )
+    }
+  } else {
+    sourceInputs.push(...restrict, '-ss', String(segs[0].start / SECOND), '-i', source)
+  }
+  if (input.audio) layers.unshift(multi ? '[srca]' : '[0:a:0]')
+  const audioFilters = [...multiAudio, ...filters]
+  const audioMap: string[] = []
   if (extras.length) {
     // Keep the filter graph finite even when the source is longer than the cut
     // or a short accent is the only audio. Output -t alone leaves apad unbounded.
     const seconds = duration / SECOND
-    filters.push(
+    audioFilters.push(
       layers.join('') +
         `amix=inputs=${layers.length}:duration=longest:normalize=0,alimiter=limit=0.95:level=0:latency=1,` +
         `atrim=duration=${seconds},apad=whole_dur=${seconds}[mixed]`,
     )
-    audioMap.splice(0, 2, '-filter_complex', filters.join(';'), '-map', '[mixed]')
+    audioMap.push('-map', '[mixed]')
+  } else if (multi) {
+    if (input.audio) audioMap.push('-map', '[srca]')
+  } else {
+    audioMap.push('-map', '0:a:0?')
   }
   const file = join(dir, 'partial.mp4')
   for (const hw of existsSync(device) && process.env.FRAMECOOK_CPU !== '1'
     ? [true, false]
     : [false]) {
     try {
+      const graphArgs: string[] = []
+      if (multi) {
+        const vFilters: string[] = []
+        let cursor = 0,
+          prevFrame = 0
+        for (const [i, s] of segs.entries()) {
+          cursor += s.end - s.start
+          const nextFrame = (i === segs.length - 1 ? Math.ceil : Math.round)((cursor * 30) / SECOND)
+          const frames = Math.max(1, nextFrame - prevFrame)
+          vFilters.push(
+            `[${i}:v:0]${cropChain(segmentClip(clip, s), picture)},setpts=PTS-STARTPTS,fps=30,tpad=stop_mode=clone:stop_duration=0.2,trim=end_frame=${frames},setpts=PTS-STARTPTS[v${i}]`,
+          )
+          prevFrame = nextFrame
+        }
+        vFilters.push(
+          `${segs.map((_, i) => `[v${i}]`).join('')}concat=n=${segs.length}:v=1:a=0,setpts=N/(30*TB)${hold}${finish}${hw ? ',format=nv12,hwupload' : ''}[vout]`,
+        )
+        graphArgs.push(
+          '-filter_complex',
+          [...vFilters, ...audioFilters].join(';'),
+          '-map',
+          '[vout]',
+          ...audioMap,
+          '-r',
+          '30',
+        )
+      } else {
+        const base = cropChain(segmentClip(clip, segs[0]), picture, hold) + finish
+        graphArgs.push(
+          '-map',
+          '0:v:0',
+          ...(audioFilters.length ? ['-filter_complex', audioFilters.join(';')] : []),
+          ...audioMap,
+          '-vf',
+          base + (hw ? ',format=nv12,hwupload' : ''),
+        )
+      }
       await encode(
         [
           '-v',
@@ -349,21 +437,13 @@ async function renderProject(
           '-filter_threads',
           '2',
           ...(hw ? ['-vaapi_device', device] : []),
-          ...restrict,
-          '-ss',
-          String(clip.start / SECOND),
-          '-i',
-          source,
+          ...sourceInputs,
           ...extras,
           '-t',
           String(duration / SECOND),
-          '-map',
-          '0:v:0',
-          ...audioMap,
+          ...graphArgs,
           '-map_metadata',
           '-1',
-          '-vf',
-          base + (hw ? ',format=nv12,hwupload' : ''),
           ...(hw
             ? ['-c:v', 'h264_vaapi', '-qp', '21']
             : [

@@ -3,7 +3,8 @@ import { soundAt } from './sound.ts'
 import { direct } from './direction.ts'
 import { zoomSpans, suggestBeat } from './zoom.ts'
 import { hookSpans } from './hooks.ts'
-import { highlights, within } from './captions.ts'
+import { highlights } from './captions.ts'
+import { clipCues, clipDuration, clipSegments } from './segments.ts'
 import type { Project } from './model.ts'
 
 // Provide evidence for editorial review, leaving the recommendation to a person or agent.
@@ -12,20 +13,26 @@ export function review(p: Project, index: number) {
   if (!original) throw Error('INVALID_CLIP')
   const { edit: clip, marks } = direct(original, p.cues)
   const { start, end } = clip
+  const segments = clipSegments(clip)
+  const duration = clipDuration(clip)
   const openingTitle = hookSpans(clip)
   const hook = openingTitle.map((s) => s.text).join(' ')
-  const cues = p.cues.filter((c) => c.end > start && c.start < end)
-  const first = cues.at(0)
-  const last = cues.at(-1)
+  const firstSeg = segments[0],
+    lastSeg = segments.at(-1)!
+  const firstCues = p.cues.filter((c) => c.end > firstSeg.start && c.start < firstSeg.end)
+  const lastCues = p.cues.filter((c) => c.end > lastSeg.start && c.start < lastSeg.end)
+  const first = firstCues.at(0)
+  const last = lastCues.at(-1)
+  const track = clipCues(clip, p.cues)
   const overlay = overlayStatus(clip)
   const flags: string[] = []
   if (overlay.status === 'stale') flags.push('OVERLAY_UNVERIFIED')
-  if (!cues.length) flags.push('NO_TRANSCRIPT')
-  if (first && first.start < start) flags.push('PARTIAL_FIRST_CUE')
-  if (last && last.end > end) flags.push('PARTIAL_LAST_CUE')
-  if (first && first.start - start > 1e6) flags.push('CHECK_OPENING_GAP')
-  if (last && end - last.end > 1e6) flags.push('CHECK_ENDING_GAP')
-  const track = within(cues, start, end)
+  if (!track.length) flags.push('NO_TRANSCRIPT')
+  if (first && first.start < firstSeg.start) flags.push('PARTIAL_FIRST_CUE')
+  if (last && last.end > lastSeg.end) flags.push('PARTIAL_LAST_CUE')
+  if (track.length && track[0].start > 1e6) flags.push('CHECK_OPENING_GAP')
+  if (track.length && duration - track.at(-1)!.end > 1e6) flags.push('CHECK_ENDING_GAP')
+  const cues = p.cues.filter((c) => segments.some((s) => c.end > s.start && c.start < s.end))
   const spans =
     clip.style === 'karaoke'
       ? track.flatMap((c) =>
@@ -75,6 +82,8 @@ export function review(p: Project, index: number) {
     title: clip.title,
     start,
     end,
+    duration,
+    ...(clip.segments?.length ? { segments } : {}),
     hook,
     openingTitle: {
       timebase: 'clip microseconds',
@@ -97,11 +106,11 @@ export function review(p: Project, index: number) {
         }
       : null,
     related,
-    before: p.cues.filter((c) => c.end <= start).slice(-2),
-    opening: cues.slice(0, 2),
-    closing: cues.slice(-2),
-    after: p.cues.filter((c) => c.start >= end).slice(0, 2),
-    estimatedWordTiming: clip.style === 'karaoke' && cues.some((c) => !c.wordStarts),
+    before: p.cues.filter((c) => c.end <= firstSeg.start).slice(-2),
+    opening: track.slice(0, 2),
+    closing: track.slice(-2),
+    after: p.cues.filter((c) => c.start >= lastSeg.end).slice(0, 2),
+    estimatedWordTiming: clip.style === 'karaoke' && track.some((c) => !c.wordStarts),
     timing,
     zoomSpans: zoomSpans(clip),
     suggestedZoom: suggestBeat(clip, cues) ?? null,

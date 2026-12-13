@@ -20,6 +20,7 @@ export interface Edit {
   title: string
   start: number
   end: number
+  segments?: import('./segments.ts').Segment[]
   x: number
   wordWindow?: 1 | 2 | 4
   overlay?: string

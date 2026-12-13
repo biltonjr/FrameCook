@@ -3,6 +3,7 @@ import { wordHits, focused } from './emphasis.ts'
 import { zoomSpans } from './zoom.ts'
 import type { Edit } from './model.ts'
 import { hookSpans } from './hooks.ts'
+import { clipDuration, sourceToOutput } from './segments.ts'
 import { SECOND } from './time.ts'
 
 export const hookSounds = ['off', 'tap', 'air'] as const
@@ -52,11 +53,13 @@ export const wordLevelDefault = -29
 
 export function wordSounds(clip: import('./direction.ts').Playback, track: Cue[]) {
   const mode = clip.wordSound
-  const events = (clip.pins ?? []).flatMap((p) =>
-    p.sound
-      ? [{ at: p.at - clip.start - (p.sound === 'air' ? 100000 : 0), tap: p.sound === 'tap' }]
-      : [],
-  )
+  const total = clipDuration(clip)
+  const events = (clip.pins ?? []).flatMap((p) => {
+    if (!p.sound) return []
+    const outAt = sourceToOutput(clip, p.at)
+    if (outAt === undefined) return []
+    return [{ at: outAt - (p.sound === 'air' ? 100000 : 0), tap: p.sound === 'tap' }]
+  })
   if (!mode || mode === 'off' || !clip.keywords?.length || clip.style !== 'karaoke') return events
   const hook = soundAt(clip)
   const zooms = zoomSpans(clip)
@@ -64,8 +67,8 @@ export function wordSounds(clip: import('./direction.ts').Playback, track: Cue[]
     if (!focused(clip, hit.key)) continue
     const zooming = zooms.some((z) => z.at <= hit.at && hit.at < z.end)
     const tap = mode === 'tap' || (mode === 'auto' && !zooming)
-    const at = hit.at - clip.start - (tap ? 0 : 100000)
-    if (at < 0 || at + (tap ? 120000 : 200000) > clip.end - clip.start) continue
+    const at = hit.outAt - (tap ? 0 : 100000)
+    if (at < 0 || at + (tap ? 120000 : 200000) > total) continue
     if (hook !== undefined && Math.abs(at - hook) < 900000) continue
     if (events.length >= 12) break
     if (events.some((e) => Math.abs(at - e.at) < 2500000)) continue

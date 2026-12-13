@@ -1,0 +1,272 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  addSegment,
+  clipCues,
+  clipDuration,
+  clipSegments,
+  moveSegment,
+  outputToSource,
+  removeSegment,
+  sourceToOutput,
+  splitSegment,
+  updateSegment,
+  validSegments,
+} from '../src/segments.ts'
+import { review } from '../src/review.ts'
+import { Store } from '../src/server/store.ts'
+import { probe, render } from '../src/server/media.ts'
+import type { Edit, Project } from '../src/model.ts'
+
+const base: Edit = {
+  title: 'Non-linear',
+  start: 0,
+  end: 4e6,
+  x: 50,
+  style: 'karaoke',
+  wordWindow: 2,
+  position: 20,
+  hook: '',
+}
+
+test('segments map source and output clocks cleanly and prevent overlapping duplicates', () => {
+  const segments = [
+    { start: 2e6, end: 3e6 },
+    { start: 0, end: 1e6 },
+    { start: 3e6, end: 4e6 },
+  ]
+  assert.equal(validSegments(segments, 4e6), true)
+  // Reject overlapping/duplicated source ranges.
+  assert.equal(
+    validSegments(
+      [
+        { start: 0, end: 2e6 },
+        { start: 1.5e6, end: 3e6 },
+      ],
+      4e6,
+    ),
+    false,
+  )
+  // Reject tiny segments under 200 ms.
+  assert.equal(
+    validSegments(
+      [
+        { start: 0, end: 1e5 },
+        { start: 1e6, end: 2e6 },
+      ],
+      4e6,
+    ),
+    false,
+  )
+  const clip: Edit = { ...base, segments }
+  const placed = clipSegments(clip)
+  assert.deepEqual(
+    placed.map((s) => [s.start, s.end, s.outStart, s.outEnd]),
+    [
+      [2e6, 3e6, 0, 1e6],
+      [0, 1e6, 1e6, 2e6],
+      [3e6, 4e6, 2e6, 3e6],
+    ],
+  )
+  assert.equal(clipDuration(clip), 3e6)
+  assert.equal(sourceToOutput(clip, 2.5e6), 500000)
+  assert.equal(sourceToOutput(clip, 0.25e6), 1250000)
+  assert.equal(sourceToOutput(clip, 1.5e6), undefined) // skipped middle
+  assert.equal(outputToSource(clip, 500000)?.source, 2.5e6)
+  assert.equal(outputToSource(clip, 1250000)?.source, 250000)
+  assert.equal(outputToSource(clip, 2750000)?.source, 3.75e6)
+  // Project cues with word timings into reordered output time.
+  const cues = [
+    { start: 100000, end: 900000, text: 'First part', wordStarts: [100000, 500000] },
+    { start: 1100000, end: 1900000, text: 'Skipped middle' },
+    { start: 2100000, end: 2900000, text: 'Cold open', wordStarts: [2100000, 2500000] },
+    { start: 3100000, end: 3900000, text: 'Payoff line' },
+  ]
+  const out = clipCues(clip, cues)
+  assert.deepEqual(
+    out.map((c) => [c.text, c.start, c.end, c.wordStarts]),
+    [
+      ['Cold open', 100000, 900000, [100000, 500000]],
+      ['First part', 1100000, 1900000, [1100000, 1500000]],
+      ['Payoff line', 2100000, 2900000, undefined],
+    ],
+  )
+  // Pure editing helpers: split, move, update, remove, add.
+  const split = splitSegment(base, 1.5e6)!
+  assert.deepEqual(split, [
+    { start: 0, end: 1.5e6 },
+    { start: 1.5e6, end: 4e6 },
+  ])
+  const moved = moveSegment({ ...base, segments: split }, 1, -1)!
+  assert.deepEqual(moved, [
+    { start: 1.5e6, end: 4e6 },
+    { start: 0, end: 1.5e6 },
+  ])
+  assert.equal(removeSegment({ ...base, segments: moved }, 0, 4e6)?.length, 1)
+  assert.equal(updateSegment({ ...base, segments: split }, 0, 0, 2e6, 4e6), undefined) // overlaps seg 1
+  assert.ok(updateSegment({ ...base, segments: split }, 0, 0, 1.2e6, 4e6))
+  assert.ok(addSegment({ ...base, segments: [{ start: 0, end: 1e6 }] }, 2e6, 3e6, 4e6))
+  assert.equal(
+    addSegment({ ...base, segments: [{ start: 0, end: 1e6 }] }, 500000, 2e6, 4e6),
+    undefined,
+  )
+  // Store rejects overlapping segments and accepts valid non-linear edits; review surfaces segments.
+  const store = new Store(':memory:')
+  const project: Project = {
+    id: 'seg-proj',
+    version: 1,
+    name: 'Demo',
+    duration: 4e6,
+    width: 320,
+    height: 180,
+    cues,
+    clips: [clip],
+  }
+  store.create(project)
+  const rep = review(project, 0)
+  assert.equal(rep.duration, 3e6)
+  assert.equal(rep.segments?.length, 3)
+  assert.equal(rep.opening[0].text, 'Cold open')
+  assert.equal(rep.closing.at(-1)?.text, 'Payoff line')
+  assert.throws(() =>
+    store.change(project.id, {
+      version: 1,
+      clips: [
+        {
+          ...clip,
+          segments: [
+            { start: 0, end: 2e6 },
+            { start: 1e6, end: 3e6 },
+          ],
+        },
+      ],
+    }),
+  )
+  store.db.close()
+})
+
+function sampleRgb(file: string, seconds: number) {
+  const buf = execFileSync('ffmpeg', [
+    '-v',
+    'error',
+    '-ss',
+    String(seconds),
+    '-i',
+    file,
+    '-frames:v',
+    '1',
+    '-vf',
+    'crop=40:40:520:940,scale=1:1',
+    '-f',
+    'rawvideo',
+    '-pix_fmt',
+    'rgb24',
+    'pipe:1',
+  ])
+  return [buf[0], buf[1], buf[2]] as const
+}
+
+test('render a three-segment non-linear synthetic source and match every join in the MP4', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'fc-seg-'))
+  try {
+    const source = join(dir, 'source.mp4')
+    // Build a 4 s source with 4 distinct solid 1 s bands:
+    // 0-1s RED, 1-2s GREEN (skipped), 2-3s BLUE (moved first), 3-4s YELLOW (last).
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=red:s=320x180:r=30:d=1',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=green:s=320x180:r=30:d=1',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=blue:s=320x180:r=30:d=1',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=yellow:s=320x180:r=30:d=1',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:duration=4',
+      '-filter_complex',
+      '[0:v][1:v][2:v][3:v]concat=n=4:v=1:a=0[v]',
+      '-map',
+      '[v]',
+      '-map',
+      '4:a',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      source,
+    ])
+    const segments = [
+      { start: 2e6, end: 3e6 },
+      { start: 0, end: 1e6 },
+      { start: 3e6, end: 4e6 },
+    ]
+    const clip: Edit = {
+      ...base,
+      start: 0,
+      end: 4e6,
+      segments,
+      hook: 'Teaser',
+      hookSound: 'tap',
+    }
+    const cues = [
+      { start: 100000, end: 900000, text: 'Red middle' },
+      { start: 1100000, end: 1900000, text: 'Green omitted' },
+      { start: 2100000, end: 2900000, text: 'Blue opening' },
+      { start: 3100000, end: 3900000, text: 'Yellow ending' },
+    ]
+    const outDir = join(dir, 'out')
+    await render(source, outDir, clip, cues, () => {}, dir)
+    const mp4 = join(outDir, 'clip.mp4')
+    const info = await probe(mp4)
+    assert.equal(info.width, 1080)
+    assert.equal(info.height, 1920)
+    assert.equal(info.audio, 'aac')
+    assert.ok(Math.abs(info.duration - 3e6) <= 100000)
+    // Verify each segment and both joins match outputToSource(clip, t):
+    // 0.0-1.0s BLUE, 1.0-2.0s RED, 2.0-3.0s YELLOW (never GREEN).
+    const beforeJoin1 = sampleRgb(mp4, 0.9)
+    const afterJoin1 = sampleRgb(mp4, 1.1)
+    const beforeJoin2 = sampleRgb(mp4, 1.9)
+    const afterJoin2 = sampleRgb(mp4, 2.1)
+    assert.ok(beforeJoin1[2] > 180 && beforeJoin1[0] < 80, 'expected blue before join 1')
+    assert.ok(
+      afterJoin1[0] > 180 && afterJoin1[1] < 80 && afterJoin1[2] < 80,
+      'expected red after join 1',
+    )
+    assert.ok(
+      beforeJoin2[0] > 180 && beforeJoin2[1] < 80 && beforeJoin2[2] < 80,
+      'expected red before join 2',
+    )
+    assert.ok(
+      afterJoin2[0] > 180 && afterJoin2[1] > 180 && afterJoin2[2] < 80,
+      'expected yellow after join 2',
+    )
+    const srtText = await readFile(join(outDir, 'clip.srt'), 'utf8')
+    assert.ok(srtText.includes('Blue opening'))
+    assert.ok(srtText.includes('Red middle'))
+    assert.ok(srtText.includes('Yellow ending'))
+    assert.ok(!srtText.includes('Green omitted'))
+    assert.ok(srtText.indexOf('Blue opening') < srtText.indexOf('Red middle'))
+    assert.ok(srtText.indexOf('Red middle') < srtText.indexOf('Yellow ending'))
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

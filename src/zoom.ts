@@ -1,5 +1,6 @@
 import type { Edit } from './model.ts'
 import type { Cue } from './captions.ts'
+import { clipSegments } from './segments.ts'
 import { SECOND } from './time.ts'
 
 export interface ZoomBeat {
@@ -12,15 +13,21 @@ export const maxBeats = 12
 export function zoomSpans(clip: Edit) {
   const base = clip.zoom ?? 100
   const beats = clip.zoomBeats ?? []
+  const segs = clipSegments(clip)
   return beats.flatMap(({ at, amount, duration }, index) => {
-    if (at < clip.start || at >= clip.end || base === 130) return []
+    const seg = segs.find((s) => at >= s.start && at < s.end)
+    if (!seg || base === 130) return []
     const cut = clip.shots?.find((s) => !s.smooth && s.at > at)
+    const hold =
+      clip.holdAt !== undefined && clip.holdAt > at && clip.holdAt <= seg.end
+        ? clip.holdAt
+        : seg.end
     const end = Math.min(
       at + duration,
-      clip.end,
-      clip.holdAt ?? clip.end,
-      cut?.at ?? clip.end,
-      beats[index + 1]?.at ?? clip.end,
+      seg.end,
+      hold,
+      cut?.at ?? seg.end,
+      beats[index + 1]?.at ?? seg.end,
     )
     if (end - at < 500000) return []
     const ramp = Math.min(420000, Math.floor((end - at) / 3))
