@@ -45,7 +45,7 @@ try {
   ])
   await writeFile(
     srt,
-    '1\n00:00:00,000 --> 00:00:01,500\nHola mundo\n\n2\n00:00:01,500 --> 00:00:03,000\nContinuamos\n',
+    '1\n00:00:00,000 --> 00:00:01,500\nHola mundo\n\n2\n00:00:01,500 --> 00:00:03,000\nContinuamos\n\n3\n00:00:03,000 --> 00:00:05,000\nTermina el ejemplo con una respuesta.\n',
   )
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH })
   const page = await browser.newPage()
@@ -238,6 +238,20 @@ try {
   assert.equal(await page.locator('.hook').count(), 0)
   assert.equal(await page.locator('.phrase').nth(1).textContent(), 'Una frase corregida')
   assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true)
+  await page.locator('.batch-open').click()
+  await batch.getByRole('button', { name: 'Find moments' }).click()
+  await batch.locator('.finder input[type=search]').fill('ejemplo')
+  await batch.locator('.finder button').click()
+  await batch.locator('.passage input').first().check()
+  await batch.getByLabel('Clip name').fill('Test selection')
+  await batch.getByLabel('Opening title').fill('What changed?')
+  await batch.getByRole('button', { name: 'Play cut' }).click()
+  await page.waitForFunction(() => document.querySelector('.audition video').currentTime > 0.1)
+  assert(await batch.evaluate((v) => v.scrollWidth <= v.clientWidth))
+  await batch.locator('.production button').click()
+  await batch.locator('.cut').filter({ hasText: 'Test selection' }).waitFor()
+  await page.keyboard.press('Escape')
+  assert.equal(await opening.locator('textarea').inputValue(), 'What changed?')
   assert.deepEqual(errors, [])
   console.log(
     'Passed import, correction, playback, music, background export, campaign review, download and mobile layout.',

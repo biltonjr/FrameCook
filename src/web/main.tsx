@@ -115,7 +115,7 @@ function App() {
   }, [dirty])
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') open('')
+      if (e.key === 'Escape' && !document.querySelector('.batch[aria-busy="true"]')) open('')
     }
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)

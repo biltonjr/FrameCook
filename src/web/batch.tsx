@@ -5,6 +5,7 @@ import { decisions } from '../campaign.ts'
 import type { Job, Project } from '../model.ts'
 import { moods } from '../music.ts'
 import type { Translate } from './timeline.tsx'
+import { Moments } from './moments.tsx'
 import { Delivery, AuditPanel } from './delivery.tsx'
 import type { Report } from '../server/delivery.ts'
 import './batch.css'
@@ -208,6 +209,7 @@ function Profile({
 type Draft = Pick<Decision, 'note' | 'state'>
 export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
   const [i, select] = useState(index)
+  const [search, tab] = useState(false)
   const [profiles, list] = useState<Campaign[]>([])
   const [rows, set] = useState<BatchRow[]>([])
   const [selected, check] = useState<number[]>([])
@@ -236,6 +238,10 @@ export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
     started.current = document.hidden ? null : now
   }
   useEffect(() => {
+    if (search) {
+      started.current = null
+      return
+    }
     const visibility = () => checkpoint(i)
     started.current = document.hidden ? null : performance.now()
     document.addEventListener('visibilitychange', visibility)
@@ -243,7 +249,7 @@ export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
       checkpoint(i)
       document.removeEventListener('visibilitychange', visibility)
     }
-  }, [i])
+  }, [i, search])
   const path = 'projects/' + p.id,
     version = p.version
   const exports = jobs
@@ -338,160 +344,204 @@ export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
       role="dialog"
       aria-label={t('Revisión por lote', 'Batch review')}
       className="batch"
-      onCancel={() => close()}
+      aria-busy={busy}
+      onCancel={(e) => {
+        if (busy) e.preventDefault()
+        else close()
+      }}
     >
       <div className="row">
         <h2>{t('Revisión por lote', 'Batch review')}</h2>
         <small>v{version}</small>
-        <button className="spacer-close" aria-label={t('Cerrar', 'Close')} onClick={() => close()}>
+        <button
+          disabled={busy}
+          className="spacer-close"
+          aria-label={t('Cerrar', 'Close')}
+          onClick={() => close()}
+        >
           <X />
         </button>
       </div>
-      <Profile
-        {...{ p, t, profiles, busy }}
-        index={i}
-        save={(campaign) =>
-          run(async () => reload(await api(path, 'PATCH', { version, campaign }), i))
-        }
-      />
-      {p.campaign?.notes && <p className="brief-notes">{p.campaign.notes}</p>}
-      {error && <p role="alert">{error}</p>}
-      <div className="batch-grid">
-        <div>
-          <div className="row">
-            <label>
-              <input
-                type="checkbox"
-                checked={!!rows.length && selected.length === rows.length}
-                onChange={(e) => check(e.target.checked ? rows.map((r) => r.index) : [])}
-              />
-              {t('Todos', 'All')}
-            </label>
-            <button
-              className="enqueue"
-              disabled={busy || !selected.length}
-              onClick={() => render(selected)}
-            >
-              <ListVideo />
-              {t('Exportar', 'Export')} ({selected.length})
-            </button>
-          </div>
-          <div className="cuts">
-            {rows.map(({ index: k, flags, job, decision }) => {
-              const task = active.find((j) => j.index === k)
-              return (
-                <div key={k} className={'row cut' + (i === k ? ' current' : '')}>
-                  <input
-                    type="checkbox"
-                    aria-label={t('Seleccionar', 'Select') + ' ' + (k + 1)}
-                    checked={selected.includes(k)}
-                    onChange={(e) =>
-                      check(e.target.checked ? [...selected, k] : selected.filter((v) => v !== k))
-                    }
-                  />
-                  <button
-                    disabled={busy}
-                    aria-pressed={k === i}
-                    onClick={() => {
-                      if (i !== k) {
-                        select(k)
-
-                        notify('')
-                      }
-                    }}
-                  >
-                    <span>
-                      {k + 1}. {p.clips[k].title}
-                    </span>
-                    <small>
-                      {job && <Play />}
-                      {labels[decision?.state ?? 'pending']} ·{' '}
-                      {((p.clips[k].end - p.clips[k].start) / 1e6).toFixed(1)} s
-                      {job &&
-                        reports[job]?.integratedLUFS != null &&
-                        ' · ' + reports[job].integratedLUFS + ' LUFS'}
-                      {task?.status === 'running'
-                        ? ' · ' + task.progress + '%'
-                        : task?.status === 'waiting'
-                          ? t(' · En cola', ' · Queued')
-                          : task?.status === 'failed'
-                            ? t(' · Error', ' · Failed')
-                            : ''}
-                    </small>
-                    {!!flags.length && <strong>{flags.map((f) => rules[f]).join(' · ')}</strong>}
-                  </button>
-                </div>
-              )
-            })}
-          </div>
-          <small>
-            {t('Conservados', 'Kept')} {keeps.length} / {rows.length} ·{' '}
-            {keeps.reduce((n, r) => n + (r.decision?.seconds ?? 0), 0)} s
-          </small>
-          <Delivery {...{ p, t, api, rows, selected, update, unsaved }} choose={check} />
-        </div>
-        {row && (
-          <div className="watch">
-            {row.job ? (
-              <video
-                ref={video}
-                key={row.job}
-                playsInline
-                controls
-                preload="metadata"
-                src={'/api/jobs/' + row.job + '/clip.mp4'}
-              />
-            ) : (
-              <button disabled={busy} onClick={() => render([i])}>
-                {t('Exportar este clip', 'Export this clip')}
-              </button>
-            )}
-            {row.job && (
-              <AuditPanel
-                key={row.job}
-                {...{ p, t, api, video, update }}
-                job={row.job}
-                index={i}
-                report={reports[row.job]}
-              />
-            )}
-            <button onClick={() => close(i)}>
-              <Pencil />
-              {t('Editar clip', 'Edit clip')} {i + 1}
-            </button>
-            <select
-              aria-label={t('Decisión', 'Decision')}
-              value={d.state}
-              onChange={(e) =>
-                edit({ ...drafts, [i]: { ...d, state: e.target.value as Decision['state'] } })
-              }
-            >
-              {decisions.map((v) => (
-                <option key={v} value={v}>
-                  {labels[v]}
-                </option>
-              ))}
-            </select>
-            <textarea
-              aria-label={t('Notas', 'Notes')}
-              placeholder={t('Notas de revisión', 'Review notes')}
-              rows={2}
-              value={d.note}
-              maxLength={1200}
-              onChange={(e) => edit({ ...drafts, [i]: { ...d, note: e.target.value } })}
-            />
-            <button className="primary" disabled={busy} onClick={saveDecision}>
-              {t('Guardar revisión', 'Save review')}
-            </button>
-            {row.decision && (
-              <small>
-                v{row.decision.version} · {row.decision.seconds} s
-              </small>
-            )}
-          </div>
-        )}
+      <div className="batch-tabs">
+        <button
+          disabled={busy}
+          aria-pressed={!search}
+          onClick={() => {
+            dialog.current?.querySelector<HTMLVideoElement>('.audition video')?.pause()
+            tab(false)
+          }}
+        >
+          {t('Mis clips', 'My clips')} ({p.clips.length})
+        </button>
+        <button
+          disabled={busy}
+          aria-pressed={search}
+          onClick={() => {
+            video.current?.pause()
+            tab(true)
+          }}
+        >
+          {t('Buscar momentos', 'Find moments')}
+        </button>
       </div>
-      <div role="status">{message}</div>
+      <div hidden={!search}>
+        <Moments {...{ p, t, api, busy, lock }} open={(project) => reload(project, 0)} />
+      </div>
+      <div hidden={search}>
+        <Profile
+          {...{ p, t, profiles, busy }}
+          index={i}
+          save={(campaign) =>
+            run(async () => reload(await api(path, 'PATCH', { version, campaign }), i))
+          }
+        />
+        {p.campaign?.notes && <p className="brief-notes">{p.campaign.notes}</p>}
+        {!!p.derivedFrom?.uncertain?.length && p.version === 1 && (
+          <p>
+            <strong>
+              {t('Comprueba el encuadre en los clips ', 'Check the framing in clips ')}
+              {p.derivedFrom.uncertain.map((n) => n + 1).join(', ')}
+            </strong>
+          </p>
+        )}
+        {error && <p role="alert">{error}</p>}
+        <div className="batch-grid">
+          <div>
+            <div className="row">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!rows.length && selected.length === rows.length}
+                  onChange={(e) => check(e.target.checked ? rows.map((r) => r.index) : [])}
+                />
+                {t('Todos', 'All')}
+              </label>
+              <button
+                className="enqueue"
+                disabled={busy || !selected.length}
+                onClick={() => render(selected)}
+              >
+                <ListVideo />
+                {t('Exportar', 'Export')} ({selected.length})
+              </button>
+            </div>
+            <div className="cuts">
+              {rows.map(({ index: k, flags, job, decision }) => {
+                const task = active.find((j) => j.index === k)
+                return (
+                  <div key={k} className={'row cut' + (i === k ? ' current' : '')}>
+                    <input
+                      type="checkbox"
+                      aria-label={t('Seleccionar', 'Select') + ' ' + (k + 1)}
+                      checked={selected.includes(k)}
+                      onChange={(e) =>
+                        check(e.target.checked ? [...selected, k] : selected.filter((v) => v !== k))
+                      }
+                    />
+                    <button
+                      disabled={busy}
+                      aria-pressed={k === i}
+                      onClick={() => {
+                        if (i !== k) {
+                          select(k)
+
+                          notify('')
+                        }
+                      }}
+                    >
+                      <span>
+                        {k + 1}. {p.clips[k].title}
+                      </span>
+                      <small>
+                        {job && <Play />}
+                        {labels[decision?.state ?? 'pending']} ·{' '}
+                        {((p.clips[k].end - p.clips[k].start) / 1e6).toFixed(1)} s
+                        {job &&
+                          reports[job]?.integratedLUFS != null &&
+                          ' · ' + reports[job].integratedLUFS + ' LUFS'}
+                        {task?.status === 'running'
+                          ? ' · ' + task.progress + '%'
+                          : task?.status === 'waiting'
+                            ? t(' · En cola', ' · Queued')
+                            : task?.status === 'failed'
+                              ? t(' · Error', ' · Failed')
+                              : ''}
+                      </small>
+                      {!!flags.length && <strong>{flags.map((f) => rules[f]).join(' · ')}</strong>}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+            <small>
+              {t('Conservados', 'Kept')} {keeps.length} / {rows.length} ·{' '}
+              {keeps.reduce((n, r) => n + (r.decision?.seconds ?? 0), 0)} s
+            </small>
+            <Delivery {...{ p, t, api, rows, selected, update, unsaved }} choose={check} />
+          </div>
+          {row && (
+            <div className="watch">
+              {row.job ? (
+                <video
+                  ref={video}
+                  key={row.job}
+                  playsInline
+                  controls
+                  preload="metadata"
+                  src={'/api/jobs/' + row.job + '/clip.mp4'}
+                />
+              ) : (
+                <button disabled={busy} onClick={() => render([i])}>
+                  {t('Exportar este clip', 'Export this clip')}
+                </button>
+              )}
+              {row.job && (
+                <AuditPanel
+                  key={row.job}
+                  {...{ p, t, api, video, update }}
+                  job={row.job}
+                  index={i}
+                  report={reports[row.job]}
+                />
+              )}
+              <button onClick={() => close(i)}>
+                <Pencil />
+                {t('Editar clip', 'Edit clip')} {i + 1}
+              </button>
+              <select
+                aria-label={t('Decisión', 'Decision')}
+                value={d.state}
+                onChange={(e) =>
+                  edit({ ...drafts, [i]: { ...d, state: e.target.value as Decision['state'] } })
+                }
+              >
+                {decisions.map((v) => (
+                  <option key={v} value={v}>
+                    {labels[v]}
+                  </option>
+                ))}
+              </select>
+              <textarea
+                aria-label={t('Notas', 'Notes')}
+                placeholder={t('Notas de revisión', 'Review notes')}
+                rows={2}
+                value={d.note}
+                maxLength={1200}
+                onChange={(e) => edit({ ...drafts, [i]: { ...d, note: e.target.value } })}
+              />
+              <button className="primary" disabled={busy} onClick={saveDecision}>
+                {t('Guardar revisión', 'Save review')}
+              </button>
+              {row.decision && (
+                <small>
+                  v{row.decision.version} · {row.decision.seconds} s
+                </small>
+              )}
+            </div>
+          )}
+        </div>
+        <div role="status">{message}</div>
+      </div>
     </dialog>
   )
 }

@@ -32,7 +32,7 @@ export interface Edit {
   hookTop?: number
 }
 export interface Project {
-  derivedFrom?: { project: string; version: number }
+  derivedFrom?: { project: string; version: number; uncertain?: number[] }
   campaign?: import('./campaign.ts').Campaign | null
   origin?: {
     project: string

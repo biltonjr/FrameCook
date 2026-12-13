@@ -144,6 +144,8 @@ Use `npm run --silent fc -- batch ID` to inspect flags, matching exports and dec
 
 ## Produce from a transcript
 
+In **Batch → Find moments**, enter an optional phrase and click **Search**. Select a passage to play the source and read the lines on either side. Check the ranges to include, adjust the names and opening text and choose **Create project**. Automatic framing, zoom and immediate MP4 exports are optional. The source project remains intact. The agent can use the same workflow from the CLI.
+
 1. Run `npm run --silent fc -- scout ID 10 "pricing"` to search for up to ten ranges. Omit the topic to scan the whole transcript. The local rules look for questions, concrete examples, reversals and sentence ends. They use marked words where available and avoid splitting unmarked cues. Results include adjacent sentences, overlapping clip indices and the timing evidence. They can miss speakers, qualifications, advertising and repeated ideas. Review the recording before selecting.
 2. Inspect any window with `npm run --silent fc -- context ID 200 100` (start at cue 200 and return up to 100 cues). Indices stay absolute. Omitting both numbers returns the entire transcript.
 3. Save a private plan and run `npm run --silent fc -- produce ID .framecook/plan.json`. The service creates a separate project from the specified source revision, reusing the immutable source via a local hard link. It copies the transcript and the saved campaign. A plan can supply a different campaign snapshot or set it to null.

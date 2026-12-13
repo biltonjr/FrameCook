@@ -102,7 +102,8 @@ export async function produce(store: Store, home: string, source: string, raw: u
     if (data.autoFrame) {
       const result = await inspect(original, p, c)
       Object.assign(c, result.framing)
-      if (result.views.some((v) => v.reason === 'group' || v.reason === 'missing')) uncertain.push(i)
+      if (result.views.some((v) => v.reason === 'group' || v.reason === 'missing'))
+        uncertain.push(i)
     }
     if (data.autoZoom && !c.zoomBeats?.length) {
       const beat = suggestBeat(c, p.cues)
@@ -122,7 +123,11 @@ export async function produce(store: Store, home: string, source: string, raw: u
       name: data.name,
       campaign,
       clips,
-      derivedFrom: { project: p.id, version: p.version },
+      derivedFrom: {
+        project: p.id,
+        version: p.version,
+        ...(uncertain.length ? { uncertain } : {}),
+      },
     }
     store.db.exec('BEGIN IMMEDIATE')
     try {
