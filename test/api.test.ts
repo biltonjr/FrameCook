@@ -159,6 +159,26 @@ test('serve byte ranges and completed exports from a private dot directory', asy
     assert.deepEqual(batchCopyGood.rows[0].flags, [])
     assert.deepEqual(batchCopyGood.rows[0].postFlags, [])
     assert.equal(batchCopyGood.rows[0].job, job.id)
+    // Read-only status endpoint summarizes health, renders and pending decisions without dumping transcripts.
+    const secretCue = 'SECRET_TRANSCRIPT_LINE_NEVER_DUMPED'
+    store.change('p', {
+      version: 5,
+      cues: [{ start: 0, end: 900000, text: secretCue }],
+    })
+    const statusRes = await fetch(base + 'status')
+    assert.equal(statusRes.status, 200)
+    const statusText = await statusRes.text()
+    assert.ok(!statusText.includes(secretCue))
+    const status = JSON.parse(statusText)
+    assert.equal(status.ok, true)
+    assert.equal(status.timebase, 'microseconds')
+    assert.equal(status.projects[0].id, 'p')
+    assert.equal(status.projects[0].version, 6)
+    assert.equal(status.projects[0].cues, 1)
+    assert.equal(status.recentRenders[0].id, job.id)
+    assert.equal(status.pendingTotal, 1)
+    assert.equal(status.pendingDecisions[0].project, 'p')
+    assert.equal(store.read('p').version, 6)
   } finally {
     server.close()
     store.db.close()

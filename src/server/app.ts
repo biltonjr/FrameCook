@@ -20,6 +20,7 @@ import { rename, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { Store } from './store.ts'
 import { ensureProxy, proxyPath, proxyStatus } from './proxy.ts'
+import { serviceStatus } from './status.ts'
 import { render, probe, waveform, detectEmbeddedText } from './media.ts'
 import { summarizeOutcomes } from '../outcomes.ts'
 import { parseCaptions } from '../captions.ts'
@@ -30,6 +31,7 @@ export function application(home: string, port: number) {
   const incoming = join(root, 'incoming')
   mkdirSync(incoming, { recursive: true, mode: 0o700 })
   const store = new Store(join(root, 'projects.sqlite'))
+  const startedAt = Date.now()
   const app = express()
   const clients = new Set<Response>()
   const source = (id: string) => join(root, id + '.video')
@@ -129,6 +131,7 @@ export function application(home: string, port: number) {
     },
   )
   app.get('/api/motion', (_, res) => res.json({ ready: motionReady() }))
+  app.get('/api/status', (_, res) => res.json(serviceStatus(store, root, startedAt)))
   app.get('/api/music', async (_, res) => res.json(await listMusic(root)))
   app.get('/api/music/:id', (req, res) =>
     res.type('audio/wav').sendFile(trackFile(root, req.params.id), { dotfiles: 'allow' }),

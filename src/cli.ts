@@ -32,7 +32,7 @@ async function main() {
     if (arg) data.append('mood', arg)
     return request('music', 'POST', data)
   }
-  if (op === 'profiles') return request('profiles')
+  if (op === 'profiles' || op === 'status') return request(op)
   if (op === 'projects' || op === 'jobs') return request(op)
   if (op === 'resume') return request('jobs/resume', 'POST', id ? { project: id } : {})
   if (op === 'overlay' && id) return registerOverlay(id)
@@ -72,6 +72,7 @@ async function main() {
         'batch ID',
         'batch ID VERSION INDEX,INDEX',
         'profiles',
+        'status',
         'jobs',
       ],
     }

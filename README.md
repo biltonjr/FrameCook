@@ -53,6 +53,7 @@ FrameCook has no built-in language model or automatic publishing step. Only shar
 Run these commands in a second terminal. Replace `ID` and `VERSION` with values from the responses.
 
 ```sh
+npm run --silent fc -- status
 npm run --silent fc -- projects
 npm run --silent fc -- import /path/to/interview.mp4
 npm run --silent fc -- captions ID /path/to/interview.srt
