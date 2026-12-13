@@ -1,4 +1,5 @@
 import { checks, overlayStatus, postChecks, postManualChecks } from './campaign.ts'
+import { safeAreaWarnings } from './layout.ts'
 import { soundAt } from './sound.ts'
 import { direct } from './direction.ts'
 import { zoomSpans, suggestBeat } from './zoom.ts'
@@ -71,6 +72,7 @@ export function review(p: Project, index: number) {
     if (!overlap && !repeatedHook) return []
     return [{ index: i, title: other.title, overlap, repeatedHook }]
   })
+  const safeWarnings = safeAreaWarnings(clip)
   const manual = postManualChecks(p)
   return {
     version: p.version,
@@ -84,6 +86,10 @@ export function review(p: Project, index: number) {
     end,
     duration,
     ...(clip.segments?.length ? { segments } : {}),
+    layout: clip.layout ?? 'fill',
+    ...(clip.splitX !== undefined ? { splitX: clip.splitX } : {}),
+    ...(clip.safePlatform ? { safePlatform: clip.safePlatform } : {}),
+    ...(safeWarnings.length ? { safeAreaWarnings: safeWarnings } : {}),
     hook,
     openingTitle: {
       timebase: 'clip microseconds',
@@ -105,6 +111,7 @@ export function review(p: Project, index: number) {
           ...(overlay.status === 'stale' ? { declaredFor: clip.overlayDeclaration!.overlay } : {}),
         }
       : null,
+    ...(clip.brandOverlay ? { brandOverlay: clip.brandOverlay } : {}),
     related,
     before: p.cues.filter((c) => c.end <= firstSeg.start).slice(-2),
     opening: track.slice(0, 2),

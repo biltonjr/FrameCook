@@ -110,6 +110,7 @@ export async function produce(store: Store, home: string, source: string, raw: u
       if (c.captionBand) c.position = 16
     }
     if (c.overlay) await loadOverlay(home, c.overlay)
+    if (c.brandOverlay) await loadOverlay(home, c.brandOverlay)
     const music = c.music
     if (music && !tracks.some((t) => t.id === music.track && t.duration >= music.end))
       throw Error('INVALID_MUSIC_RANGE')

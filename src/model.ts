@@ -22,9 +22,13 @@ export interface Edit {
   end: number
   segments?: import('./segments.ts').Segment[]
   x: number
+  layout?: import('./layout.ts').Layout
+  splitX?: number
+  safePlatform?: import('./layout.ts').Platform
   wordWindow?: 1 | 2 | 4
   overlay?: string
   overlayDeclaration?: import('./campaign.ts').OverlayDeclaration
+  brandOverlay?: string
   captionBand?: boolean
   zoom?: number
   zoomBeats?: ZoomBeat[]

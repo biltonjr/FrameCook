@@ -1,0 +1,44 @@
+import { hookSpans, hookTop } from './hooks.ts'
+import type { Edit } from './model.ts'
+
+export const layouts = ['fill', 'fit', 'split'] as const
+export type Layout = (typeof layouts)[number]
+
+export const platforms = ['tiktok', 'reels', 'shorts'] as const
+export type Platform = (typeof platforms)[number]
+
+export interface SafeZone {
+  platform: Platform
+  top: number // percent from top reserved by platform chrome
+  bottom: number // percent from bottom reserved by caption/buttons
+  right: number // percent from right reserved by action icons
+}
+
+const zones: Record<Platform, SafeZone> = {
+  tiktok: { platform: 'tiktok', top: 13, bottom: 24, right: 14 },
+  reels: { platform: 'reels', top: 14, bottom: 25, right: 14 },
+  shorts: { platform: 'shorts', top: 12, bottom: 22, right: 15 },
+}
+
+export function safeZone(platform: Platform): SafeZone {
+  return zones[platform]
+}
+
+export function safeAreaWarnings(clip: Edit, platform?: Platform) {
+  const target = platform ?? clip.safePlatform
+  if (!target) return []
+  const zone = safeZone(target)
+  const warnings: string[] = []
+  if (clip.style !== 'off' && clip.position < zone.bottom) warnings.push('SAFE_BOTTOM_CAPTIONS')
+  if (hookSpans(clip).length) {
+    const topPct = hookTop(clip) / 19.2
+    if (topPct < zone.top) warnings.push('SAFE_TOP_TITLE')
+  }
+  return warnings
+}
+
+export function fitHeight(width: number, height: number, picture: number) {
+  if (!width || !height) return Math.min(picture, 864)
+  const scaled = Math.round((1080 * height) / width)
+  return Math.max(240, Math.min(picture, Math.floor(scaled / 2) * 2))
+}

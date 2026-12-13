@@ -109,5 +109,39 @@ export function analyze(scan: Scan, clip: Edit, width: number, height: number) {
   const right = last ? last.start + 200000 : end
   const trim =
     (left > start || right < end) && right - left >= 500000 ? { start: left, end: right } : null
-  return { views, framing: { x: views[0].x, shots }, zoom, pauses, trim }
+  // Suggest split-screen for stable two-person frames and blur-fit for wide/non-face action.
+  const twoFace = scan.samples
+    .filter((f) => f.length >= 2)
+    .map((f) => [...f].sort((a, b) => a[0] - b[0]))
+  const toPan = (center: number) =>
+    crop >= 1 ? 50 : Math.round(Math.min(1, Math.max(0, (center - crop / 2) / (1 - crop))) * 100)
+  let recommendedLayout: 'fill' | 'fit' | 'split' = 'fill'
+  let split: { x: number; splitX: number } | undefined
+  if (twoFace.length >= Math.max(2, scan.samples.length * 0.25)) {
+    const leftCenter = median(twoFace.map((f) => f[0][0]))
+    const rightCenter = median(twoFace.map((f) => f[f.length - 1][0]))
+    if (rightCenter - leftCenter > crop * 0.45) {
+      recommendedLayout = 'split'
+      split = { x: toPan(leftCenter), splitX: toPan(rightCenter) }
+    }
+  } else if (
+    width > height &&
+    views.every((v) => v.reason === 'missing' || v.reason === 'motion')
+  ) {
+    recommendedLayout = 'fit'
+  }
+  const reviewChecks: ('faces' | 'wide_action' | 'embedded_text')[] = ['embedded_text']
+  if (views.some((v) => v.reason === 'group' || v.reason === 'missing')) reviewChecks.push('faces')
+  if (recommendedLayout === 'fit' || views.some((v) => v.reason === 'motion'))
+    reviewChecks.push('wide_action')
+  return {
+    views,
+    framing: { x: views[0].x, shots },
+    zoom,
+    pauses,
+    trim,
+    recommendedLayout,
+    ...(split ? { split } : {}),
+    reviewChecks,
+  }
 }

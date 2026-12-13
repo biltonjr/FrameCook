@@ -68,11 +68,13 @@ export function checks(p: Project, index: number) {
   if (profile.requireTitle && !hookSpans(c).length && !hasFixedTitle) flags.push('TITLE')
   if (profile.requireCaptions && (c.style === 'off' || !clipCues(c, p.cues).length))
     flags.push('CAPTIONS')
+  const hasBrandOverlay = !!c.brandOverlay && (!profile.logo || c.brandOverlay === profile.logo)
   const lacksLogo =
-    !c.overlay ||
-    (profile.logo && c.overlay !== profile.logo) ||
-    overlay.status === 'stale' ||
-    (overlay.status === 'verified' && overlay.role === 'title')
+    !hasBrandOverlay &&
+    (!c.overlay ||
+      (profile.logo && c.overlay !== profile.logo) ||
+      overlay.status === 'stale' ||
+      (overlay.status === 'verified' && overlay.role === 'title'))
   if (profile.requireLogo && lacksLogo) flags.push('LOGO')
   if (overlay.status === 'stale') flags.push('OVERLAY_UNVERIFIED')
   if (profile.audio === 'required' && !c.music?.enabled) flags.push('NEEDS_MUSIC')

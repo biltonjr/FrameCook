@@ -3,6 +3,7 @@ import { insertFilter, verifiedInsert } from './cutaways.ts'
 import { wordEffect } from '../emphasis.ts'
 import { captionColor, fps, graphicPlan, stripInset } from '../graphics.ts'
 import { layer } from './graphics.ts'
+import { fitHeight } from '../layout.ts'
 import { activity, writeBed } from './music.ts'
 import { speechWindows } from '../music.ts'
 import {
@@ -207,10 +208,11 @@ export async function render(
     for (const i of (clip.inserts ?? []).keys())
       await rm(join(dir, 'insert' + i + '.mp4'), { force: true })
     if (clip.graphics) await rm(join(dir, 'graphics.mov'), { force: true })
+    if (clip.brandOverlay) await rm(join(dir, 'brand.png'), { force: true })
     if (clip.music?.enabled) await rm(join(dir, 'bed.pcm'), { force: true })
   }
 }
-function cropChain(clip: Edit, picture: number, hold = '') {
+function panExpr(clip: Edit) {
   let pan = ''
   for (const s of panSegments(clip)) {
     const at = (s.at - clip.start) / SECOND
@@ -227,6 +229,39 @@ function cropChain(clip: Edit, picture: number, hold = '') {
           (s.until - s.at) / SECOND +
           ')'
     pan = pan ? 'if(gte(t\\,' + at + ')\\,' + target + '\\,' + pan + ')' : target
+  }
+  return pan
+}
+function cropChain(
+  clip: Edit,
+  picture: number,
+  srcW: number,
+  srcH: number,
+  tag: number,
+  hold = '',
+) {
+  const layout = clip.layout ?? 'fill'
+  const pan = panExpr(clip)
+  if (layout === 'fit') {
+    const fgH = fitHeight(srcW, srcH, picture)
+    const y = Math.floor((picture - fgH) / 2)
+    return (
+      `split[bgS${tag}][fgS${tag}];` +
+      `[bgS${tag}]scale=90:160:force_original_aspect_ratio=increase,crop=90:160,boxblur=6:2,eq=brightness=-0.18:saturation=0.84,scale=1080:${picture},setsar=1[bg${tag}];` +
+      `[fgS${tag}]scale=1080:${fgH}:flags=lanczos,setsar=1[fg${tag}];` +
+      `[bg${tag}][fg${tag}]overlay=0:${y}:shortest=1${hold},setsar=1`
+    )
+  }
+  if (layout === 'split') {
+    const topH = Math.floor(picture / 4) * 2
+    const botH = picture - topH
+    const splitX = (clip.splitX ?? 75) / 100
+    return (
+      `split[topS${tag}][botS${tag}];` +
+      `[topS${tag}]crop=w=trunc(min(iw\\,ih*1080/${topH})/2)*2:h=trunc(min(ih\\,iw*${topH}/1080)/2)*2:x=(iw-ow)*${pan}:y=(ih-oh)/2,scale=1080:${topH},setsar=1[top${tag}];` +
+      `[botS${tag}]crop=w=trunc(min(iw\\,ih*1080/${botH})/2)*2:h=trunc(min(ih\\,iw*${botH}/1080)/2)*2:x=(iw-ow)*${splitX}:y=(ih-oh)/2,scale=1080:${botH},setsar=1[bot${tag}];` +
+      `[top${tag}][bot${tag}]vstack=inputs=2${hold},setsar=1`
+    )
   }
   const zoom = clip.zoom ?? 100
   const emphasis = zoomExpression(clip)
@@ -260,6 +295,8 @@ async function renderProject(
   home: string,
 ) {
   if (clip.overlay) await writeFile(join(dir, 'overlay.png'), await loadOverlay(home, clip.overlay))
+  if (clip.brandOverlay)
+    await writeFile(join(dir, 'brand.png'), await loadOverlay(home, clip.brandOverlay))
   const segs = clipSegments(clip)
   const multi = segs.length > 1
   const outItems = clipInserts(clip)
@@ -289,7 +326,10 @@ async function renderProject(
     (clip.captionBand ? ',pad=1080:1920:0:0:color=0x111419' : '') +
     ',ass=clip.ass' +
     motion +
-    (clip.overlay ? '[picture];movie=overlay.png[mark];[picture][mark]overlay=repeatlast=1' : '')
+    (clip.overlay ? '[picture];movie=overlay.png[mark];[picture][mark]overlay=repeatlast=1' : '') +
+    (clip.brandOverlay
+      ? '[branded];movie=brand.png[bmark];[branded][bmark]overlay=repeatlast=1'
+      : '')
   const input = await probe(source)
   const accents = mixAccents(clip, track)
   if (accents.length) {
@@ -399,7 +439,7 @@ async function renderProject(
           const nextFrame = (i === segs.length - 1 ? Math.ceil : Math.round)((cursor * 30) / SECOND)
           const frames = Math.max(1, nextFrame - prevFrame)
           vFilters.push(
-            `[${i}:v:0]${cropChain(segmentClip(clip, s), picture)},setpts=PTS-STARTPTS,fps=30,tpad=stop_mode=clone:stop_duration=0.2,trim=end_frame=${frames},setpts=PTS-STARTPTS[v${i}]`,
+            `[${i}:v:0]${cropChain(segmentClip(clip, s), picture, input.width, input.height, i)},setpts=PTS-STARTPTS,fps=30,tpad=stop_mode=clone:stop_duration=0.2,trim=end_frame=${frames},setpts=PTS-STARTPTS[v${i}]`,
           )
           prevFrame = nextFrame
         }
@@ -416,7 +456,9 @@ async function renderProject(
           '30',
         )
       } else {
-        const base = cropChain(segmentClip(clip, segs[0]), picture, hold) + finish
+        const base =
+          cropChain(segmentClip(clip, segs[0]), picture, input.width, input.height, 0, hold) +
+          finish
         graphArgs.push(
           '-map',
           '0:v:0',

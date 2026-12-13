@@ -1,4 +1,5 @@
 import { overlayRoles } from '../campaign.ts'
+import { layouts, platforms } from '../layout.ts'
 import { clipDuration, maxSegments, sourceToOutput, validSegments } from '../segments.ts'
 import { directionSchema } from '../direction.ts'
 import { inserts } from './cutaways.ts'
@@ -65,8 +66,12 @@ export const edit = z.object({
     .max(maxSegments)
     .optional(),
   x: z.number().min(0).max(100),
+  layout: z.enum(layouts).optional(),
+  splitX: z.number().min(0).max(100).optional(),
+  safePlatform: z.enum(platforms).optional(),
   overlay: overlayId.optional(),
   overlayDeclaration: overlayDeclaration.optional(),
+  brandOverlay: overlayId.optional(),
   captionBand: z.boolean().optional(),
   zoom: z.number().int().min(100).max(130).optional(),
   zoomBeats: z
