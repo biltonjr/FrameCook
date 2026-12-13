@@ -59,6 +59,7 @@ npm run --silent fc -- import /path/to/interview.mp4
 npm run --silent fc -- captions ID /path/to/interview.srt
 npm run --silent fc -- context ID
 npm run --silent fc -- review ID 0
+npm run --silent fc -- post ID 0 shorts
 npm run --silent fc -- analyze ID 0
 npm run --silent fc -- get ID VERSION
 npm run --silent fc -- render ID VERSION 0
@@ -233,9 +234,9 @@ Edit **Clip settings → Post copy** and save. In **Batch**, use **Analyze MP4**
 
 Use `npm run --silent fc -- deliver ID VERSION 0,2` for a selection of completed cuts. The service checks that every render matches, audits one video at a time and returns a private folder under `.framecook/deliveries`. It refuses stale versions and incomplete selections. Keep Studio running to download a ZIP from `/api/deliveries/DELIVERY_ID`. Downloads stream from the saved snapshot.
 
-Each numbered folder includes the MP4, SRT, ASS, review sheet, `post.txt` and `source.txt`. The manifest records source marks, rendered revision, campaign checks, word timing, media measurements and the saved review state. Times use microseconds unless a field specifies seconds. Private notes travel with the archive. Only share the intended media and reviewed copy with a publisher.
+Each numbered folder includes the MP4, SRT, ASS, review sheet, `post.txt`, platform-tailored drafts (`post-tiktok.txt`, `post-reels.txt` and `post-shorts.txt`) and `source.txt`. The manifest records source marks, rendered revision, campaign checks, platform copy checks, word timing, media measurements and the saved review state. Times use microseconds unless a field specifies seconds. Private notes travel with the archive. Only share the intended media and reviewed copy with a publisher.
 
-Set the optional `post` object on an edit with `title`, `description` and `hashtags` strings. Changing this text preserves the render and the cut review. Without explicit copy the clip title and visible hook form a draft. A delivery can include pending or flagged clips for review. Preparing a package never changes decisions or sends anything externally.
+Set the optional `post` object on an edit with `title`, `description` and `hashtags` strings, plus optional `platforms` overrides for `tiktok`, `reels` and `shorts` (for example a shorter YouTube Shorts title within 100 characters). Changing this text preserves the render and the cut review. Without explicit copy the clip title and visible hook form a draft. Use `npm run --silent fc -- post ID INDEX [tiktok|reels|shorts]` to read tailored platform drafts from the CLI. A delivery can include pending or flagged clips for review. Preparing a package never changes decisions or sends anything externally.
 
 ## Direct and verify a batch
 

@@ -15,6 +15,8 @@ import { ZipFile } from 'yazl'
 import type { Response } from 'express'
 import { z } from 'zod'
 import { audit } from '../audit.ts'
+import { platforms } from '../layout.ts'
+import { basePost, tailorClipPosts } from '../post.ts'
 import { review } from '../review.ts'
 import { clipCues, clipSegments } from '../segments.ts'
 import { clock } from '../time.ts'
@@ -25,6 +27,7 @@ import type { Store } from './store.ts'
 export type Report = Omit<Awaited<ReturnType<typeof audit>>, 'sheet'>
 const mediaFiles = ['clip.mp4', 'clip.ass', 'clip.srt']
 const included = [...mediaFiles, 'review.jpg', 'post.txt', 'source.txt']
+const platformPostFiles = platforms.map((p) => 'post-' + p + '.txt')
 const stringify = (v: unknown) => JSON.stringify(v, null, 2) + '\n'
 async function fileStamp(path: string) {
   const s = await lstat(path, { bigint: true })
@@ -118,7 +121,17 @@ export function deliveries(store: Store, home: string) {
         }
         if ((await fileStamp(original)) !== stamp) throw Error('CHANGED_EXPORT')
         const details = review(p, index)
-        const post = clip.post ?? { title: clip.title, description: details.hook, hashtags: '' }
+        const post = basePost(clip, details.hook)
+        const tailored = tailorClipPosts(clip, p.campaign?.postRules, details.hook)
+        const platformPosts = Object.fromEntries(
+          platforms.map((plat) => {
+            const { fileText: _fileText, ...summary } = tailored[plat]
+            return [plat, summary]
+          }),
+        )
+        const platformAlerts = platforms.flatMap((plat) =>
+          tailored[plat].warnings.map((w) => plat + ':' + w),
+        )
         const videoChecks = [...new Set([...row.flags, ...report.flags, ...details.flags])]
         if (details.estimatedWordTiming) videoChecks.push('ESTIMATED_TIMING')
         if (report.quietAtSeconds.length) videoChecks.push('CHECK_PAUSES')
@@ -139,6 +152,7 @@ export function deliveries(store: Store, home: string) {
           hook: details.hook,
           ...(details.overlay ? { overlay: details.overlay } : {}),
           post,
+          platformPosts,
           checks,
           videoChecks,
           postChecks: copyChecks,
@@ -153,6 +167,9 @@ export function deliveries(store: Store, home: string) {
           join(target, 'post.txt'),
           [post.title, post.description, post.hashtags].filter(Boolean).join('\n\n') + '\n',
         )
+        for (const plat of platforms) {
+          await writeFile(join(target, 'post-' + plat + '.txt'), tailored[plat].fileText)
+        }
         await writeFile(
           join(target, 'source.txt'),
           [
@@ -177,6 +194,7 @@ export function deliveries(store: Store, home: string) {
             row.decision?.note,
             videoChecks.length ? 'Video: ' + videoChecks.join(' · ') : '',
             copyChecks.length ? 'Post: ' + copyChecks.join(' · ') : '',
+            platformAlerts.length ? 'Platforms: ' + platformAlerts.join(' · ') : '',
             manualChecks.length ? 'Manual: ' + manualChecks.join(' · ') : '',
             ...clipCues(clip, p.cues).map((c) => clock(c.start, true) + '  ' + c.text),
           ]
@@ -261,12 +279,21 @@ export function deliveries(store: Store, home: string) {
     const dirs = await readdir(folder, { withFileTypes: true }).catch(() => {
       throw Error('NOT_FOUND')
     })
+    const clipDirs = dirs.filter((d) => d.isDirectory() && /^\d{3}$/.test(d.name))
     const files = [
       'manifest.json',
-      ...dirs
-        .filter((d) => d.isDirectory() && /^\d{3}$/.test(d.name))
-        .flatMap((d) => included.map((f) => d.name + '/' + f)),
+      ...clipDirs.flatMap((d) => included.map((f) => d.name + '/' + f)),
     ]
+    for (const d of clipDirs) {
+      for (const f of platformPostFiles) {
+        const rel = d.name + '/' + f
+        const ok = await lstat(join(folder, rel)).then(
+          (s) => s.isFile(),
+          () => false,
+        )
+        if (ok) files.push(rel)
+      }
+    }
     for (const name of files) await fileStamp(join(folder, name))
     const zip = new ZipFile()
     zip.on('error', () => res.destroy())

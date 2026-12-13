@@ -77,6 +77,20 @@ test('a private delivery follows rendered cuts and the latest copy, keeping warn
       await readFile(join(result.folder, '001/post.txt'), 'utf8'),
       'A title\n\nA draft\n\n#example\n',
     )
+    assert.equal(
+      await readFile(join(result.folder, '001/post-tiktok.txt'), 'utf8'),
+      'A title\nA draft\n\n#example\n',
+    )
+    assert.equal(
+      await readFile(join(result.folder, '001/post-reels.txt'), 'utf8'),
+      'A title\n\nA draft\n\n#example\n',
+    )
+    assert.equal(
+      await readFile(join(result.folder, '001/post-shorts.txt'), 'utf8'),
+      'Title:\nA title\n\nDescription:\nA draft\n\n#example\n',
+    )
+    assert.equal(manifest.items[0].platformPosts.shorts.mode, 'split')
+    assert.deepEqual(manifest.items[0].platformPosts.shorts.warnings, [])
     const list = await (await fetch(base + 'projects/demo/deliveries')).json()
     assert.equal(list.length, 1)
     assert.equal(list[0].id, result.id)
@@ -86,7 +100,18 @@ test('a private delivery follows rendered cuts and the latest copy, keeping warn
     const bytes = Buffer.from(await zip.arrayBuffer())
     assert.equal(bytes.subarray(0, 2).toString(), 'PK')
     assert(bytes.includes('001/clip.mp4'))
+    assert(bytes.includes('001/post-tiktok.txt'))
+    assert(bytes.includes('001/post-reels.txt'))
+    assert(bytes.includes('001/post-shorts.txt'))
     assert(!bytes.includes('002/clip.mp4'))
+    // Legacy delivery folders created before platform drafts still download cleanly.
+    for (const f of ['post-tiktok.txt', 'post-reels.txt', 'post-shorts.txt'])
+      await rm(join(result.folder, '001', f))
+    const legacyZip = await fetch(base + 'deliveries/' + result.id)
+    assert.equal(legacyZip.status, 200)
+    const legacyBytes = Buffer.from(await legacyZip.arrayBuffer())
+    assert(legacyBytes.includes('001/post.txt'))
+    assert(!legacyBytes.includes('001/post-shorts.txt'))
     assert.equal((await fetch(base + 'deliveries/invalid')).status, 400)
     await rm(join(dir, 'clip.srt'))
     await assert.rejects(prepare(id, { version: 2, indices: [0] }), /MISSING_EXPORT/)
@@ -221,6 +246,57 @@ test('delivery reflects verified fixed title overlays without forcing a re-rende
     assert.equal(cleanManifest.items[0].renderVersion, 1)
     assert.deepEqual(cleanManifest.items[0].postChecks, [])
     assert.deepEqual(cleanManifest.items[0].manualChecks, ['VERIFY_MENTION_CLICKABLE'])
+    // Long title warns on Shorts, and a Shorts override fixes it without invalidating the v1 render.
+    const longTitle = 'Speaker explains ' + 'word '.repeat(22).trim()
+    assert(longTitle.length > 100)
+    store.change(id, {
+      version: 4,
+      clips: [
+        {
+          ...store.read(id).clips[0],
+          post: {
+            title: longTitle,
+            description: 'From Interview @speaker',
+            hashtags: '#clip',
+          },
+        },
+      ],
+    })
+    const longPack = await prepare(id, { version: 5, indices: [0] })
+    const longManifest = JSON.parse(await readFile(join(longPack.folder, 'manifest.json'), 'utf8'))
+    assert.equal(longManifest.items[0].renderVersion, 1)
+    assert(longManifest.items[0].platformPosts.shorts.warnings.includes('TITLE_TOO_LONG'))
+    assert(
+      (await readFile(join(longPack.folder, '001/source.txt'), 'utf8')).includes(
+        'Platforms: shorts:TITLE_TOO_LONG',
+      ),
+    )
+    store.change(id, {
+      version: 5,
+      clips: [
+        {
+          ...store.read(id).clips[0],
+          post: {
+            ...store.read(id).clips[0].post!,
+            platforms: {
+              shorts: { title: 'Speaker explains the rule' },
+            },
+          },
+        },
+      ],
+    })
+    const tailoredPack = await prepare(id, { version: 6, indices: [0] })
+    const tailoredManifest = JSON.parse(
+      await readFile(join(tailoredPack.folder, 'manifest.json'), 'utf8'),
+    )
+    assert.equal(tailoredManifest.items[0].renderVersion, 1)
+    assert.equal(tailoredManifest.items[0].platformPosts.shorts.customized, true)
+    assert.deepEqual(tailoredManifest.items[0].platformPosts.shorts.warnings, [])
+    assert.deepEqual(tailoredManifest.items[0].platformPosts.shorts.campaignChecks, [])
+    assert.equal(
+      await readFile(join(tailoredPack.folder, '001/post-shorts.txt'), 'utf8'),
+      'Title:\nSpeaker explains the rule\n\nDescription:\nFrom Interview @speaker\n\n#clip\n',
+    )
   } finally {
     store.db.close()
     await rm(temp, { recursive: true, force: true })

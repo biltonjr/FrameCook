@@ -2,6 +2,8 @@ import { audit } from './audit.ts'
 import type { Job } from './model.ts'
 import { alignClip } from './align.ts'
 import { registerOverlay } from './server/overlay.ts'
+import { platforms, type Platform } from './layout.ts'
+import { basePost, tailorClipPosts } from './post.ts'
 import { review } from './review.ts'
 import { audio, stitch } from './blocks.ts'
 import { openAsBlob } from 'node:fs'
@@ -60,6 +62,7 @@ async function main() {
         'analyze ID INDEX',
         'align ID INDEX',
         'review ID INDEX',
+        'post ID INDEX [tiktok|reels|shorts]',
         'edit ID FILE_OR_STDIN_DASH',
         'lead ID VERSION INDEX FIRST_US LAST_US',
         'render ID VERSION INDEX',
@@ -126,6 +129,15 @@ async function main() {
   const p: Project = await request(path)
   if (op === 'align') return alignClip(p, Number(arg))
   if (op === 'review') return review(p, Number(arg))
+  if (op === 'post') {
+    const index = Number(arg)
+    const clip = p.clips[index]
+    if (!clip) throw Error('INVALID_CLIP')
+    if (extra && !platforms.includes(extra as Platform)) throw Error('INVALID_PLATFORM')
+    const all = tailorClipPosts(clip, p.campaign?.postRules)
+    if (extra) return { version: p.version, index, ...all[extra as Platform] }
+    return { version: p.version, index, base: basePost(clip), platforms: all }
+  }
   if (op === 'analyze')
     return request(path + '/analyze', 'POST', { version: p.version, clip: p.clips[Number(arg)] })
   if (op === 'audio') return audio(p)

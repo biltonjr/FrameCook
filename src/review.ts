@@ -1,5 +1,6 @@
 import { checks, overlayStatus, postChecks, postManualChecks } from './campaign.ts'
-import { safeAreaWarnings } from './layout.ts'
+import { platforms, safeAreaWarnings } from './layout.ts'
+import { tailorClipPosts } from './post.ts'
 import { soundAt } from './sound.ts'
 import { direct } from './direction.ts'
 import { zoomSpans, suggestBeat } from './zoom.ts'
@@ -79,6 +80,13 @@ export function review(p: Project, index: number) {
   const gaps = cueGaps(track, 0, duration)
   const safeWarnings = safeAreaWarnings(clip)
   const manual = postManualChecks(p)
+  const tailored = tailorClipPosts(clip, p.campaign?.postRules, hook)
+  const platformPosts = Object.fromEntries(
+    platforms.map((plat) => {
+      const { fileText: _fileText, ...summary } = tailored[plat]
+      return [plat, summary]
+    }),
+  )
   return {
     version: p.version,
     editorial: clip.direction
@@ -108,6 +116,7 @@ export function review(p: Project, index: number) {
     campaignChecks: checks(p, index),
     postChecks: postChecks(p, index),
     ...(manual.length ? { postManualChecks: manual } : {}),
+    platformPosts,
     overlay: clip.overlay
       ? {
           id: clip.overlay,

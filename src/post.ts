@@ -1,3 +1,4 @@
+import { postChecksFor, type PostRules } from './campaign.ts'
 import { hookSpans } from './hooks.ts'
 import type { Platform } from './layout.ts'
 import { platforms } from './layout.ts'
@@ -162,6 +163,34 @@ export function tailorAllPosts(post: Publication): Record<Platform, TailoredPost
     Platform,
     TailoredPost
   >
+}
+
+export interface CheckedTailoredPost extends TailoredPost {
+  campaignChecks: string[]
+}
+
+export function tailorClipPosts(
+  clip: Pick<Edit, 'title' | 'post' | 'hook' | 'graphics'>,
+  rules?: PostRules,
+  fallbackDescription?: string,
+): Record<Platform, CheckedTailoredPost> {
+  const post = basePost(clip, fallbackDescription)
+  const all = tailorAllPosts(post)
+  return Object.fromEntries(
+    platforms.map((plat) => {
+      const tailored = all[plat]
+      const hasExplicitTitle = Boolean(
+        clip.post?.title.trim() || clip.post?.platforms?.[plat]?.title?.trim(),
+      )
+      return [
+        plat,
+        {
+          ...tailored,
+          campaignChecks: postChecksFor(rules, tailored, { hasExplicitTitle }),
+        },
+      ]
+    }),
+  ) as Record<Platform, CheckedTailoredPost>
 }
 
 export function cleanPlatformOverrides(
