@@ -61,6 +61,7 @@ npm run --silent fc -- context ID
 npm run --silent fc -- review ID 0
 npm run --silent fc -- frames ID 0 6
 npm run --silent fc -- tighten ID 0
+npm run --silent fc -- hook-lab ID -
 npm run --silent fc -- post ID 0 shorts
 npm run --silent fc -- analyze ID 0
 npm run --silent fc -- get ID VERSION

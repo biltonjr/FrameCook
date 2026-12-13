@@ -1,6 +1,57 @@
 .compare-empty {
-  padding: 20px 0;
-  max-width: 60ch;
+  padding: 14px 0;
+  display: grid;
+  gap: 14px;
+}
+.hook-lab {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 9px;
+  background: #15171c;
+  border: 1px solid var(--line);
+}
+.hook-lab svg {
+  width: 15px;
+  height: 15px;
+  color: var(--mint);
+}
+.hook-lab-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.hook-lab-grid select,
+.hook-lab-grid input {
+  width: 100%;
+}
+.hook-lab-actions {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.lab-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  margin: 0;
+}
+.lab-check input {
+  width: auto;
+  margin: 0;
+}
+.lab-note {
+  color: var(--mint);
+  font-size: 12px;
+}
+.loudness-match {
+  padding: 7px 10px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+}
+.loudness-match svg {
+  width: 14px;
+  height: 14px;
 }
 .compare-panel {
   display: grid;
@@ -70,7 +121,8 @@
 }
 @media (max-width: 680px) {
   .compare-pickers,
-  .compare-stage {
+  .compare-stage,
+  .hook-lab-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

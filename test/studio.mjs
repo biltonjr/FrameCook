@@ -539,10 +539,16 @@ try {
     .waitFor()
   await overlayPage.locator('.save').click()
   await overlayPage.waitForFunction(() => document.querySelector('.save').disabled)
-  // A/B comparator tab inside Batch (desktop + mobile layout check).
+  // A/B comparator tab inside Batch + Hook Lab single-variable variant creation (desktop + mobile layout check).
   await overlayPage.locator('.batch-open').click()
   await overlayBatch.getByRole('button', { name: 'Compare A/B' }).click()
   await overlayBatch.locator('.compare-empty, .compare-panel').first().waitFor()
+  await overlayBatch
+    .locator('.hook-lab input[type=text], .hook-lab input:not([type])')
+    .fill('Alternative hook B?')
+  await overlayBatch.locator('.lab-create').click()
+  await overlayBatch.locator('.cut').nth(1).waitFor()
+  assert.ok(await overlayBatch.evaluate((el) => el.scrollWidth <= el.clientWidth))
   // Manual outcome logging tab in Batch (desktop + mobile layout check).
   await overlayBatch.getByRole('button', { name: 'Outcomes' }).click()
   await overlayBatch.locator('.outcomes-panel input[type=url]').fill('https://example.com/post/1')

@@ -521,7 +521,14 @@ export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
         <Moments {...{ p, t, api, busy, lock }} open={(project) => reload(project, 0)} />
       </div>
       <div hidden={mode !== 'compare'}>
-        {mode === 'compare' && <ComparePanel {...{ p, t, api }} exportsKey={exports} />}
+        {mode === 'compare' && (
+          <ComparePanel
+            {...{ p, t, api }}
+            index={i}
+            exportsKey={exports}
+            onCreated={(project) => reload(project, i)}
+          />
+        )}
       </div>
       <div hidden={mode !== 'outcomes'}>
         {mode === 'outcomes' && <OutcomesPanel {...{ p, t, api }} index={i} />}

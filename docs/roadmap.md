@@ -9,7 +9,7 @@ The eight stages below follow the path of a recording through the editor. Severa
 | 3. Editorial selection | Local moment search, source context, agent plans and independent draft projects | Compare proposals by takeaway and collect reasons to reject duplicates. |
 | 4. Candidate checks | Word alignment, context, overlap and replayable timing warnings | Link missing context to the original interview. |
 | 5. Editing and graphics | Shot framing, spoken openings, timed zooms, keyword zooms, local B-roll, reusable niche presets and [optional Remotion templates](../motion/README.md) | Extend reusable visual styles with safe-area checks for each platform. |
-| 6. Captions and sound | Animated word highlights, artwork, contextual accents and optional music with speech ducking | Preview a common playback level across drafts. |
+| 6. Captions and sound | Animated word highlights, viral caption themes, mid-clip callouts, voice mastering, procedural SFX, music with speech ducking and loudness-matched A/B preview | Expand custom font and audio libraries as needed. |
 | 7. Review | Batch playback, campaign checks, render audits, notes, review time and individual decisions | Compare draft versions side by side. |
 | 8. Delivery | Private ZIPs with MP4s, subtitles, source notes, platform-tailored publication drafts (TikTok, Reels, Shorts) and checks | Keep publication manual and auditable across platforms. |
 
