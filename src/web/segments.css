@@ -89,3 +89,20 @@
   font-size: 11px;
   color: var(--mint);
 }
+.seg-note {
+  color: var(--dim);
+  font-size: 12px;
+}
+.seg-proposal {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #15171c;
+  border: 1px solid #73d9ce45;
+  font-size: 12px;
+}
+.seg-proposal small {
+  color: var(--mint);
+  font: 12px var(--mono);
+}

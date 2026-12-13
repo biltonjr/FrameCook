@@ -1153,6 +1153,16 @@ progress {
 }
 .hook-motion .choices {
   margin-top: 8px;
+  flex-wrap: wrap;
+}
+.hook-motion .choices button {
+  flex: 1 0 calc(25% - 6px);
+  min-width: 64px;
+}
+.voice-polish {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
 }
 .punches {
   display: grid;

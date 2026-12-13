@@ -951,6 +951,10 @@ export function Editor({
               </div>
             )}
             <SegmentsPanel
+              projectId={p.id}
+              version={p.version}
+              index={idx}
+              dirty={dirty}
               clip={clip}
               duration={p.duration}
               at={at}

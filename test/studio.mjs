@@ -586,6 +586,25 @@ try {
     'Host explains the short setup',
   )
   assert.ok(await overlayCopy.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  // Voice polish, expanded SFX and one-click pause tightener on desktop + mobile.
+  await overlayPage.locator('.voice-polish').getByRole('button', { name: 'Punch' }).click()
+  assert.equal(
+    await overlayPage
+      .locator('.voice-polish')
+      .getByRole('button', { name: 'Punch' })
+      .getAttribute('aria-pressed'),
+    'true',
+  )
+  await overlayPage.locator('.opening').getByRole('button', { name: 'Whoosh', exact: true }).click()
+  await overlayPage.locator('.save').click()
+  await overlayPage.waitForFunction(() => document.querySelector('.save').disabled)
+  await overlayPage.locator('.seg-tighten').click()
+  await overlayPage.locator('.seg-note, .seg-proposal').first().waitFor()
+  await overlayPage.setViewportSize({ width: 390, height: 820 })
+  assert.equal(
+    await overlayPage.evaluate(() => document.body.scrollWidth <= window.innerWidth),
+    true,
+  )
   await overlayPage.close()
   assert.deepEqual(errors, [])
   console.log(

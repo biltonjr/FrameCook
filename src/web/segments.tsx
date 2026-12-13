@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, Play, Plus, Scissors, Trash2, Unlink2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Play, Plus, Scissors, Sparkles, Trash2, Unlink2 } from 'lucide-react'
 import type { Edit } from '../model.ts'
 import {
   addSegment,
@@ -10,6 +10,7 @@ import {
   moveSegment,
   removeSegment,
   splitSegment,
+  type PauseProposal,
   type Segment,
 } from '../segments.ts'
 import { clock, SECOND } from '../time.ts'
@@ -17,6 +18,10 @@ import type { Translate } from './timeline.tsx'
 import './segments.css'
 
 interface Props {
+  projectId: string
+  version: number
+  index: number
+  dirty: boolean
   clip: Edit
   duration: number
   at: number
@@ -26,7 +31,19 @@ interface Props {
   playJoin: (index: number) => void
 }
 
-export function SegmentsPanel({ clip, duration, at, t, change, seek, playJoin }: Props) {
+export function SegmentsPanel({
+  projectId,
+  version,
+  index,
+  dirty,
+  clip,
+  duration,
+  at,
+  t,
+  change,
+  seek,
+  playJoin,
+}: Props) {
   const segs = clipSegments(clip)
   const multi = !!clip.segments?.length
   const canSplit = !!splitSegment(clip, at)
@@ -34,6 +51,36 @@ export function SegmentsPanel({ clip, duration, at, t, change, seek, playJoin }:
   const [fromSec, setFromSec] = useState('')
   const [toSec, setToSec] = useState('')
   const [err, setErr] = useState(false)
+  const [tightening, setTightening] = useState(false)
+  const [proposal, setProposal] = useState<PauseProposal | null>(null)
+  const [tightenNote, setTightenNote] = useState('')
+
+  async function scanPauses() {
+    setTightening(true)
+    setTightenNote('')
+    setProposal(null)
+    try {
+      const res = await fetch('/api/projects/' + projectId + '/tighten', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ version, index }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw Error(json.error || 'FAILED')
+      if (json.savedUs > 0 && json.removed?.length) setProposal(json)
+      else
+        setTightenNote(
+          t(
+            'Sin pausas largas (>0,65 s) por recortar.',
+            'No long dead-air pauses (>0.65 s) found.',
+          ),
+        )
+    } catch {
+      setTightenNote(t('No se pudieron analizar los silencios.', 'Could not scan audio pauses.'))
+    } finally {
+      setTightening(false)
+    }
+  }
 
   function commit(next: Segment[] | undefined) {
     if (!next) return
@@ -89,6 +136,19 @@ export function SegmentsPanel({ clip, duration, at, t, change, seek, playJoin }:
           <Plus />
           {t('Añadir tramo', 'Add segment')}
         </button>
+        <button
+          className="seg-tighten"
+          disabled={tightening || dirty}
+          onClick={() => void scanPauses()}
+          title={
+            dirty
+              ? t('Guarda antes de buscar silencios', 'Save before scanning pauses')
+              : t('Proponer cortes de pausas muertas', 'Propose dead-air pause cuts')
+          }
+        >
+          <Sparkles />
+          {tightening ? t('Analizando…', 'Scanning…') : t('Quitar silencios', 'Tighten pauses')}
+        </button>
         {multi && (
           <button
             className="seg-reset"
@@ -103,6 +163,28 @@ export function SegmentsPanel({ clip, duration, at, t, change, seek, playJoin }:
           </button>
         )}
       </div>
+      {tightenNote && <small className="seg-note">{tightenNote}</small>}
+      {proposal && (
+        <div className="seg-proposal">
+          <small>
+            {proposal.removed.length}{' '}
+            {proposal.removed.length === 1 ? t('pausa', 'pause') : t('pausas', 'pauses')} · −
+            {(proposal.savedUs / SECOND).toFixed(1)} s
+          </small>
+          <div className="row">
+            <button
+              className="primary"
+              onClick={() => {
+                commit(proposal.segments)
+                setProposal(null)
+              }}
+            >
+              {t('Aplicar cortes', 'Apply cuts')}
+            </button>
+            <button onClick={() => setProposal(null)}>{t('Descartar', 'Dismiss')}</button>
+          </div>
+        </div>
+      )}
       {adding && (
         <div className="seg-form">
           <div className="bounds">

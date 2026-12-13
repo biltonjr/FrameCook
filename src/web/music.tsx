@@ -13,6 +13,7 @@ import {
   type Mood,
 } from '../music.ts'
 import { recommendation } from '../campaign.ts'
+import { voicePresets, type VoicePreset } from '../sound.ts'
 import { clipCues, clipDuration, sourceToOutput } from '../segments.ts'
 import { SECOND, clock } from '../time.ts'
 import type { Edit, Project } from '../model.ts'
@@ -184,15 +185,49 @@ export function MusicPanel({
       </label>
     )
   }
+  const voiceLabels: Record<VoicePreset, string> = {
+    off: t('Original', 'Original'),
+    clean: t('Limpia', 'Clean'),
+    punch: t('Potente', 'Punch'),
+  }
+  const activeVoice: VoicePreset = clip.voice ?? 'off'
   return (
     <section className="music">
       <div className="row">
         <Music2 />
-        <h3>{t('Música de fondo', 'Background music')}</h3>
+        <h3>{t('Audio y música', 'Audio & music')}</h3>
         {chosen && (
           <button className="audition" title={t('Probar mezcla', 'Preview mix')} onClick={replay}>
             <RotateCcw />
           </button>
+        )}
+      </div>
+      <div className="voice-polish">
+        <small>{t('Tratamiento de voz (al exportar)', 'Voice polish (on export)')}</small>
+        <div className="choices" role="group" aria-label={t('Tratamiento de voz', 'Voice polish')}>
+          {voicePresets.map((mode) => (
+            <button
+              key={mode}
+              className={activeVoice === mode ? 'chosen' : ''}
+              aria-pressed={activeVoice === mode}
+              onClick={() => change({ voice: mode === 'off' ? undefined : mode })}
+            >
+              {voiceLabels[mode]}
+            </button>
+          ))}
+        </div>
+        {activeVoice !== 'off' && (
+          <small>
+            {activeVoice === 'punch'
+              ? t(
+                  'Realce vocal, compresión firme y volumen uniforme (-14 LUFS).',
+                  'Vocal presence EQ, tighter compression and -14 LUFS loudness.',
+                )
+              : t(
+                  'Filtro de graves, compresión suave y nivel estable (-14 LUFS).',
+                  'High-pass filter, gentle compression and steady -14 LUFS loudness.',
+                )}
+          </small>
         )}
       </div>
       <audio

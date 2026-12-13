@@ -1,4 +1,4 @@
-import { wordSounds, wordLevelDefault } from '../sound.ts'
+import { wordSounds, wordLevelDefault, type SfxKind } from '../sound.ts'
 import { clock } from '../time.ts'
 import { keywordZooms } from '../zoom.ts'
 import { useMemo } from 'react'
@@ -36,6 +36,15 @@ export function Emphasis({
   const hits = useMemo(() => words.filter((h) => focused(clip, h.key)), [clip, words])
   const zooms = useMemo(() => keywordZooms(clip, hits), [clip, hits])
   const sounds = useMemo(() => wordSounds(clip, cues), [clip, cues])
+  const sfxLabels: Record<SfxKind, string> = {
+    tap: t('Toque', 'Tap'),
+    air: t('Aire', 'Air'),
+    whoosh: 'Whoosh',
+    riser: 'Riser',
+    hit: t('Golpe', 'Hit'),
+    pop: 'Pop',
+    ding: t('Campana', 'Ding'),
+  }
   const mode = clip.captionMotion ?? 'still'
   function toggle(word: string) {
     const on = keys.includes(word)
@@ -113,8 +122,13 @@ export function Emphasis({
             >
               <option value="off">{t('Ninguno', 'None')}</option>
               <option value="auto">{t('Auto · según el zoom', 'Auto · follow zooms')}</option>
-              <option value="tap">{t('Toque', 'Tap')}</option>
-              <option value="air">{t('Aire', 'Air')}</option>
+              <option value="tap">{sfxLabels.tap}</option>
+              <option value="air">{sfxLabels.air}</option>
+              <option value="whoosh">{sfxLabels.whoosh}</option>
+              <option value="riser">{sfxLabels.riser}</option>
+              <option value="hit">{sfxLabels.hit}</option>
+              <option value="pop">{sfxLabels.pop}</option>
+              <option value="ding">{sfxLabels.ding}</option>
             </select>
           </label>
           {clip.wordSound && clip.wordSound !== 'off' && (
@@ -130,11 +144,17 @@ export function Emphasis({
                 />
               </label>
               <div className="key-list">
-                {sounds.map((s) => (
-                  <button key={s.at} onClick={() => seek(clip.start + Math.max(0, s.at - 600000))}>
-                    {s.tap ? t('Toque', 'Tap') : t('Aire', 'Air')} · {clock(s.at, true)}
-                  </button>
-                ))}
+                {sounds.map((s) => {
+                  const kind: SfxKind = s.kind ?? (s.tap ? 'tap' : 'air')
+                  return (
+                    <button
+                      key={s.at}
+                      onClick={() => seek(clip.start + Math.max(0, s.at - 600000))}
+                    >
+                      {sfxLabels[kind]} · {clock(s.at, true)}
+                    </button>
+                  )
+                })}
                 {!sounds.length && (
                   <small>{t('Sin espacio entre efectos.', 'No space between effects.')}</small>
                 )}
