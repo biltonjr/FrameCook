@@ -118,7 +118,7 @@ export function deliveries(store: Store, home: string) {
         if ((await fileStamp(original)) !== stamp) throw Error('CHANGED_EXPORT')
         const details = review(p, index)
         const post = clip.post ?? { title: clip.title, description: details.hook, hashtags: '' }
-        const checks = [...row.flags, ...report.flags, ...details.flags]
+        const checks = [...new Set([...row.flags, ...report.flags, ...details.flags])]
         if (details.estimatedWordTiming) checks.push('ESTIMATED_TIMING')
         if (report.quietAtSeconds.length) checks.push('CHECK_PAUSES')
         if (!clip.post) checks.push('DRAFT_COPY')
@@ -131,6 +131,7 @@ export function deliveries(store: Store, home: string) {
           start: clip.start,
           end: clip.end,
           hook: details.hook,
+          ...(details.overlay ? { overlay: details.overlay } : {}),
           post,
           checks,
           decision: row.decision ?? { state: 'pending' },

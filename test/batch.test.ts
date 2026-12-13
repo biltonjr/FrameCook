@@ -74,3 +74,60 @@ test('batch export validates all selections and review evidence follows only unc
   assert.equal(batch(s, p.id).rows[0].job, undefined)
   s.db.close()
 })
+test('overlay declarations bind fixed title and logo roles to the overlay hash', () => {
+  const s = new Store(':memory:')
+  const first = 'a'.repeat(64)
+  const second = 'b'.repeat(64)
+  const base = { ...c, hook: '', overlay: first }
+  s.create({
+    ...p,
+    campaign: { ...p.campaign!, requireTitle: true, requireLogo: true },
+    clips: [base],
+  })
+  // An undeclared overlay preserves legacy logo acceptance but never proves a fixed title.
+  assert.deepEqual(batch(s, p.id).rows[0].flags, ['TITLE'])
+  const job = s.record({ ...s.enqueue(p.id, 1, 0), status: 'done' })
+  decide(s, p.id, { state: 'changes', index: 0, version: 1, note: 'Verify overlay', seconds: 3 })
+  // Logo-only declaration still fails requireTitle.
+  s.change(p.id, {
+    version: 1,
+    clips: [{ ...base, overlayDeclaration: { overlay: first, role: 'logo' } }],
+  })
+  assert.deepEqual(batch(s, p.id).rows[0].flags, ['TITLE'])
+  assert.equal(batch(s, p.id).rows[0].job, job.id)
+  assert.equal(batch(s, p.id).rows[0].decision, undefined)
+  // Title-only declaration satisfies requireTitle even with hook hidden, but fails requireLogo.
+  s.change(p.id, {
+    version: 2,
+    clips: [{ ...base, hookStyle: 'off', overlayDeclaration: { overlay: first, role: 'title' } }],
+  })
+  assert.deepEqual(batch(s, p.id).rows[0].flags, ['LOGO'])
+  // Combined declaration satisfies both while still reusing the matching render when hookStyle stays unchanged.
+  s.change(p.id, {
+    version: 3,
+    clips: [{ ...base, overlayDeclaration: { overlay: first, role: 'both' } }],
+  })
+  assert.deepEqual(batch(s, p.id).rows[0].flags, [])
+  assert.equal(batch(s, p.id).rows[0].job, job.id)
+  // Swapping the overlay file invalidates the previous declaration and the render.
+  s.change(p.id, {
+    version: 4,
+    clips: [{ ...base, overlay: second, overlayDeclaration: { overlay: first, role: 'both' } }],
+  })
+  assert.deepEqual(batch(s, p.id).rows[0].flags, ['TITLE', 'LOGO', 'OVERLAY_UNVERIFIED'])
+  assert.equal(batch(s, p.id).rows[0].job, undefined)
+  // Temporary hooks remain supported alongside a logo-only overlay.
+  s.change(p.id, {
+    version: 5,
+    clips: [
+      {
+        ...base,
+        hook: 'Question?',
+        overlay: second,
+        overlayDeclaration: { overlay: second, role: 'logo' },
+      },
+    ],
+  })
+  assert.deepEqual(batch(s, p.id).rows[0].flags, [])
+  s.db.close()
+})

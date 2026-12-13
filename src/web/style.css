@@ -397,6 +397,14 @@ button.chosen {
   border-color: var(--gold);
   background: #373127;
 }
+.overlay-layer .choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.overlay-layer strong {
+  color: var(--gold);
+  font-size: 12px;
+}
 label input[type='range']:not(.scrub) {
   margin-top: 10px;
 }

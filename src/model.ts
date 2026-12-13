@@ -23,6 +23,7 @@ export interface Edit {
   x: number
   wordWindow?: 1 | 2 | 4
   overlay?: string
+  overlayDeclaration?: import('./campaign.ts').OverlayDeclaration
   captionBand?: boolean
   zoom?: number
   zoomBeats?: ZoomBeat[]

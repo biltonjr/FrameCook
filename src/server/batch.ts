@@ -47,12 +47,17 @@ function digest(data: unknown) {
     .digest('hex')
 }
 function cutKey(p: Project, i: number) {
-  // Publication copy is separate from the picture, audio and cut review.
-  const { post, ...c } = p.clips[i]
+  // Publication copy and overlay declarations do not alter rendered pixels or audio.
+  const { post, overlayDeclaration, ...c } = p.clips[i]
   return digest([c, within(p.cues, c.start, c.end)])
 }
 function decisionKey(p: Project, i: number) {
-  return digest([p.id, i, cutKey(p, i), p.campaign])
+  const { overlayDeclaration } = p.clips[i]
+  return digest(
+    overlayDeclaration
+      ? [p.id, i, cutKey(p, i), p.campaign, overlayDeclaration]
+      : [p.id, i, cutKey(p, i), p.campaign],
+  )
 }
 function current(store: Store, id: string, v: number) {
   const p = store.read(id)

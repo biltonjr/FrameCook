@@ -1,4 +1,4 @@
-import { checks } from './campaign.ts'
+import { checks, overlayStatus } from './campaign.ts'
 import { soundAt } from './sound.ts'
 import { direct } from './direction.ts'
 import { zoomSpans, suggestBeat } from './zoom.ts'
@@ -17,7 +17,9 @@ export function review(p: Project, index: number) {
   const cues = p.cues.filter((c) => c.end > start && c.start < end)
   const first = cues.at(0)
   const last = cues.at(-1)
+  const overlay = overlayStatus(clip)
   const flags: string[] = []
+  if (overlay.status === 'stale') flags.push('OVERLAY_UNVERIFIED')
   if (!cues.length) flags.push('NO_TRANSCRIPT')
   if (first && first.start < start) flags.push('PARTIAL_FIRST_CUE')
   if (last && last.end > end) flags.push('PARTIAL_LAST_CUE')
@@ -83,6 +85,14 @@ export function review(p: Project, index: number) {
     },
     flags,
     campaignChecks: checks(p, index),
+    overlay: clip.overlay
+      ? {
+          id: clip.overlay,
+          status: overlay.status,
+          ...(overlay.role ? { role: overlay.role } : {}),
+          ...(overlay.status === 'stale' ? { declaredFor: clip.overlayDeclaration!.overlay } : {}),
+        }
+      : null,
     related,
     before: p.cues.filter((c) => c.end <= start).slice(-2),
     opening: cues.slice(0, 2),

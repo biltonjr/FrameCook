@@ -305,6 +305,7 @@ export function Batch({ p, index, t, jobs, api, reload, close }: Props) {
   const rules: Record<string, string> = {
     TITLE: t('Falta cartel', 'Missing title card'),
     LOGO: t('Revisar marca', 'Check logo'),
+    OVERLAY_UNVERIFIED: t('Verificar capa', 'Verify overlay'),
     CAPTIONS: t('Faltan subtítulos', 'Missing captions'),
     DURATION: t('Duración fuera de rango', 'Duration out of range'),
     NEEDS_MUSIC: t('Falta música', 'Missing music'),

@@ -63,3 +63,64 @@ test('review reports timing provenance and rapid highlights on the clip clock', 
   )
   assert.equal(review({ ...p, clips: [{ ...clip, style: 'white' }] }, 0).timing, null)
 })
+
+test('review reports overlay declarations and invalidates stale hashes', () => {
+  const first = '1'.repeat(64)
+  const second = '2'.repeat(64)
+  const campaign = {
+    name: 'Fixed',
+    briefDate: '2026-01-01',
+    minSeconds: 1,
+    maxSeconds: 5,
+    requireTitle: true,
+    requireCaptions: false,
+    requireLogo: true,
+    audio: 'optional' as const,
+    mood: 'neutral' as const,
+    notes: '',
+  }
+  const base = {
+    id: 'test',
+    name: 'Review',
+    version: 1,
+    width: 320,
+    height: 180,
+    duration: 4e6,
+    cues: [{ start: 1.2e6, end: 2.9e6, text: 'Spoken line' }],
+  }
+  const verified = review(
+    {
+      ...base,
+      campaign,
+      clips: [
+        {
+          ...clip,
+          hook: '',
+          overlay: first,
+          overlayDeclaration: { overlay: first, role: 'both' },
+        },
+      ],
+    },
+    0,
+  )
+  assert.deepEqual(verified.campaignChecks, [])
+  assert.deepEqual(verified.overlay, { id: first, status: 'verified', role: 'both' })
+  const stale = review(
+    {
+      ...base,
+      campaign,
+      clips: [
+        {
+          ...clip,
+          hook: '',
+          overlay: second,
+          overlayDeclaration: { overlay: first, role: 'both' },
+        },
+      ],
+    },
+    0,
+  )
+  assert.ok(stale.flags.includes('OVERLAY_UNVERIFIED'))
+  assert.deepEqual(stale.campaignChecks, ['TITLE', 'LOGO', 'OVERLAY_UNVERIFIED'])
+  assert.deepEqual(stale.overlay, { id: second, status: 'stale', declaredFor: first })
+})

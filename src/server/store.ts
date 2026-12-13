@@ -1,3 +1,4 @@
+import { overlayRoles } from '../campaign.ts'
 import { directionSchema } from '../direction.ts'
 import { inserts } from './cutaways.ts'
 import { visualFields } from '../looks.ts'
@@ -39,6 +40,12 @@ export const publication = z.object({
   description: z.string().trim().max(4000),
   hashtags: z.string().trim().max(600),
 })
+export const overlayDeclaration = z
+  .object({
+    overlay: overlayId,
+    role: z.enum(overlayRoles),
+  })
+  .strict()
 export const edit = z.object({
   ...visualFields,
   direction: directionSchema.optional(),
@@ -53,6 +60,7 @@ export const edit = z.object({
   end: us,
   x: z.number().min(0).max(100),
   overlay: overlayId.optional(),
+  overlayDeclaration: overlayDeclaration.optional(),
   captionBand: z.boolean().optional(),
   zoom: z.number().int().min(100).max(130).optional(),
   zoomBeats: z

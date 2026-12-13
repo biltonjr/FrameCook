@@ -252,6 +252,7 @@ export function AuditPanel({
     PARTIAL_LAST_CUE: t('Salida a mitad de frase', 'Partial last cue'),
     CHECK_OPENING_GAP: t('Pausa inicial', 'Opening pause'),
     CHECK_ENDING_GAP: t('Pausa final', 'Closing pause'),
+    OVERLAY_UNVERIFIED: t('Verificar capa', 'Verify overlay'),
   }
   const marks = [
     ...(report?.blackFramesAtSeconds ?? []).map((at) => ({

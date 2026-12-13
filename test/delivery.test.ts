@@ -100,3 +100,74 @@ test('a private delivery follows rendered cuts and the latest copy, keeping warn
     await rm(temp, { recursive: true, force: true })
   }
 })
+
+test('delivery reflects verified fixed title overlays without forcing a re-render', async () => {
+  const temp = await mkdtemp(join(tmpdir(), 'fc-overlay-pack-'))
+  const home = join(temp, '.framecook')
+  const { store } = application(home, 0)
+  try {
+    const hashA = 'c'.repeat(64)
+    const clip = {
+      title: 'Fixed card',
+      start: 0,
+      end: 1e6,
+      hook: '',
+      overlay: hashA,
+      position: 20,
+      x: 50,
+      style: 'off' as const,
+    }
+    const id = 'overlay-demo'
+    store.create({
+      id,
+      version: 1,
+      name: 'Demo',
+      duration: 2e6,
+      width: 320,
+      height: 180,
+      cues: [],
+      campaign: {
+        name: 'Series',
+        briefDate: '2026-01-01',
+        minSeconds: 1,
+        maxSeconds: 5,
+        requireTitle: true,
+        requireCaptions: false,
+        requireLogo: true,
+        audio: 'optional',
+        mood: 'neutral',
+        notes: '',
+      },
+      clips: [clip],
+    })
+    const job = store.record({ ...store.enqueue(id, 1, 0), status: 'done' })
+    const dir = join(home, 'exports', job.id)
+    await mkdir(dir, { recursive: true })
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=black:s=320x180:r=10:d=1',
+      '-c:v',
+      'libx264',
+      join(dir, 'clip.mp4'),
+    ])
+    for (const ext of ['srt', 'ass']) await writeFile(join(dir, 'clip.' + ext), '')
+    store.change(id, {
+      version: 1,
+      clips: [{ ...clip, overlayDeclaration: { overlay: hashA, role: 'both' } }],
+    })
+    const { prepare } = deliveries(store, home)
+    const result = await prepare(id, { version: 2, indices: [0] })
+    const manifest = JSON.parse(await readFile(join(result.folder, 'manifest.json'), 'utf8'))
+    assert.equal(manifest.items[0].renderVersion, 1)
+    assert(!manifest.items[0].checks.includes('TITLE'))
+    assert(!manifest.items[0].checks.includes('LOGO'))
+    assert.deepEqual(manifest.items[0].overlay, { id: hashA, status: 'verified', role: 'both' })
+  } finally {
+    store.db.close()
+    await rm(temp, { recursive: true, force: true })
+  }
+})

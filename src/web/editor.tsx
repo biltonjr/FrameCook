@@ -36,8 +36,10 @@ import {
   VolumeX,
   Trash2,
   Clapperboard,
+  Layers,
   X,
 } from 'lucide-react'
+import { overlayRoles, overlayStatus } from '../campaign.ts'
 import { highlights, within } from '../captions.ts'
 import { clock, SECOND } from '../time.ts'
 import { panAt, shotAt, type Edit, type Project } from '../model.ts'
@@ -233,6 +235,7 @@ export function Editor({
   const frame = t('Encuadre', 'Framing')
   const insert = playback.inserts?.find((i) => at >= i.at && at < i.at + i.duration)
   const inside = at >= clip.start && at < clip.end
+  const overlay = overlayStatus(clip)
   const opening = hookSpans(clip).find((s) => s.start <= at - clip.start && s.end > at - clip.start)
   const matches = p.cues
     .map((c, i) => ({ c, i }))
@@ -392,6 +395,7 @@ export function Editor({
                       keywords: undefined,
                       inserts: undefined,
                       overlay: undefined,
+                      overlayDeclaration: undefined,
                       shots: [],
                       zoomBeats: [],
                       holdAt: undefined,
@@ -866,6 +870,59 @@ export function Editor({
               }}
             />
           </Opening>
+          {clip.overlay && (
+            <section className="overlay-layer">
+              <div className="row">
+                <Layers />
+                <h3>{t('Capa fija', 'Fixed overlay')}</h3>
+                <small>{clip.overlay.slice(0, 8)}</small>
+              </div>
+              {overlay.status === 'stale' && (
+                <strong role="status">
+                  {t(
+                    'La capa cambió. Confirma de nuevo qué contiene.',
+                    'Overlay changed. Confirm its contents again.',
+                  )}
+                </strong>
+              )}
+              <div
+                className="choices"
+                role="group"
+                aria-label={t('Contenido de la capa fija', 'Fixed overlay contents')}
+              >
+                {([undefined, ...overlayRoles] as const).map((role) => {
+                  const active =
+                    role === undefined ? overlay.status !== 'verified' : overlay.role === role
+                  return (
+                    <button
+                      key={role ?? 'none'}
+                      aria-pressed={active}
+                      className={active ? 'chosen' : ''}
+                      onClick={() =>
+                        change({
+                          overlayDeclaration: role ? { overlay: clip.overlay!, role } : undefined,
+                        })
+                      }
+                    >
+                      {role === undefined
+                        ? t('Sin verificar', 'Unverified')
+                        : role === 'title'
+                          ? t('Cartel', 'Title card')
+                          : role === 'logo'
+                            ? t('Marca', 'Logo')
+                            : t('Ambos', 'Both')}
+                    </button>
+                  )
+                })}
+              </div>
+              <small className="hint">
+                {t(
+                  'Solo una capa declarada con cartel satisface el requisito visual de título.',
+                  'Only an overlay declared with a title card satisfies the visual title check.',
+                )}
+              </small>
+            </section>
+          )}
           <Inserts
             key={idx}
             {...{ clip, at, t, change }}

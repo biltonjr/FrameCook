@@ -357,13 +357,11 @@ try {
       },
     ],
   }
-  await panel
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'proposal.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(plan)),
-    })
+  await panel.locator('input[type=file]').setInputFiles({
+    name: 'proposal.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(plan)),
+  })
   await panel.locator('.cue-play').last().click()
   await director.waitForFunction(() => document.querySelector('video').currentTime > 0.75)
   assert.notEqual(await director.evaluate(() => localStorage.getItem('last')), originalID)
@@ -373,6 +371,87 @@ try {
   assert.equal(await director.locator('.zoom-span').count(), 0)
   assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth))
   await director.close()
+  const overlayA = join(temp, 'overlay-a.png')
+  const overlayB = join(temp, 'overlay-b.png')
+  for (const [png, color] of [
+    [overlayA, 'red@0.25'],
+    [overlayB, 'blue@0.25'],
+  ])
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=' + color + ':s=1080x1920,format=rgba',
+      '-frames:v',
+      '1',
+      '-threads',
+      '1',
+      png,
+    ])
+  const regOverlay = (png) =>
+    JSON.parse(
+      execFileSync(process.execPath, ['--import', 'tsx', 'src/cli.ts', 'overlay', png], {
+        env: { ...process.env, FRAMECOOK_HOME: join(temp, '.framecook') },
+        encoding: 'utf8',
+      }),
+    ).overlay
+  const hashA = regOverlay(overlayA)
+  const hashB = regOverlay(overlayB)
+  const overlayPage = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  overlayPage.on('pageerror', (e) => errors.push(e.message))
+  await overlayPage.addInitScript((id) => localStorage.setItem('last', id), originalID)
+  await overlayPage.goto('http://127.0.0.1:3299')
+  const proj = await (
+    await overlayPage.request.get('http://127.0.0.1:3299/api/projects/' + originalID)
+  ).json()
+  await overlayPage.request.patch('http://127.0.0.1:3299/api/projects/' + originalID, {
+    data: {
+      version: proj.version,
+      campaign: { ...proj.campaign, requireTitle: true, requireLogo: true },
+      clips: [{ ...proj.clips[0], hook: '', overlay: hashA }],
+    },
+  })
+  await overlayPage.reload()
+  const layer = overlayPage.locator('.overlay-layer')
+  await layer.waitFor()
+  await layer.getByRole('button', { name: 'Marca', exact: true }).click()
+  await overlayPage.locator('.save').click()
+  await overlayPage.waitForFunction(() => document.querySelector('.save').disabled)
+  await overlayPage.locator('.batch-open').click()
+  await overlayPage.locator('.batch').getByText('Falta cartel').first().waitFor()
+  await overlayPage.keyboard.press('Escape')
+  await layer.getByRole('button', { name: 'Ambos', exact: true }).click()
+  await overlayPage.locator('.save').click()
+  await overlayPage.waitForFunction(() => document.querySelector('.save').disabled)
+  await overlayPage.locator('.batch-open').click()
+  await overlayPage.locator('.batch .cut').first().waitFor()
+  assert.equal(await overlayPage.locator('.batch .cut strong').count(), 0)
+  await overlayPage.keyboard.press('Escape')
+  const latest = await (
+    await overlayPage.request.get('http://127.0.0.1:3299/api/projects/' + originalID)
+  ).json()
+  await overlayPage.request.patch('http://127.0.0.1:3299/api/projects/' + originalID, {
+    data: {
+      version: latest.version,
+      clips: [{ ...latest.clips[0], overlay: hashB }],
+    },
+  })
+  await overlayPage.reload()
+  await layer.getByText('La capa cambió. Confirma de nuevo qué contiene.').waitFor()
+  await overlayPage.locator('.lang').click()
+  await layer.getByText('Overlay changed. Confirm its contents again.').waitFor()
+  await overlayPage.setViewportSize({ width: 390, height: 820 })
+  assert.ok(await layer.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  assert.equal(
+    await overlayPage.evaluate(() => document.body.scrollWidth <= window.innerWidth),
+    true,
+  )
+  await overlayPage.locator('.batch-open').click()
+  await overlayPage.locator('.batch').getByText('Verify overlay').first().waitFor()
+  assert.ok(await overlayPage.locator('.batch').evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await overlayPage.close()
   assert.deepEqual(errors, [])
   console.log(
     'Passed import, correction, playback, music, background export, campaign review, download and mobile layout.',

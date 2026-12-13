@@ -57,6 +57,54 @@ test('serve byte ranges and completed exports from a private dot directory', asy
     await mkdir(dir, { recursive: true })
     await writeFile(join(dir, 'clip.mp4'), 'output')
     assert.equal(await (await fetch(base + 'jobs/' + job.id + '/clip.mp4')).text(), 'output')
+    const hashA = 'a'.repeat(64)
+    const hashB = 'b'.repeat(64)
+    const clip = store.read('p').clips[0]
+    const campaign = {
+      name: 'Brand',
+      briefDate: '2026-01-01',
+      minSeconds: 1,
+      maxSeconds: 5,
+      requireTitle: true,
+      requireCaptions: false,
+      requireLogo: false,
+      audio: 'optional',
+      mood: 'neutral',
+      notes: '',
+    }
+    const invalid = await fetch(base + 'projects/p', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        version: 1,
+        campaign,
+        clips: [{ ...clip, overlay: hashA, overlayDeclaration: { overlay: hashA, role: 'bad' } }],
+      }),
+    })
+    assert.equal(invalid.status, 400)
+    const ok = await fetch(base + 'projects/p', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        version: 1,
+        campaign,
+        clips: [{ ...clip, overlay: hashA, overlayDeclaration: { overlay: hashA, role: 'title' } }],
+      }),
+    })
+    assert.equal(ok.status, 200)
+    const batchOk = await (await fetch(base + 'projects/p/batch')).json()
+    assert.deepEqual(batchOk.rows[0].flags, [])
+    const swapped = await fetch(base + 'projects/p', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        version: 2,
+        clips: [{ ...clip, overlay: hashB, overlayDeclaration: { overlay: hashA, role: 'title' } }],
+      }),
+    })
+    assert.equal(swapped.status, 200)
+    const batchStale = await (await fetch(base + 'projects/p/batch')).json()
+    assert.deepEqual(batchStale.rows[0].flags, ['TITLE', 'OVERLAY_UNVERIFIED'])
   } finally {
     server.close()
     store.db.close()
