@@ -85,6 +85,14 @@ A clip can store a `music` object with `track` (library ID), `enabled`, `start` 
 
 ## Opening titles
 
+### Animated hooks
+
+For independent word reveals and custom colors, install the [optional Remotion renderer](motion/README.md) and review its license. Run `npm run motion:setup` from the checkout after installing the main packages. The lightweight title path remains the default. Preview and export use the same 30 fps title clock.
+
+On a clip, set `graphics` to an object such as `{"template":"marker","color":"#ffd364","pace":1,"matchCaptions":true,"focus":1}`. Choose `marker`, `impact` or `editorial`. The optional focus is a zero-based word index across the full title. Each phrase without the specified word emphasizes its last word. Pace accepts 0.6–1.6 and controls entrance speed within the existing title duration. Matching uses the accent for gold subtitles or active karaoke words. Omit `graphics` for the original renderer.
+
+### Basic controls
+
 Under **Clip settings → Hook**, choose a style, adjust duration and top inset, then click **Replay opening** to try the first five seconds (or the full clip if shorter). Switch styles to return to the first frame. Save the preferred version before exporting. The caption preset stays independent.
 
 Set a clip's `hook` text and optional `hookStyle` via `edit`. Choose `classic` (the default), `card` (dark type on gold), `split` (two successive phrases) or `off` (keep the draft hidden). Insert a line break in a split title to choose the transition. Otherwise FrameCook picks a word boundary near the middle. A single word stays on screen for the full interval.

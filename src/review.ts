@@ -71,7 +71,8 @@ export function review(p: Project, index: number) {
     openingTitle: {
       timebase: 'clip microseconds',
       style: clip.hookStyle ?? 'classic',
-      motion: clip.hookMotion ?? 'still',
+      graphics: clip.graphics,
+      motion: clip.graphics ? clip.graphics.template : (clip.hookMotion ?? 'still'),
       soundAt: soundAt(clip) ?? null,
       spans: openingTitle,
     },

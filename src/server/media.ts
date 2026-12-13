@@ -1,3 +1,5 @@
+import { captionColor, fps, graphicPlan, stripInset } from '../graphics.ts'
+import { layer } from './graphics.ts'
 import { activity, writeBed } from './music.ts'
 import { speechWindows } from '../music.ts'
 import { accentSamples, sampleRate } from '../sound.ts'
@@ -66,7 +68,9 @@ function hookTags(clip: Edit, span: { start: number; end: number }) {
 }
 
 export function subtitles(clip: Edit, cues: Cue[]) {
-  const ink = clip.style === 'gold' ? '&H0064D6FF' : '&H00FFFFFF'
+  const rgb = captionColor(clip)
+  const accentBgr = (rgb.slice(5) + rgb.slice(3, 5) + rgb.slice(1, 3)).toUpperCase()
+  const ink = clip.style === 'gold' ? '&H00' + accentBgr : '&H00FFFFFF'
   const lines = [
     '[Script Info]',
     'ScriptType: v4.00+',
@@ -106,14 +110,15 @@ export function subtitles(clip: Edit, cues: Cue[]) {
             span.end,
             span.words
               .map((w, i) =>
-                i === span.active ? '{\\1c&H64D6FF&}' + plain(w) + '{\\r}' : plain(w),
+                i === span.active ? '{\\1c&H' + accentBgr + '&}' + plain(w) + '{\\r}' : plain(w),
               )
               .join(' '),
           )
         }
       } else line(c.start, c.end, plain(c.text))
     }
-  for (const span of hookSpans(clip)) {
+  // Remotion supplies its own title. Keep the ASS sidecar free of duplicate text.
+  for (const span of clip.graphics ? [] : hookSpans(clip)) {
     const style = span.look === 'card' ? 'Card' : 'Hook'
     const accent = span.look === 'accent' ? '{\\1c&H64D6FF&}' : ''
     lines.push(
@@ -161,11 +166,15 @@ export async function render(
   track: Cue[],
   progress: (n: number) => void,
   home = process.env.FRAMECOOK_HOME || '.framecook',
+  onMotion: (phase: 'animating' | 'cached' | 'rendered') => void = () => {},
 ) {
   await mkdir(dir, { recursive: true })
   try {
+    const plan = graphicPlan(clip)
+    if (plan) await layer(home, dir, plan, onMotion)
     return await renderProject(source, dir, clip, track, progress, home)
   } finally {
+    if (clip.graphics) await rm(join(dir, 'graphics.mov'), { force: true })
     if (clip.music?.enabled) await rm(join(dir, 'bed.pcm'), { force: true })
   }
 }
@@ -217,6 +226,14 @@ async function renderProject(
   const resize = emphasis
     ? `,scale=w='4*round(1080*(${zoom}+${emphasis})/400)':h='4*round(${picture}*(${zoom}+${emphasis})/400)':eval=frame,crop=1080:${picture}`
     : ',scale=1080:' + picture
+  const plan = graphicPlan(clip)
+  const motion = plan
+    ? '[base];movie=graphics.mov:dec_threads=1[words];[base][words]overlay=x=0:y=' +
+      (hookTop(clip) - stripInset) +
+      ":eof_action=pass:repeatlast=0:enable='lt(t," +
+      plan.frames / fps +
+      ")'"
+    : ''
   const base =
     'crop=w=trunc(min(iw\\,ih*1080/' +
     picture +
@@ -230,6 +247,7 @@ async function renderProject(
     ',setsar=1' +
     (clip.captionBand ? ',pad=1080:1920:0:0:color=0x111419' : '') +
     ',ass=clip.ass' +
+    motion +
     (clip.overlay ? '[picture];movie=overlay.png[mark];[picture][mark]overlay=repeatlast=1' : '')
   const input = await probe(source)
   const accent = accentSamples(clip)

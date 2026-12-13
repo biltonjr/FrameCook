@@ -1,3 +1,4 @@
+import { motionReady } from './graphics.ts'
 import { produce, scout } from './production.ts'
 import { deliveries } from './delivery.ts'
 import { batch, decide, queueBatch } from './batch.ts'
@@ -58,11 +59,16 @@ export function application(home: string, port: number) {
           if (n !== job.progress) update({ progress: n })
         },
         root,
+        (motion) => update({ motion }),
       )
       update({ status: 'done', progress: 100, encoder })
     } catch (e) {
       console.error(e)
-      update({ status: 'failed', error: 'RENDER_FAILED' })
+      const code = e instanceof Error ? e.message : ''
+      update({
+        status: 'failed',
+        error: ['MOTION_UNAVAILABLE', 'MOTION_FAILED'].includes(code) ? code : 'RENDER_FAILED',
+      })
     } finally {
       busy = false
       setImmediate(next)
@@ -95,6 +101,7 @@ export function application(home: string, port: number) {
   app.get('/api/overlays/:id', async (req, res) => {
     res.type('image/png').send(await loadOverlay(root, req.params.id))
   })
+  app.get('/api/motion', (_, res) => res.json({ ready: motionReady() }))
   app.get('/api/music', async (_, res) => res.json(await listMusic(root)))
   app.get('/api/music/:id', (req, res) =>
     res.type('audio/wav').sendFile(trackFile(root, req.params.id), { dotfiles: 'allow' }),

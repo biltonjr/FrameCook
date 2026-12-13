@@ -8,6 +8,7 @@ export interface Publication {
   hashtags: string
 }
 export interface Edit {
+  graphics?: import('./graphics.ts').Graphics
   post?: Publication
   music?: import('./music.ts').Mix
   title: string
@@ -60,6 +61,7 @@ export interface Job {
   progress: number
   error?: string
   encoder?: string
+  motion?: 'animating' | 'cached' | 'rendered'
 }
 export type Summary = Pick<Project, 'id' | 'name' | 'version' | 'duration'>
 

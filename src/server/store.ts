@@ -1,3 +1,4 @@
+import { designs } from '../graphics.ts'
 import { profile } from './batch.ts'
 import { trackID } from './music.ts'
 import { maxMusicDuration } from '../music.ts'
@@ -38,6 +39,16 @@ export const publication = z.object({
   hashtags: z.string().trim().max(600),
 })
 export const edit = z.object({
+  graphics: z
+    .object({
+      template: z.enum(designs),
+      color: z.string().regex(/^#[a-f0-9]{6}$/i),
+      pace: z.number().min(0.6).max(1.6),
+      matchCaptions: z.boolean(),
+      focus: z.number().int().min(0).max(79).optional(),
+    })
+    .strict()
+    .optional(),
   post: publication.optional(),
   music: musicMix.optional(),
   title: z.string().trim().min(1).max(120),
