@@ -93,6 +93,7 @@ try {
   assert.equal(await page.locator('.hook').evaluate((e) => e.style.top), '40%')
   await style('Restablecer').click()
   await style('Pulso').click()
+  await style('Toque').click()
   const punches = page.locator('.punches')
   await punches.getByRole('button', { name: 'Zoom aquí' }).click()
   await page.locator('.zoom-span').waitFor()
@@ -139,6 +140,7 @@ try {
     true,
   )
   assert.equal(await opening.locator('input').first().inputValue(), '2.5')
+  assert.equal(await style('Toque').getAttribute('aria-pressed'), 'true')
   await style('Probar inicio').click()
   await page.locator('.hook.accent').waitFor()
   assert.equal(await page.locator('.hook').innerText(), 'Mira el mercado')

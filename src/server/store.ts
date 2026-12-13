@@ -1,3 +1,4 @@
+import { hookSounds } from '../sound.ts'
 import { maxBeats } from '../zoom.ts'
 import { hookMotions, hookStyles } from '../hooks.ts'
 import { overlayId } from './overlay.ts'
@@ -45,6 +46,8 @@ export const edit = z.object({
   style: z.enum(['gold', 'white', 'karaoke', 'off']),
   position: z.number().min(10).max(45),
   hook: z.string().trim().max(80),
+  hookSound: z.enum(hookSounds).optional(),
+  hookLevel: z.number().int().min(-36).max(-18).optional(),
   hookMotion: z.enum(hookMotions).optional(),
   hookStyle: z.enum(hookStyles).optional(),
   hookDuration: us.min(500000).max(5000000).optional(),

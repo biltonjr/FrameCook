@@ -1,3 +1,4 @@
+import { accentSamples, sampleRate } from '../sound.ts'
 import { zoomExpression } from '../zoom.ts'
 import { hookMotion, hookSpans, hookTop } from '../hooks.ts'
 import { spawn, execFile } from 'node:child_process'
@@ -214,6 +215,22 @@ export async function render(
     ',ass=clip.ass' +
     (clip.overlay ? '[picture];movie=overlay.png[mark];[picture][mark]overlay=repeatlast=1' : '')
   const input = await probe(source)
+  const accent = accentSamples(clip)
+  if (accent) {
+    const pcm = Buffer.alloc((accent.offset + accent.samples.length) * 4)
+    accent.samples.forEach((value, i) => pcm.writeFloatLE(value, (accent.offset + i) * 4))
+    await writeFile(join(dir, 'accent.pcm'), pcm)
+  }
+  const audioMap = !accent
+    ? ['-map', '0:a:0?']
+    : input.audio
+      ? [
+          '-filter_complex',
+          '[0:a:0][1:a:0]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=0:latency=1[mixed]',
+          '-map',
+          '[mixed]',
+        ]
+      : ['-map', '1:a:0', '-af', 'apad']
   const file = join(dir, 'partial.mp4')
   for (const hw of existsSync(device) && process.env.FRAMECOOK_CPU !== '1'
     ? [true, false]
@@ -235,12 +252,14 @@ export async function render(
           String(clip.start / SECOND),
           '-i',
           source,
+          ...(accent
+            ? ['-f', 'f32le', '-ar', String(sampleRate), '-ac', '1', '-i', 'accent.pcm']
+            : []),
           '-t',
           String(duration / SECOND),
           '-map',
           '0:v:0',
-          '-map',
-          '0:a:0?',
+          ...audioMap,
           '-map_metadata',
           '-1',
           '-vf',
@@ -279,7 +298,7 @@ export async function render(
         out.height !== 1920 ||
         out.sar !== '1:1' ||
         out.codec !== 'h264' ||
-        (input.audio && out.audio !== 'aac') ||
+        ((input.audio || accent) && out.audio !== 'aac') ||
         Math.abs(out.duration - duration) > 200000
       )
         throw Error('INVALID_OUTPUT')

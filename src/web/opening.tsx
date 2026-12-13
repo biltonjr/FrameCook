@@ -1,3 +1,4 @@
+import { defaultLevel, hookSounds } from '../sound.ts'
 import { EyeOff, RotateCcw, Type } from 'lucide-react'
 import type { Edit } from '../model.ts'
 import { hookMotions, hookDefault, hookStyles, hookTop } from '../hooks.ts'
@@ -25,6 +26,7 @@ export function Opening({ clip, t, change, replay, children }: Props) {
     rise: t('Subir', 'Rise'),
     pop: t('Pulso', 'Pop'),
   }
+  const sounds = { off: t('Ninguno', 'None'), tap: t('Toque', 'Tap'), air: t('Aire', 'Air') }
   const duration = clip.hookDuration ?? hookDefault
   const top = clip.hookTop ?? Math.round(hookTop(clip) / 19.2)
   return (
@@ -148,6 +150,33 @@ export function Opening({ clip, t, change, replay, children }: Props) {
               onChange={(e) => change({ hookTop: Number(e.target.value) })}
             />
           </div>
+          <div className="hook-motion">
+            <b>{t('Sonido del gancho', 'Hook sound')}</b>
+            <div className="choices" role="group" aria-label={t('Sonido del gancho', 'Hook sound')}>
+              {hookSounds.map((mode) => (
+                <button
+                  key={mode}
+                  aria-pressed={mode === (clip.hookSound ?? 'off')}
+                  className={mode === (clip.hookSound ?? 'off') ? 'chosen' : ''}
+                  onClick={() => change({ hookSound: mode })}
+                >
+                  {sounds[mode]}
+                </button>
+              ))}
+            </div>
+          </div>
+          {clip.hookSound && clip.hookSound !== 'off' && (
+            <label>
+              {t('Nivel del efecto', 'Effect level')} · {clip.hookLevel ?? defaultLevel} dB
+              <input
+                type="range"
+                min={-36}
+                max={-18}
+                value={clip.hookLevel ?? defaultLevel}
+                onChange={(e) => change({ hookLevel: +e.target.value })}
+              />
+            </label>
+          )}
         </>
       )}
       {children}

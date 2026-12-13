@@ -1,3 +1,4 @@
+import { soundAt } from './sound.ts'
 import { zoomSpans, suggestBeat } from './zoom.ts'
 import { hookSpans } from './hooks.ts'
 import { highlights, within } from './captions.ts'
@@ -70,6 +71,7 @@ export function review(p: Project, index: number) {
       timebase: 'clip microseconds',
       style: clip.hookStyle ?? 'classic',
       motion: clip.hookMotion ?? 'still',
+      soundAt: soundAt(clip) ?? null,
       spans: openingTitle,
     },
     flags,

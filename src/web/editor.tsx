@@ -1,3 +1,4 @@
+import { useHookAudio } from './sound.ts'
 import { SpokenOpening } from './lead.tsx'
 import { ZoomControls } from './zoom.tsx'
 import { zoomAt } from '../zoom.ts'
@@ -53,6 +54,7 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
   const [importing, setFile] = useState<File>()
   const [offset, shift] = useState('0')
   const vid = useRef<HTMLVideoElement>(null)
+  const enableAudio = useHookAudio(vid, clip, muted || original)
   const stopAt = useRef<number | undefined>(undefined)
   const file = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -72,6 +74,7 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
   function replayOpening() {
     const video = vid.current!
     source(false)
+    if (!muted) enableAudio()
     seek(clip.start)
     stopAt.current = clip.start + 5 * SECOND
     if (window.matchMedia('(max-width: 840px)').matches)
@@ -109,6 +112,7 @@ export function Editor({ p, idx, choose, t, update, importTrack, makeLead }: Pro
       video.pause()
       return
     }
+    if (!muted && !original) enableAudio()
     if (at < clip.start || at >= clip.end) seek(clip.start)
     video.play().catch(() => fail(true))
   }

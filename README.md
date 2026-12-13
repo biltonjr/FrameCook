@@ -83,6 +83,8 @@ Set a clip's `hook` text and optional `hookStyle` via `edit`. Choose `classic` (
 
 Use **Text entrance** to animate each phrase independently. The optional `hookMotion` is `still` (default), `fade`, `rise` or `pop`. The effect runs for up to 210 ms and at most one third of each phrase. Scrubbing, pausing and replaying use the clip clock.
 
+**Hook sound** optionally adds one synthesized tap or air sweep. It lands 40 ms after the last title phrase appears, including the second beat of a split. Hidden or empty titles stay silent. Use **Replay opening** with sound enabled. Set `hookSound` to `off` (default), `tap` or `air`, with optional `hookLevel` from -36 to -18 dBFS peak (default -27). Level controls the effect alone. Check the final mix on headphones.
+
 ## Spoken openings
 
 In **Hook → Spoken opening**, select the first and last transcript phrases to move. **Create version B** saves the current edit and creates a separate local project with an editable H.264/AAC source at 30 fps. The order becomes selected speech, preceding material, then the rest of the clip. The selected audio only plays once. The title starts hidden, with the draft retained. Review both joins, subtitle timing and any change in meaning before export. The copy requires additional disk space and a transcode. Prefer creating alternatives from the original project to avoid repeated encoding.
