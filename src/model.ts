@@ -23,6 +23,9 @@ export interface Shot {
 export interface Edit {
   direction?: import('./direction.ts').Direction
   captionMotion?: (typeof import('./emphasis.ts').captionMotions)[number]
+  captionTheme?: import('./callouts.ts').CaptionTheme
+  progressBar?: boolean
+  callouts?: import('./callouts.ts').Callout[]
   keywords?: string[]
   inserts?: import('./cutaways.ts').Cutaway[]
   wordSound?: WordSoundMode

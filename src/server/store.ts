@@ -1,3 +1,4 @@
+import { calloutSchema, maxCallouts } from '../callouts.ts'
 import { overlayRoles } from '../campaign.ts'
 import { layouts, platforms } from '../layout.ts'
 import { outcomeInput, type Outcome } from '../outcomes.ts'
@@ -68,6 +69,7 @@ export const overlayDeclaration = z
 export const edit = z.object({
   ...visualFields,
   direction: directionSchema.optional(),
+  callouts: z.array(calloutSchema).max(maxCallouts).optional(),
   inserts: inserts.optional(),
   wordSound: z.enum(wordSoundModes).optional(),
   wordLevel: z.number().int().min(-36).max(-18).optional(),

@@ -79,8 +79,22 @@ export function diffVariants(a: Edit, b: Edit) {
   if (!same(a.music, b.music)) changed.push('music')
   if (
     !same(
-      [a.style, a.position, a.wordWindow, a.captionMotion, a.keywords ?? []],
-      [b.style, b.position, b.wordWindow, b.captionMotion, b.keywords ?? []],
+      [
+        a.style,
+        a.position,
+        a.wordWindow,
+        a.captionMotion,
+        a.captionTheme ?? 'classic',
+        a.keywords ?? [],
+      ],
+      [
+        b.style,
+        b.position,
+        b.wordWindow,
+        b.captionMotion,
+        b.captionTheme ?? 'classic',
+        b.keywords ?? [],
+      ],
     )
   )
     changed.push('captions')

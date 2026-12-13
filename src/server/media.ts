@@ -1,4 +1,5 @@
 import { direct } from '../direction.ts'
+import { calloutMarginV, clipCallouts } from '../callouts.ts'
 import { insertFilter, verifiedInsert } from './cutaways.ts'
 import { wordEffect } from '../emphasis.ts'
 import { captionColor, fps, graphicPlan, stripInset } from '../graphics.ts'
@@ -91,6 +92,38 @@ export function subtitles(clip: Edit, cues: Cue[]) {
   const rgb = captionColor(clip)
   const accentBgr = (rgb.slice(5) + rgb.slice(3, 5) + rgb.slice(1, 3)).toUpperCase()
   const ink = clip.style === 'gold' ? '&H00' + accentBgr : '&H00FFFFFF'
+  const theme = clip.captionTheme ?? 'classic'
+  const capFont =
+    theme === 'punch'
+      ? 'DejaVu Sans Condensed'
+      : theme === 'editorial'
+        ? 'DejaVu Serif'
+        : 'DejaVu Sans'
+  const capSize =
+    theme === 'punch'
+      ? clip.captionBand
+        ? 94
+        : 82
+      : theme === 'pill'
+        ? clip.captionBand
+          ? 76
+          : 66
+        : theme === 'editorial'
+          ? clip.captionBand
+            ? 72
+            : 64
+          : clip.captionBand
+            ? 83
+            : 71
+  const capBorder =
+    theme === 'pill'
+      ? '&H2015171C,&H2015171C,-1,0,0,0,100,100,0,0,3,14,0'
+      : theme === 'editorial'
+        ? '&H35111419,&H35111419,-1,0,0,0,100,100,0,0,3,10,0'
+        : theme === 'punch'
+          ? '&H00131010,&H80000000,-1,0,0,0,100,100,0,0,1,8,4'
+          : '&H00131010,&H60000000,-1,0,0,0,100,100,0,0,1,5,2'
+  const placedCallouts = clipCallouts(clip)
   const lines = [
     '[Script Info]',
     'ScriptType: v4.00+',
@@ -99,11 +132,15 @@ export function subtitles(clip: Edit, cues: Cue[]) {
     'ScaledBorderAndShadow: yes',
     '[V4+ Styles]',
     'Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding',
-    'Style: Caption,DejaVu Sans,' +
-      (clip.captionBand ? 83 : 71) +
+    'Style: Caption,' +
+      capFont +
+      ',' +
+      capSize +
       ',' +
       ink +
-      ',&H00FFFFFF,&H00131010,&H60000000,-1,0,0,0,100,100,0,0,1,5,2,2,72,72,' +
+      ',&H00FFFFFF,' +
+      capBorder +
+      ',2,72,72,' +
       Math.round(19.2 * clip.position) +
       ',1',
     'Style: Hook,DejaVu Sans,73,&H00FFFFFF,&H00FFFFFF,&H00131010,&H60000000,-1,0,0,0,100,100,0,0,1,5,2,8,65,65,' +
@@ -112,9 +149,21 @@ export function subtitles(clip: Edit, cues: Cue[]) {
     'Style: Card,DejaVu Sans,70,&H00191411,&H00191411,&H0064D6FF,&H0064D6FF,-1,0,0,0,100,100,0,0,3,12,0,8,88,88,' +
       hookTop(clip) +
       ',1',
+    ...(placedCallouts.length
+      ? [
+          'Style: CalloutStat,DejaVu Sans,76,&H0015171C,&H0015171C,&H00' +
+            accentBgr +
+            ',&H00' +
+            accentBgr +
+            ',-1,0,0,0,100,100,0,0,3,18,0,8,72,72,360,1',
+          'Style: CalloutQuote,DejaVu Serif,56,&H00FFFFFF,&H00FFFFFF,&H1814161B,&H1814161B,-1,0,0,0,100,100,0,0,3,16,0,8,80,80,360,1',
+          'Style: CalloutAlert,DejaVu Sans,66,&H00FFFFFF,&H00FFFFFF,&H003B3CE0,&H003B3CE0,-1,0,0,0,100,100,0,0,3,16,0,8,72,72,360,1',
+        ]
+      : []),
     '[Events]',
     'Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text',
   ]
+  const fmt = (s: string) => plain(theme === 'punch' ? s.toUpperCase() : s)
   const line = (start: number, end: number, text: string) => {
     if (assTime(start) === assTime(end)) return
     lines.push(
@@ -145,13 +194,13 @@ export function subtitles(clip: Edit, cues: Cue[]) {
             span.words
               .map((w, i) =>
                 i === span.active
-                  ? '{\\1c&H' + accentBgr + '&' + scale + '}' + plain(text) + '{\\r}'
-                  : plain(w),
+                  ? '{\\1c&H' + accentBgr + '&' + scale + '}' + fmt(text) + '{\\r}'
+                  : fmt(w),
               )
               .join(' '),
           )
         }
-      } else line(c.start, c.end, plain(c.text))
+      } else line(c.start, c.end, fmt(c.text))
     }
   // Remotion supplies its own title. Keep the ASS sidecar free of duplicate text.
   for (const span of clip.graphics ? [] : hookSpans(clip)) {
@@ -169,6 +218,33 @@ export function subtitles(clip: Edit, cues: Cue[]) {
         0,
         '',
         accent + hookTags(clip, span) + plain(span.text),
+      ].join(','),
+    )
+  }
+  for (const item of placedCallouts) {
+    if (assTime(item.outStart) === assTime(item.outEnd)) continue
+    const styleName =
+      item.style === 'quote'
+        ? 'CalloutQuote'
+        : item.style === 'alert'
+          ? 'CalloutAlert'
+          : 'CalloutStat'
+    const marginV = calloutMarginV(item.position)
+    const body = item.subtext
+      ? plain(item.text) + '\\N{\\fs38}' + plain(item.subtext)
+      : plain(item.text)
+    lines.push(
+      [
+        'Dialogue: 2',
+        assTime(item.outStart),
+        assTime(item.outEnd),
+        styleName,
+        '',
+        0,
+        0,
+        marginV,
+        '',
+        '{\\fscx86\\fscy86\\t(0,160,\\fscx100\\fscy100)}' + body,
       ].join(','),
     )
   }
@@ -334,6 +410,11 @@ async function renderProject(
       plan.frames / fps +
       ")'"
     : ''
+  const barHex = captionColor(clip).slice(1)
+  const barDur = Math.max(0.1, duration / SECOND)
+  const progressBar = clip.progressBar
+    ? `[pbarbg];color=c=0x${barHex}:s=1080x10:d=${barDur + 0.5}:r=30[pbar];[pbarbg][pbar]overlay=x='round(-1080+1080*min(1\\,t/${barDur}))':y=0:eof_action=pass:shortest=0`
+    : ''
   const finish =
     insertFilter(outItems, 0, picture) +
     (clip.captionBand ? ',pad=1080:1920:0:0:color=0x111419' : '') +
@@ -342,7 +423,8 @@ async function renderProject(
     (clip.overlay ? '[picture];movie=overlay.png[mark];[picture][mark]overlay=repeatlast=1' : '') +
     (clip.brandOverlay
       ? '[branded];movie=brand.png[bmark];[branded][bmark]overlay=repeatlast=1'
-      : '')
+      : '') +
+    progressBar
   const input = await probe(source)
   const accents = mixAccents(clip, track)
   if (accents.length) {

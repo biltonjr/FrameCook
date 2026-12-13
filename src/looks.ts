@@ -3,12 +3,15 @@ import type { Cue } from './captions.ts'
 import { hookSounds, wordSoundModes } from './sound.ts'
 import { captionMotions, focused, wordHits, suggestKeys } from './emphasis.ts'
 import { z } from 'zod'
+import { captionThemes } from './callouts.ts'
 import { designs, defaults } from './graphics.ts'
 import { hookMotions, hookStyles } from './hooks.ts'
 import type { Edit } from './model.ts'
 
 export const visualFields = {
   captionMotion: z.enum(captionMotions).optional(),
+  captionTheme: z.enum(captionThemes).optional(),
+  progressBar: z.boolean().optional(),
   graphics: z
     .object({
       template: z.enum(designs),
