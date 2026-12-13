@@ -99,7 +99,7 @@ export function ZoomControls({
                   type="range"
                   min={0.5}
                   max={5}
-                  step={0.1}
+                  step={0.05}
                   value={beat.duration / SECOND}
                   onChange={(e) => update(beat, { duration: Math.round(+e.target.value * SECOND) })}
                 />

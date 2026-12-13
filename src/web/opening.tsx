@@ -119,9 +119,11 @@ export function Opening({ clip, t, change, replay, children }: Props) {
               type="range"
               min={0.5}
               max={5}
-              step={0.5}
+              step={0.1}
               value={duration / SECOND}
-              onChange={(e) => change({ hookDuration: Number(e.target.value) * SECOND })}
+              onChange={(e) =>
+                change({ hookDuration: Math.round(Number(e.target.value) * SECOND) })
+              }
             />
           </label>
           {duration > clip.end - clip.start && (

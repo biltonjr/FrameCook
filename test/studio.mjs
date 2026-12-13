@@ -139,7 +139,7 @@ try {
       .then((v) => v.endsWith('Dos tiempos')),
     true,
   )
-  assert.equal(await opening.locator('input').first().inputValue(), '2.5')
+  assert.equal(await opening.locator('input').first().inputValue(), '2.9')
   assert.equal(await style('Toque').getAttribute('aria-pressed'), 'true')
   await style('Probar inicio').click()
   await page.locator('.hook.accent').waitFor()
