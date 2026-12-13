@@ -51,7 +51,9 @@ async function main() {
         'stitch ID DIRECTORY',
         'get ID [VERSION]',
         'captions ID FILE [OFFSET_SECONDS]',
-        'context ID',
+        'context ID [FIRST_CUE [COUNT]]',
+        'scout ID [LIMIT [FOCUS]]',
+        'produce ID FILE_OR_STDIN_DASH',
         'analyze ID INDEX',
         'align ID INDEX',
         'review ID INDEX',
@@ -91,10 +93,10 @@ async function main() {
     })
   if (op === 'render')
     return request(path + '/render', 'POST', { version: Number(arg), index: Number(extra) })
-  if (op === 'edit')
+  if (op === 'edit' || op === 'produce')
     return request(
-      path,
-      'PATCH',
+      op === 'produce' ? path + '/produce' : path,
+      op === 'produce' ? 'POST' : 'PATCH',
       JSON.parse(arg === '-' ? await text(stdin) : await readFile(arg, 'utf8')),
     )
   const p: Project = await request(path)
@@ -110,14 +112,29 @@ async function main() {
       offset: Math.round(Number(extra || 0) * 1e6),
       text: await readFile(arg, 'utf8'),
     })
-  if (op === 'context')
+  if (op === 'scout')
+    return request(path + '/scout', 'POST', {
+      version: p.version,
+      limit: arg ? Number(arg) : undefined,
+      focus: extra,
+    })
+  if (op === 'context') {
+    const first = Number(arg ?? 0),
+      count = Number(extra ?? (arg ? 200 : p.cues.length))
+    if (!Number.isSafeInteger(first) || first < 0 || !Number.isSafeInteger(count) || count < 0)
+      throw Error('INVALID_RANGE')
     return {
+      totalCues: p.cues.length,
+      campaign: p.campaign,
       version: p.version,
       duration: p.duration,
       timebase: 'microseconds',
       clips: p.clips,
-      cues: p.cues.map((c, index) => [index, c.start, c.end, c.text]),
+      cues: p.cues
+        .slice(first, first + count)
+        .map((c, index) => [first + index, c.start, c.end, c.text]),
     }
+  }
   throw Error('UNKNOWN_COMMAND')
 }
 try {

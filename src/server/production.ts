@@ -1,0 +1,142 @@
+import { randomUUID } from 'node:crypto'
+import { join } from 'node:path'
+import { link, rm } from 'node:fs/promises'
+import { z } from 'zod'
+import { moments } from '../moments.ts'
+import { within } from '../captions.ts'
+import type { Project, Edit } from '../model.ts'
+import { profile } from './batch.ts'
+import { edit, type Store } from './store.ts'
+import { loadOverlay } from './overlay.ts'
+import { listMusic } from './music.ts'
+import { inspect } from './vision.ts'
+import { suggestBeat } from '../zoom.ts'
+import { checks } from '../campaign.ts'
+
+const version = z.number().int().positive()
+const options = z
+  .object({
+    version,
+    limit: z.number().int().min(1).max(20).default(8),
+    focus: z.string().trim().max(100).default(''),
+    exclude: z.boolean().default(false),
+  })
+  .strict()
+const plan = z
+  .object({
+    version,
+    name: z.string().trim().min(1).max(120),
+    campaign: profile.nullable().optional(),
+    autoFrame: z.boolean().default(false),
+    autoZoom: z.boolean().default(false),
+    render: z.boolean().default(false),
+    clips: z
+      .array(
+        edit
+          .extend({
+            hook: edit.shape.hook.default(''),
+            style: edit.shape.style.default('karaoke'),
+            x: edit.shape.x.default(50),
+            wordWindow: edit.shape.wordWindow.default(2),
+            position: edit.shape.position.default(20),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(20),
+  })
+  .strict()
+
+export function scout(p: Project, raw: unknown) {
+  const data = options.parse(raw)
+  if (data.version !== p.version) throw Error('CONFLICT')
+  if (!p.cues.length) throw Error('EMPTY_TRANSCRIPT')
+  return {
+    version: p.version,
+    source: p.id,
+    timebase: 'source microseconds',
+    campaign: p.campaign,
+    moments: moments(p, data.limit, data.focus, data.exclude),
+  }
+}
+function validateRanges(p: Project, clips: Edit[]) {
+  const seen = new Set<string>()
+  for (const [i, c] of clips.entries()) {
+    if (c.start + 500000 > c.end || c.end > p.duration) throw Error('INVALID_RANGE')
+    if (clips.slice(0, i).some((x) => x.start < c.end && x.end > c.start))
+      throw Error('OVERLAPPING_CUTS')
+    const text = within(p.cues, c.start, c.end)
+      .map((q) => q.text)
+      .join(' ')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim()
+    if (!text) throw Error('EMPTY_TRANSCRIPT')
+    if (seen.has(text)) throw Error('REPEATED_CUT')
+    seen.add(text)
+  }
+}
+export async function produce(store: Store, home: string, source: string, raw: unknown) {
+  const data = plan.parse(raw)
+  const p = store.read(source)
+  if (data.version !== p.version) throw Error('CONFLICT')
+  validateRanges(p, data.clips)
+  const campaign = data.campaign === undefined ? p.campaign : data.campaign
+  const id = randomUUID(),
+    original = join(home, p.id + '.video'),
+    target = join(home, id + '.video')
+  const tracks = data.clips.some((c) => c.music) ? await listMusic(home) : []
+  const clips: Edit[] = []
+  const uncertain: number[] = []
+  for (const [i, item] of data.clips.entries()) {
+    const c: Edit = { ...item }
+    if (campaign?.requireLogo && campaign.logo && !c.overlay) {
+      c.overlay = campaign.logo
+      c.captionBand ??= true
+      if (c.captionBand) c.position = 16
+    }
+    if (c.overlay) await loadOverlay(home, c.overlay)
+    const music = c.music
+    if (music && !tracks.some((t) => t.id === music.track && t.duration >= music.end))
+      throw Error('INVALID_MUSIC_RANGE')
+    if (data.autoFrame) {
+      const result = await inspect(original, p, c)
+      Object.assign(c, result.framing)
+      if (result.views.some((v) => v.reason === 'group' || v.reason === 'missing')) uncertain.push(i)
+    }
+    if (data.autoZoom && !c.zoomBeats?.length) {
+      const beat = suggestBeat(c, p.cues)
+      if (beat) c.zoomBeats = [beat]
+    }
+    clips.push(c)
+  }
+  // Sources are immutable. A new hard link keeps the same bytes and timebase
+  // without copying a multi-gigabyte recording or inheriting its review history.
+  await link(original, target)
+  try {
+    if (store.read(source).version !== p.version) throw Error('CONFLICT')
+    const project: Project = {
+      ...p,
+      id,
+      version: 1,
+      name: data.name,
+      campaign,
+      clips,
+      derivedFrom: { project: p.id, version: p.version },
+    }
+    store.db.exec('BEGIN IMMEDIATE')
+    try {
+      store.create(project)
+      const jobs = data.render ? clips.map((_, i) => store.enqueue(id, 1, i)) : []
+      const flags = clips.map((_, i) => checks(project, i))
+      store.db.exec('COMMIT')
+      return { id, version: 1, jobs, flags, uncertain }
+    } catch (error) {
+      store.db.exec('ROLLBACK')
+      throw error
+    }
+  } catch (error) {
+    await rm(target, { force: true })
+    throw error
+  }
+}

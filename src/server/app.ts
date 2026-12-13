@@ -1,3 +1,4 @@
+import { produce, scout } from './production.ts'
 import { deliveries } from './delivery.ts'
 import { batch, decide, queueBatch } from './batch.ts'
 import { importMusic, listMusic, activity, trackFile } from './music.ts'
@@ -198,6 +199,18 @@ export function application(home: string, port: number) {
   app.get('/api/projects/:id', (req, res) => {
     const v = req.query.version
     res.json(store.read(req.params.id, v ? z.coerce.number().int().positive().parse(v) : undefined))
+  })
+  app.post('/api/projects/:id/scout', (req, res) =>
+    res.json(scout(store.read(req.params.id), req.body)),
+  )
+  app.post('/api/projects/:id/produce', async (req, res) => {
+    const result = await produce(store, root, req.params.id, req.body)
+    signal('project ' + result.id)
+    if (result.jobs.length) {
+      signal('jobs')
+      setImmediate(next)
+    }
+    res.status(201).json(result)
   })
   let assembling = false
   app.post('/api/projects/:id/lead', async (req, res) => {

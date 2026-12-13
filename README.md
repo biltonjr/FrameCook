@@ -142,6 +142,40 @@ Set `logo` to the private overlay ID to require a specific image. Audio rules re
 
 Use `npm run --silent fc -- batch ID` to inspect flags, matching exports and decisions. Use `npm run --silent fc -- batch ID VERSION 0,2` to enqueue selected zero-based indices together. Warnings allow draft renders. A matching export can be played across revisions if the edit, index and relevant cues still match. A review also requires the same campaign. Decisions and cumulative review seconds are stored locally against that combination. Nothing is published.
 
+## Produce from a transcript
+
+1. Run `npm run --silent fc -- scout ID 10 "pricing"` to search for up to ten ranges. Omit the topic to scan the whole transcript. The local rules look for questions, concrete examples, reversals and sentence ends. They use marked words where available and avoid splitting unmarked cues. Results include adjacent sentences, overlapping clip indices and the timing evidence. They can miss speakers, qualifications, advertising and repeated ideas. Review the recording before selecting.
+2. Inspect any window with `npm run --silent fc -- context ID 200 100` (start at cue 200 and return up to 100 cues). Indices stay absolute. Omitting both numbers returns the entire transcript.
+3. Save a private plan and run `npm run --silent fc -- produce ID .framecook/plan.json`. The service creates a separate project from the specified source revision, reusing the immutable source via a local hard link. It copies the transcript and the saved campaign. A plan can supply a different campaign snapshot or set it to null.
+
+```json
+{
+  "version": 1,
+  "name": "Interview selections",
+  "autoFrame": false,
+  "autoZoom": true,
+  "render": false,
+  "clips": [
+    {
+      "start": 5000000,
+      "end": 35000000,
+      "title": "The first call",
+      "hook": "What would you ask first?",
+      "hookMotion": "rise",
+      "post": {
+        "title": "What to ask on a first call",
+        "description": "A question to understand the customer.",
+        "hashtags": "#Sales"
+      }
+    }
+  ]
+}
+```
+
+The plan takes 1–20 edits in source microseconds. It rejects stale revisions, overlaps, repeated transcript text and ranges without captions. The scanner targets 16–48 seconds by default and honors campaign bounds up to 60 seconds. A manually provided plan may use other durations, which are checked against the campaign. The service defaults to two-word captions, centered framing and no music. A required saved logo is applied when available.
+
+Enable `autoFrame` only with the optional local vision tools installed. It replaces horizontal framing and shots after analyzing each cut, up to 120 seconds per cut. Check the returned `uncertain` indices for group shots or frames without faces. `autoZoom` adds at most one suggested beat per clip when none was provided. Set `render` to true to queue the entire selection at creation. All switches default to false. Review the new project in Studio or with `batch` before delivery.
+
 ## Private delivery
 
 Edit **Clip settings → Post copy** and save. In **Batch**, use **Analyze MP4** to check a render. Click a quiet interval, black frame or unusual word duration to replay it with 300 ms of context. Check one or more rendered clips, choose **Prepare package**, then download the ZIP. You can also select all kept clips. The folder remains on disk after closing Studio.

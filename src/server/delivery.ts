@@ -158,6 +158,7 @@ export function deliveries(store: Store, home: string) {
         version,
         name: p.name,
         origin: p.origin,
+        derivedFrom: p.derivedFrom,
         campaign: p.campaign,
         timebase: 'source microseconds',
         items,
