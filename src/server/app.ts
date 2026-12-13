@@ -372,6 +372,26 @@ export function application(home: string, port: number) {
     )
   })
   app.get('/api/projects/:id/batch', (req, res) => res.json(batch(store, req.params.id)))
+  app.get('/api/projects/:id/variants', (req, res) => {
+    const id = req.params.id
+    store.read(id)
+    const history = new Map<number, ReturnType<typeof store.read>>()
+    const list = store
+      .jobs()
+      .filter((j) => j.project === id && j.status === 'done')
+      .flatMap((j) => {
+        if (!history.has(j.version)) {
+          try {
+            history.set(j.version, store.read(id, j.version))
+          } catch {
+            return []
+          }
+        }
+        const clip = history.get(j.version)!.clips[j.index]
+        return clip ? [{ job: j.id, version: j.version, index: j.index, label: j.label, clip }] : []
+      })
+    res.json(list)
+  })
   app.post('/api/projects/:id/decisions', (req, res) => {
     const saved = decide(store, req.params.id, req.body)
     signal('review ' + req.params.id)

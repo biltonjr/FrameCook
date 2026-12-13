@@ -62,6 +62,8 @@ export function review(p: Project, index: number) {
   const related = p.clips.flatMap((other, i) => {
     if (i === index) return []
     const overlap = Math.max(0, Math.min(end, other.end) - Math.max(start, other.start))
+    const shorter = Math.min(duration, clipDuration(other))
+    const samePassage = shorter > 0 && overlap >= shorter * 0.5
     const repeatedHook =
       !!hook &&
       hook.toLowerCase() ===
@@ -70,7 +72,7 @@ export function review(p: Project, index: number) {
           .join(' ')
           .toLowerCase()
     if (!overlap && !repeatedHook) return []
-    return [{ index: i, title: other.title, overlap, repeatedHook }]
+    return [{ index: i, title: other.title, overlap, samePassage, repeatedHook }]
   })
   const provenance = { vtt: 0, aligned: 0, estimated: 0, manual: 0 }
   for (const c of track) provenance[cueSource(c)]++
