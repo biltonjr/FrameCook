@@ -30,7 +30,16 @@ export function Opening({ clip, t, change, replay, children, elapsed, seek }: Pr
     rise: t('Subir', 'Rise'),
     pop: t('Pulso', 'Pop'),
   }
-  const sounds = { off: t('Ninguno', 'None'), tap: t('Toque', 'Tap'), air: t('Aire', 'Air') }
+  const sounds: Record<(typeof hookSounds)[number], string> = {
+    off: t('Ninguno', 'None'),
+    tap: t('Toque', 'Tap'),
+    air: t('Aire', 'Air'),
+    whoosh: 'Whoosh',
+    riser: 'Riser',
+    hit: t('Golpe', 'Hit'),
+    pop: 'Pop',
+    ding: t('Campana', 'Ding'),
+  }
   const duration = clip.hookDuration ?? hookDefault
   const top = clip.hookTop ?? Math.round(hookTop(clip) / 19.2)
   return (

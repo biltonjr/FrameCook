@@ -1,6 +1,6 @@
 import { keywordZooms } from './zoom.ts'
 import type { Cue } from './captions.ts'
-import { hookSounds } from './sound.ts'
+import { hookSounds, wordSoundModes } from './sound.ts'
 import { captionMotions, focused, wordHits, suggestKeys } from './emphasis.ts'
 import { z } from 'zod'
 import { designs, defaults } from './graphics.ts'
@@ -40,7 +40,7 @@ const treatment = z.object({
   boost: z.number().int().min(0).max(15),
   hookSound: z.enum(hookSounds),
   hookLevel: level,
-  wordSound: z.enum(['off', 'tap', 'air', 'auto']),
+  wordSound: z.enum(wordSoundModes),
   wordLevel: level,
 })
 const library = z.array(

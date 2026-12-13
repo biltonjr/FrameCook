@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { accentSamples, soundAt } from '../src/sound.ts'
 import { edit } from '../src/server/store.ts'
 import type { Edit } from '../src/model.ts'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -124,7 +124,8 @@ test('a short accent on a silent video pads only to the cut boundary', async () 
   }
 })
 
-import { mixAccents, wordSounds } from '../src/sound.ts'
+import { mixAccents, sfxKinds, synth, voiceFilter, wordSounds } from '../src/sound.ts'
+import { levels } from '../src/audit.ts'
 test('contextual audio follows keyword zooms and leaves room around the hook', () => {
   const cut: Edit = {
     ...clip,
@@ -153,4 +154,93 @@ test('contextual audio follows keyword zooms and leaves room around the hook', (
   assert.equal(wordSounds({ ...cut, style: 'off' }, cues).length, 0)
   assert.equal(wordSounds({ ...cut, wordSound: 'off' }, cues).length, 0)
   assert.equal(edit.safeParse({ ...cut, wordLevel: -1 }).success, false)
+})
+
+test('expanded viral SFX synthesize calibrated deterministic PCM and voice polish normalizes quiet speech', async () => {
+  for (const kind of sfxKinds) {
+    const first = synth(500000, kind, -20)
+    const second = synth(500000, kind, -20)
+    assert.deepEqual(first.samples, second.samples)
+    assert(first.samples.length > 1000)
+    let peak = 0
+    for (const v of first.samples) {
+      assert(Number.isFinite(v))
+      peak = Math.max(peak, Math.abs(v))
+    }
+    assert(Math.abs(peak - 0.1) < 1e-4, `expected -20dB peak for ${kind}, got ${peak}`)
+  }
+  assert.equal(voiceFilter('off'), '')
+  assert(voiceFilter('clean').includes('loudnorm'))
+  assert(voiceFilter('punch').includes('equalizer'))
+
+  const dir = await mkdtemp(join(tmpdir(), 'fc-voice-'))
+  try {
+    const source = join(dir, 'quiet.mp4')
+    // Generate a quiet (~-31 LUFS) synthetic speech-band tone video.
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=size=320x180:duration=2:r=10',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:duration=2:sample_rate=48000',
+      '-af',
+      'volume=-28dB',
+      '-c:v',
+      'libx264',
+      '-c:a',
+      'aac',
+      source,
+    ])
+    const rawDir = join(dir, 'raw')
+    const punchDir = join(dir, 'punch')
+    await render(
+      source,
+      rawDir,
+      { ...clip, start: 0, end: 2e6, hook: '', voice: 'off' },
+      [],
+      () => {},
+    )
+    await render(
+      source,
+      punchDir,
+      { ...clip, start: 0, end: 2e6, hook: '', voice: 'punch', hookSound: 'whoosh' },
+      [],
+      () => {},
+    )
+    const measure = (file: string) =>
+      levels(
+        spawnSync(
+          'ffmpeg',
+          [
+            '-nostdin',
+            '-hide_banner',
+            '-v',
+            'info',
+            '-i',
+            file,
+            '-af',
+            'ebur128=peak=true',
+            '-f',
+            'null',
+            '-',
+          ],
+          { encoding: 'utf8' },
+        ).stderr,
+      )
+    const rawLevels = measure(join(rawDir, 'clip.mp4'))
+    const punchLevels = measure(join(punchDir, 'clip.mp4'))
+    assert(rawLevels.integratedLUFS !== null && punchLevels.integratedLUFS !== null)
+    assert(
+      punchLevels.integratedLUFS > rawLevels.integratedLUFS + 8,
+      `expected punch (${punchLevels.integratedLUFS}) to lift raw (${rawLevels.integratedLUFS})`,
+    )
+    assert(punchLevels.truePeakDBFS !== null && punchLevels.truePeakDBFS <= -0.5)
+  } finally {
+    await rm(dir, { force: true, recursive: true })
+  }
 })

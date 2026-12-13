@@ -14,7 +14,7 @@ import {
   segmentClip,
   sourceToOutput,
 } from '../segments.ts'
-import { mixAccents, sampleRate } from '../sound.ts'
+import { mixAccents, sampleRate, voiceFilter } from '../sound.ts'
 import { zoomExpression } from '../zoom.ts'
 import { hookMotion, hookSpans, hookTop } from '../hooks.ts'
 import { createHash } from 'node:crypto'
@@ -472,8 +472,14 @@ async function renderProject(
   } else {
     sourceInputs.push(...restrict, '-ss', String(segs[0].start / SECOND), '-i', source)
   }
-  if (input.audio) layers.unshift(multi ? '[srca]' : '[0:a:0]')
+  const speechFilter = input.audio ? voiceFilter(clip.voice) : ''
   const audioFilters = [...multiAudio, ...filters]
+  let speechLabel = multi ? '[srca]' : '[0:a:0]'
+  if (speechFilter) {
+    audioFilters.push(`${speechLabel}${speechFilter}[voice]`)
+    speechLabel = '[voice]'
+  }
+  if (input.audio) layers.unshift(speechLabel)
   const audioMap: string[] = []
   if (extras.length) {
     // Keep the filter graph finite even when the source is longer than the cut
@@ -485,6 +491,8 @@ async function renderProject(
         `atrim=duration=${seconds},apad=whole_dur=${seconds}[mixed]`,
     )
     audioMap.push('-map', '[mixed]')
+  } else if (speechFilter) {
+    audioMap.push('-map', '[voice]')
   } else if (multi) {
     if (input.audio) audioMap.push('-map', '[srca]')
   } else {

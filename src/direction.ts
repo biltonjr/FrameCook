@@ -3,7 +3,7 @@ import { highlights, within, type Cue } from './captions.ts'
 import { maxInserts, insertLimit } from './cutaways.ts'
 import type { Edit, Project } from './model.ts'
 import { maxBeats } from './zoom.ts'
-import { soundAt } from './sound.ts'
+import { sfxKinds, soundAt, type SfxKind } from './sound.ts'
 
 const index = z.number().int().nonnegative()
 const note = z.string().trim().min(1).max(360)
@@ -21,7 +21,7 @@ export const directionSchema = z
             focus: index.optional(),
             why: note,
             emphasis: z.boolean().optional(),
-            sound: z.enum(['tap', 'air']).optional(),
+            sound: z.enum(sfxKinds).optional(),
             zoom: z.number().int().min(1).max(15).optional(),
             insert: z
               .object({
@@ -43,7 +43,7 @@ export const directionSchema = z
   .refine((d) => d.steps[0].role === 'setup' && d.steps.at(-1)?.role === 'payoff')
 export type Direction = z.infer<typeof directionSchema>
 type Step = Direction['steps'][number]
-export type Playback = Edit & { pins?: { at: number; emphasis?: boolean; sound?: 'tap' | 'air' }[] }
+export type Playback = Edit & { pins?: { at: number; emphasis?: boolean; sound?: SfxKind }[] }
 type Mark = {
   step: Step
   at?: number

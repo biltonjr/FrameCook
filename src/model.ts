@@ -1,4 +1,4 @@
-import type { hookSounds } from './sound.ts'
+import type { hookSounds, VoicePreset, WordSoundMode } from './sound.ts'
 import type { hookMotions, hookStyles } from './hooks.ts'
 import type { ZoomBeat } from './zoom.ts'
 import type { Cue } from './captions.ts'
@@ -18,8 +18,9 @@ export interface Edit {
   captionMotion?: (typeof import('./emphasis.ts').captionMotions)[number]
   keywords?: string[]
   inserts?: import('./cutaways.ts').Cutaway[]
-  wordSound?: 'off' | 'auto' | 'tap' | 'air'
+  wordSound?: WordSoundMode
   wordLevel?: number
+  voice?: VoicePreset
   graphics?: import('./graphics.ts').Graphics
   post?: Publication
   music?: import('./music.ts').Mix

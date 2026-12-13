@@ -8,7 +8,7 @@ import { visualFields } from '../looks.ts'
 import { profile } from './batch.ts'
 import { trackID } from './music.ts'
 import { maxMusicDuration } from '../music.ts'
-import { hookSounds } from '../sound.ts'
+import { hookSounds, voicePresets, wordSoundModes } from '../sound.ts'
 import { maxBeats } from '../zoom.ts'
 import { overlayId } from './overlay.ts'
 import { timingSources, validStarts } from '../captions.ts'
@@ -69,8 +69,9 @@ export const edit = z.object({
   ...visualFields,
   direction: directionSchema.optional(),
   inserts: inserts.optional(),
-  wordSound: z.enum(['off', 'auto', 'tap', 'air']).optional(),
+  wordSound: z.enum(wordSoundModes).optional(),
   wordLevel: z.number().int().min(-36).max(-18).optional(),
+  voice: z.enum(voicePresets).optional(),
   keywords: z.array(z.string().trim().min(1).max(36)).max(12).optional(),
   post: publication.optional(),
   music: musicMix.optional(),
