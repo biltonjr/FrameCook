@@ -3,18 +3,23 @@ import type { Cue } from './captions.ts'
 import { clipSegments } from './segments.ts'
 import { SECOND } from './time.ts'
 
+export const zoomModes = ['smooth', 'snap', 'drift', 'shake'] as const
+export type ZoomMode = (typeof zoomModes)[number]
+
 export interface ZoomBeat {
   at: number
   duration: number
   amount: number
+  mode?: ZoomMode
 }
 export const maxBeats = 12
+
 // Use source anchors so trimming cannot silently transfer emphasis to another sentence.
 export function zoomSpans(clip: Edit) {
   const base = clip.zoom ?? 100
   const beats = clip.zoomBeats ?? []
   const segs = clipSegments(clip)
-  return beats.flatMap(({ at, amount, duration }, index) => {
+  return beats.flatMap(({ at, amount, duration, mode = 'smooth' }, index) => {
     const seg = segs.find((s) => at >= s.start && at < s.end)
     if (!seg || base === 130) return []
     const cut = clip.shots?.find((s) => !s.smooth && s.at > at)
@@ -30,30 +35,102 @@ export function zoomSpans(clip: Edit) {
       beats[index + 1]?.at ?? seg.end,
     )
     if (end - at < 500000) return []
-    const ramp = Math.min(420000, Math.floor((end - at) / 3))
-    return [{ at, end, ramp, amount: Math.min(amount, 130 - base) }]
+    const span = end - at
+    const ramp =
+      mode === 'snap'
+        ? Math.min(80000, Math.floor(span / 4))
+        : mode === 'drift'
+          ? Math.min(250000, Math.floor(span / 5))
+          : mode === 'shake'
+            ? Math.min(40000, Math.floor(span / 6))
+            : Math.min(420000, Math.floor(span / 3))
+    return [{ at, end, ramp, mode, amount: Math.min(amount, 130 - base) }]
   })
 }
 
-export function zoomAt(clip: Edit, time: number) {
-  const base = clip.zoom ?? 100
+export function zoomBoostAt(clip: Edit, time: number) {
   const active = zoomSpans(clip).find((s) => s.at <= time && s.end > time)
-  if (!active) return base
+  if (!active) return { boost: 0, dxPx: 0, dyPx: 0 }
+  const u = (time - active.at) / SECOND
+  const rem = (active.end - time) / SECOND
+  const dur = (active.end - active.at) / SECOND
+  const ramp = active.ramp / SECOND
+  if (active.mode === 'snap') {
+    const outRamp = Math.min(0.22, dur / 2)
+    const p = Math.max(0, Math.min(1, u / ramp, rem / outRamp))
+    return { boost: active.amount * (1 - (1 - p) * (1 - p)), dxPx: 0, dyPx: 0 }
+  }
+  if (active.mode === 'drift') {
+    const rise = Math.max(0.05, dur - ramp)
+    const p = Math.max(0, Math.min(1, u / rise, rem / ramp))
+    return { boost: active.amount * p, dxPx: 0, dyPx: 0 }
+  }
+  if (active.mode === 'shake') {
+    const outRamp = Math.min(0.08, dur / 4)
+    const overscan = Math.min(130 - (clip.zoom ?? 100), Math.max(5, active.amount))
+    const boost = overscan * Math.max(0, Math.min(1, u / ramp, rem / outRamp))
+    const env = Math.pow(Math.max(0, 1 - u / dur), 1.5) * Math.min(1, u / 0.03)
+    const dxPx = active.amount * 1.6 * env * Math.sin(2 * Math.PI * 18 * u)
+    const dyPx = active.amount * 1.1 * env * Math.cos(2 * Math.PI * 23 * u)
+    return { boost, dxPx, dyPx }
+  }
   const progress = Math.min(1, (time - active.at) / active.ramp, (active.end - time) / active.ramp)
-  return base + (active.amount * (1 - Math.cos(progress * Math.PI))) / 2
+  return { boost: (active.amount * (1 - Math.cos(progress * Math.PI))) / 2, dxPx: 0, dyPx: 0 }
 }
 
-// Mirror the cosine envelope evaluated in the player, without resampling the source frame rate.
+export function zoomAt(clip: Edit, time: number) {
+  return (clip.zoom ?? 100) + zoomBoostAt(clip, time).boost
+}
+
+// Mirror the motion envelopes evaluated in the player, without resampling the source frame rate.
 export function zoomExpression(clip: Edit) {
   const spans = zoomSpans(clip)
   if (!spans.length) return
   const seconds = (time: number) => (time - clip.start) / SECOND
+  const base = clip.zoom ?? 100
   return spans.reduceRight((fallback, s) => {
     const a = seconds(s.at),
-      b = seconds(s.end)
-    const progress = `clip(min(t-${a},${b}-t)/${s.ramp / SECOND},0,1)`
+      b = seconds(s.end),
+      dur = b - a,
+      r = s.ramp / SECOND
+    if (s.mode === 'snap') {
+      const outR = Math.min(0.22, dur / 2)
+      const p = `clip(min((t-${a})/${r},(${b}-t)/${outR}),0,1)`
+      return `if(between(t,${a},${b}),${s.amount}*(1-pow(1-${p},2)),${fallback})`
+    }
+    if (s.mode === 'drift') {
+      const rise = Math.max(0.05, dur - r)
+      const p = `clip(min((t-${a})/${rise},(${b}-t)/${r}),0,1)`
+      return `if(between(t,${a},${b}),${s.amount}*${p},${fallback})`
+    }
+    if (s.mode === 'shake') {
+      const outR = Math.min(0.08, dur / 4)
+      const overscan = Math.min(130 - base, Math.max(5, s.amount))
+      const p = `clip(min((t-${a})/${r},(${b}-t)/${outR}),0,1)`
+      return `if(between(t,${a},${b}),${overscan}*${p},${fallback})`
+    }
+    const progress = `clip(min(t-${a},${b}-t)/${r},0,1)`
     return `if(between(t,${a},${b}),${s.amount / 2}*(1-cos(PI*${progress})),${fallback})`
   }, '0')
+}
+
+export function shakeExpressions(clip: Edit) {
+  const shakes = zoomSpans(clip).filter((s) => s.mode === 'shake')
+  if (!shakes.length) return
+  const seconds = (time: number) => (time - clip.start) / SECOND
+  const build = (axis: 'x' | 'y') =>
+    shakes.reduceRight((fallback, s) => {
+      const a = seconds(s.at),
+        b = seconds(s.end),
+        dur = b - a
+      const env = `pow(max(0,1-(t-${a})/${dur}),1.5)*min(1,(t-${a})/0.03)`
+      const wave =
+        axis === 'x'
+          ? `${s.amount * 1.6}*${env}*sin(2*PI*18*(t-${a}))`
+          : `${s.amount * 1.1}*${env}*cos(2*PI*23*(t-${a}))`
+      return `if(between(t,${a},${b}),${wave},${fallback})`
+    }, '0')
+  return { dx: build('x'), dy: build('y') }
 }
 
 // Rank pauses, questions and turns of argument. These are audition points, not semantic scores.

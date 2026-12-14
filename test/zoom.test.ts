@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import type { Edit } from '../src/model.ts'
 import { edit } from '../src/server/store.ts'
 import { render } from '../src/server/media.ts'
-import { zoomAt, zoomSpans, zoomExpression, suggestBeat } from '../src/zoom.ts'
+import { zoomAt, zoomBoostAt, zoomSpans, zoomExpression, suggestBeat } from '../src/zoom.ts'
 
 const clip: Edit = {
   title: 'Example',
@@ -44,6 +44,30 @@ test('editorial zoom eases in and out and respects crop changes, trims and final
     assert.equal(edit.safeParse({ ...clip, zoomBeats: [{ ...second, ...field }] }).success, false)
   }
   assert.equal(edit.safeParse({ ...clip, zoomBeats: [second, second] }).success, false)
+  // Dynamic camera profiles: snap hits peak fast, drift climbs steadily, shake produces damped offset.
+  const snapClip: Edit = {
+    ...clip,
+    zoomBeats: [{ at: 3e6, duration: 2e6, amount: 10, mode: 'snap' }],
+  }
+  assert.ok(zoomAt(snapClip, 3080000) >= 109.9)
+  const driftClip: Edit = {
+    ...clip,
+    zoomBeats: [{ at: 3e6, duration: 2e6, amount: 10, mode: 'drift' }],
+  }
+  assert.ok(
+    zoomAt(driftClip, 3500000) > 102 && zoomAt(driftClip, 4500000) > zoomAt(driftClip, 3500000),
+  )
+  const shakeClip: Edit = {
+    ...clip,
+    zoomBeats: [{ at: 3e6, duration: 600000, amount: 10, mode: 'shake' }],
+  }
+  const sfx = zoomBoostAt(shakeClip, 3040000)
+  assert.ok(sfx.boost >= 5 && (Math.abs(sfx.dxPx) > 1 || Math.abs(sfx.dyPx) > 1))
+  assert.equal(edit.safeParse(snapClip).success, true)
+  assert.equal(
+    edit.safeParse({ ...clip, zoomBeats: [{ ...second, mode: 'orbit' as never }] }).success,
+    false,
+  )
 })
 test('suggestions prefer a contrast, ignore fillers and avoid existing beats', () => {
   const cues = [
@@ -100,6 +124,27 @@ test('a decoded export grows the subject then restores the original width', asyn
     assert.ok(width(12) > width(0) * 1.09)
     assert.ok(width(12) < width(0) * 1.15)
     assert.equal(width(0), width(23))
+    // Verify snap + drift + shake also render cleanly in FFmpeg (including fit layout).
+    for (const [mode, layout] of [
+      ['snap', 'fit'],
+      ['drift', 'fill'],
+      ['shake', 'fill'],
+    ] as const) {
+      const sub = join(dir, mode)
+      await render(
+        source,
+        sub,
+        {
+          ...clip,
+          layout,
+          start: 0,
+          end: 1500000,
+          zoomBeats: [{ at: 200000, duration: 1000000, amount: 10, mode }],
+        },
+        [],
+        () => {},
+      )
+    }
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

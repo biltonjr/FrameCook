@@ -11,7 +11,7 @@ import {
   type Project,
 } from '../model.ts'
 import { segmentClip, type RenderSpan } from '../segments.ts'
-import { zoomAt } from '../zoom.ts'
+import { zoomAt, zoomBoostAt } from '../zoom.ts'
 
 export function pictureFrame(
   source: Pick<Project, 'width' | 'height'>,
@@ -37,9 +37,16 @@ export function pictureFrame(
   const splitRatio = span?.splitRatio ?? splitRatioAt(clip, at)
   const edit = span ? segmentClip(clip, span) : clip
   const panY = panYAt(edit, at)
+  const fx = zoomBoostAt(edit, at)
+  const shakeShift =
+    fx.dxPx || fx.dyPx
+      ? ` translate(${((fx.dxPx / 1080) * 100).toFixed(3)}%, ${((fx.dyPx / 1920) * 100).toFixed(3)}%)`
+      : ''
   if (layout === 'fit') {
     const picture = clip.captionBand ? 1296 : 1920
     const height = fitHeight(source.width, source.height, picture)
+    const fitTransform =
+      fx.boost > 0 || shakeShift ? `scale(${(100 + fx.boost) / 100})${shakeShift}` : undefined
     return {
       layout,
       splitX,
@@ -49,6 +56,7 @@ export function pictureFrame(
         top: (50 * (picture - height)) / picture + '%',
         height: (100 * height) / picture + '%',
         objectFit: 'fill' as const,
+        ...(fitTransform ? { transform: fitTransform } : {}),
       },
     }
   }
@@ -60,7 +68,8 @@ export function pictureFrame(
     style: {
       objectPosition: panAt(edit, at) + '% ' + (panY === 50 ? 'center' : panY + '%'),
       ...(layout === 'split' ? { height: splitRatio + '%' } : {}),
-      transform: layout === 'fill' ? 'scale(' + zoomAt(edit, at) / 100 + ')' : undefined,
+      transform:
+        layout === 'fill' ? 'scale(' + zoomAt(edit, at) / 100 + ')' + shakeShift : undefined,
     },
   }
 }

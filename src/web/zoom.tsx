@@ -1,7 +1,14 @@
 import { Plus, Trash2, ZoomIn } from 'lucide-react'
 import { useMemo } from 'react'
 import { clock, SECOND } from '../time.ts'
-import { maxBeats, suggestBeat, zoomSpans, type ZoomBeat } from '../zoom.ts'
+import {
+  maxBeats,
+  suggestBeat,
+  zoomModes,
+  zoomSpans,
+  type ZoomBeat,
+  type ZoomMode,
+} from '../zoom.ts'
 import type { Edit } from '../model.ts'
 import type { Cue } from '../captions.ts'
 import type { Translate } from './timeline.tsx'
@@ -30,6 +37,12 @@ export function ZoomControls({
     beats.length < maxBeats &&
     !beats.some((b) => Math.abs(at - b.at) < 500000) &&
     zoomSpans({ ...clip, zoomBeats: ordered(proposed) }).some((s) => s.at === at)
+  const modeLabels: Record<ZoomMode, string> = {
+    smooth: t('Suave', 'Smooth'),
+    snap: t('Golpe', 'Snap'),
+    drift: t('Deriva', 'Drift'),
+    shake: t('Temblor', 'Shake'),
+  }
   function add(beat: ZoomBeat) {
     const zoomBeats = ordered(beat)
     change({ zoomBeats })
@@ -104,6 +117,22 @@ export function ZoomControls({
                   onChange={(e) => update(beat, { duration: Math.round(+e.target.value * SECOND) })}
                 />
               </label>
+            </div>
+            <div
+              className="choices"
+              role="group"
+              aria-label={t('Perfil de movimiento', 'Motion profile')}
+            >
+              {zoomModes.map((m) => (
+                <button
+                  key={m}
+                  className={(beat.mode ?? 'smooth') === m ? 'chosen' : ''}
+                  aria-pressed={(beat.mode ?? 'smooth') === m}
+                  onClick={() => update(beat, { mode: m === 'smooth' ? undefined : m })}
+                >
+                  {modeLabels[m]}
+                </button>
+              ))}
             </div>
           </div>
         )

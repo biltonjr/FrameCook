@@ -26,7 +26,7 @@ import {
   sourceToOutput,
 } from '../segments.ts'
 import { mixAccents, packAccents, sampleRate, voiceFilter } from '../sound.ts'
-import { zoomExpression } from '../zoom.ts'
+import { shakeExpressions, zoomExpression } from '../zoom.ts'
 import { hookMotion, hookSpans, hookTop } from '../hooks.ts'
 import { createHash } from 'node:crypto'
 import { spawn, execFile } from 'node:child_process'
@@ -433,13 +433,22 @@ function cropChain(
   const layout = clip.layout ?? 'fill'
   const pan = panExpr(clip)
   const panY = panYExpr(clip)
+  const emphasis = zoomExpression(clip)
+  const shake = shakeExpressions(clip)
+  const cropArgs = (w: number, h: number) =>
+    shake
+      ? `,crop=${w}:${h}:x='clip((iw-ow)/2-(${shake.dx}),0,iw-ow)':y='clip((ih-oh)/2-(${shake.dy}),0,ih-oh)'`
+      : `,crop=${w}:${h}`
   if (layout === 'fit') {
     const fgH = fitHeight(srcW, srcH, picture)
     const y = Math.floor((picture - fgH) / 2)
+    const fgScale = emphasis
+      ? `scale=w='4*round(1080*(100+${emphasis})/400)':h='4*round(${fgH}*(100+${emphasis})/400)':eval=frame:flags=lanczos${cropArgs(1080, fgH)}`
+      : `scale=1080:${fgH}:flags=lanczos`
     return (
       `split[bgS${tag}][fgS${tag}];` +
       `[bgS${tag}]scale=90:160:force_original_aspect_ratio=increase,crop=90:160,boxblur=6:2,eq=brightness=-0.18:saturation=0.84,scale=1080:${picture},setsar=1[bg${tag}];` +
-      `[fgS${tag}]scale=1080:${fgH}:flags=lanczos,setsar=1[fg${tag}];` +
+      `[fgS${tag}]${fgScale},setsar=1[fg${tag}];` +
       `[bg${tag}][fg${tag}]overlay=0:${y}:shortest=1${hold},setsar=1`
     )
   }
@@ -462,14 +471,13 @@ function cropChain(
     )
   }
   const zoom = clip.zoom ?? 100
-  const emphasis = zoomExpression(clip)
   const magnify =
     emphasis || zoom === 100
       ? ''
       : ',crop=w=trunc(iw*50/' + zoom + ')*2:h=trunc(ih*50/' + zoom + ')*2'
   // Overscan the cropped picture only. Hold, captions and campaign marks stay in output coordinates.
   const resize = emphasis
-    ? `,scale=w='4*round(1080*(${zoom}+${emphasis})/400)':h='4*round(${picture}*(${zoom}+${emphasis})/400)':eval=frame,crop=1080:${picture}`
+    ? `,scale=w='4*round(1080*(${zoom}+${emphasis})/400)':h='4*round(${picture}*(${zoom}+${emphasis})/400)':eval=frame${cropArgs(1080, picture)}`
     : ',scale=1080:' + picture
   return (
     'crop=w=trunc(min(iw\\,ih*1080/' +

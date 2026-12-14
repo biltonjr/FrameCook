@@ -17,7 +17,7 @@ import { profile } from './batch.ts'
 import { trackID } from './music.ts'
 import { maxMusicDuration } from '../music.ts'
 import { hookSounds, hookSoundTimings, voicePresets, wordSoundModes } from '../sound.ts'
-import { maxBeats } from '../zoom.ts'
+import { maxBeats, zoomModes } from '../zoom.ts'
 import { overlayId } from './overlay.ts'
 import { timingSources, validStarts } from '../captions.ts'
 import { DatabaseSync } from 'node:sqlite'
@@ -128,6 +128,7 @@ export const edit = z.object({
         at: us,
         duration: us.min(500000).max(5000000),
         amount: z.number().int().min(1).max(15),
+        mode: z.enum(zoomModes).optional(),
       }),
     )
     .max(maxBeats)
