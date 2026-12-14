@@ -64,4 +64,12 @@ test('preview shows simultaneous cards and timed karaoke on the output clock', (
     renderToStaticMarkup(createElement(CaptionPreview, { clip, cues, outAt }))
   assert.match(caption(500000), /theme-pill.*font-size:0.96em.*SECOND/)
   assert.equal(caption(1e6), '')
+  const boxHtml = renderToStaticMarkup(
+    createElement(CaptionPreview, {
+      clip: { ...clip, captionTheme: 'highlight', wordWindow: 2 },
+      cues,
+      outAt: 500000,
+    }),
+  )
+  assert.match(boxHtml, /theme-highlight.*First.*active-pill.*background:#ffd664.*SECOND/)
 })

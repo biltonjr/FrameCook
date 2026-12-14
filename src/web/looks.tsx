@@ -180,9 +180,11 @@ export function StyleLibrary({
               ? ' · ' +
                 (look.captionTheme === 'pill'
                   ? t('Píldora', 'Pill')
-                  : look.captionTheme === 'punch'
-                    ? t('Impacto', 'Punch')
-                    : 'Editorial')
+                  : look.captionTheme === 'highlight'
+                    ? t('Resaltado', 'Highlight')
+                    : look.captionTheme === 'punch'
+                      ? t('Impacto', 'Punch')
+                      : 'Editorial')
               : ''}
             {look.progressBar ? ' · ' + t('Barra', 'Bar') : ''}
           </span>

@@ -8,7 +8,7 @@ import {
 } from '../callouts.ts'
 import { insertFilter, verifiedInsert } from './cutaways.ts'
 import { wordEffect } from '../emphasis.ts'
-import { captionColor, fps, graphicPlan, stripInset } from '../graphics.ts'
+import { captionColor, fps, graphicPlan, readableOn, stripInset } from '../graphics.ts'
 import { layer } from './graphics.ts'
 import { fitHeight } from '../layout.ts'
 import { activity, writeBed } from './music.ts'
@@ -99,6 +99,12 @@ function hookTags(clip: Edit, span: { start: number; end: number }) {
 export function subtitles(clip: Edit, cues: Cue[]) {
   const rgb = captionColor(clip)
   const accentBgr = (rgb.slice(5) + rgb.slice(3, 5) + rgb.slice(1, 3)).toUpperCase()
+  const boxInkRgb = readableOn(rgb)
+  const boxInkBgr = (
+    boxInkRgb.slice(5) +
+    boxInkRgb.slice(3, 5) +
+    boxInkRgb.slice(1, 3)
+  ).toUpperCase()
   const ink = clip.style === 'gold' ? '&H00' + accentBgr : '&H00FFFFFF'
   const theme = clip.captionTheme ?? 'classic'
   const capFont =
@@ -114,8 +120,12 @@ export function subtitles(clip: Edit, cues: Cue[]) {
         ? '&H35111419,&H35111419,-1,0,0,0,100,100,0,0,3,10,0'
         : theme === 'punch'
           ? '&H00131010,&H80000000,-1,0,0,0,100,100,0,0,1,8,4'
-          : '&H00131010,&H60000000,-1,0,0,0,100,100,0,0,1,5,2'
+          : theme === 'highlight'
+            ? '&H00131010,&H60000000,-1,0,0,0,100,100,0,0,1,6,2'
+            : '&H00131010,&H60000000,-1,0,0,0,100,100,0,0,1,5,2'
   const placedCallouts = clipCallouts(clip)
+  const capSize = captionSize(clip)
+  const capMarginV = Math.round(19.2 * clip.position)
   const lines = [
     '[Script Info]',
     'ScriptType: v4.00+',
@@ -127,14 +137,33 @@ export function subtitles(clip: Edit, cues: Cue[]) {
     'Style: Caption,' +
       capFont +
       ',' +
-      captionSize(clip) +
+      capSize +
       ',' +
       ink +
       ',&H00FFFFFF,' +
       capBorder +
       ',2,72,72,' +
-      Math.round(19.2 * clip.position) +
+      capMarginV +
       ',1',
+    ...(theme === 'highlight'
+      ? [
+          'Style: CaptionBox,' +
+            capFont +
+            ',' +
+            capSize +
+            ',&H00' +
+            boxInkBgr +
+            ',&H00' +
+            boxInkBgr +
+            ',&H00' +
+            accentBgr +
+            ',&H00' +
+            accentBgr +
+            ',-1,0,0,0,100,100,0,0,3,10,0,2,72,72,' +
+            capMarginV +
+            ',1',
+        ]
+      : []),
     'Style: Hook,DejaVu Sans,73,&H00FFFFFF,&H00FFFFFF,&H00131010,&H60000000,-1,0,0,0,100,100,0,0,1,5,2,8,65,65,' +
       hookTop(clip) +
       ',1',
@@ -156,10 +185,21 @@ export function subtitles(clip: Edit, cues: Cue[]) {
     'Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text',
   ]
   const fmt = (s: string) => plain(theme === 'punch' ? s.toUpperCase() : s)
-  const line = (start: number, end: number, text: string) => {
+  const line = (start: number, end: number, text: string, styleName = 'Caption', layerNum = 0) => {
     if (assTime(start) === assTime(end)) return
     lines.push(
-      ['Dialogue: 0', assTime(start), assTime(end), 'Caption', '', 0, 0, 0, '', text].join(','),
+      [
+        'Dialogue: ' + layerNum,
+        assTime(start),
+        assTime(end),
+        styleName,
+        '',
+        0,
+        0,
+        0,
+        '',
+        text,
+      ].join(','),
     )
   }
   if (clip.style !== 'off')
@@ -180,17 +220,48 @@ export function subtitles(clip: Edit, cues: Cue[]) {
               settle +
               ',\\fscx100\\fscy100)'
             : ''
-          line(
-            span.start,
-            span.end,
-            span.words
-              .map((w, i) =>
-                i === span.active
-                  ? '{\\1c&H' + accentBgr + '&' + scale + '}' + fmt(text) + '{\\r}'
-                  : fmt(w),
-              )
-              .join(' '),
-          )
+          if (theme === 'highlight') {
+            const before = span.words.slice(0, span.active).map(fmt).join(' ')
+            const after = span.words
+              .slice(span.active + 1)
+              .map(fmt)
+              .join(' ')
+            line(
+              span.start,
+              span.end,
+              (before ? before + ' ' : '') +
+                '{\\alpha&HFF&' +
+                scale +
+                '}' +
+                fmt(text) +
+                '{\\r}' +
+                (after ? ' ' + after : ''),
+              'Caption',
+              0,
+            )
+            line(
+              span.start,
+              span.end,
+              (before ? '{\\alpha&HFF&}' + before + ' {\\r}' : '') +
+                (scale ? '{' + scale + '}' : '') +
+                fmt(text) +
+                (after ? '{\\alpha&HFF&} ' + after : ''),
+              'CaptionBox',
+              1,
+            )
+          } else {
+            line(
+              span.start,
+              span.end,
+              span.words
+                .map((w, i) =>
+                  i === span.active
+                    ? '{\\1c&H' + accentBgr + '&' + scale + '}' + fmt(text) + '{\\r}'
+                    : fmt(w),
+                )
+                .join(' '),
+            )
+          }
         }
       } else line(c.start, c.end, fmt(c.text))
     }

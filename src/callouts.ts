@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { Edit } from './model.ts'
 import { clipDuration, sourceToOutput } from './segments.ts'
 
-export const captionThemes = ['classic', 'pill', 'punch', 'editorial'] as const
+export const captionThemes = ['classic', 'pill', 'highlight', 'punch', 'editorial'] as const
 export type CaptionTheme = (typeof captionThemes)[number]
 
 export const calloutStyles = ['stat', 'quote', 'alert'] as const
@@ -65,6 +65,8 @@ export function captionSize({
       return captionBand ? 94 : 82
     case 'pill':
       return captionBand ? 76 : 66
+    case 'highlight':
+      return captionBand ? 84 : 74
     case 'editorial':
       return captionBand ? 72 : 64
     default:

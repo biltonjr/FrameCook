@@ -9,7 +9,7 @@ import {
 import { highlights, type Cue } from '../captions.ts'
 import type { Playback } from '../direction.ts'
 import { wordEffect, wordScale } from '../emphasis.ts'
-import { captionColor } from '../graphics.ts'
+import { captionColor, readableOn } from '../graphics.ts'
 
 // ASS sizes the full ascent + descent. CSS sizes the em square. Use the DejaVu
 // bold face metrics and express the result relative to the 1080px output width.
@@ -28,6 +28,7 @@ export function CaptionPreview({ clip, cues, outAt }: Props & { cues: Cue[] }) {
   if (!cue?.text.trim()) return null
   const theme = clip.captionTheme ?? 'classic'
   const accent = captionColor(clip)
+  const boxInk = theme === 'highlight' ? readableOn(accent) : undefined
   const span = clip.style === 'karaoke' ? highlights(cue, clip.wordWindow).find(visible) : undefined
   const effect = span && wordEffect(clip, span)
   return (
@@ -41,30 +42,30 @@ export function CaptionPreview({ clip, cues, outAt }: Props & { cues: Cue[] }) {
     >
       <span className="caption-line">
         {span && effect
-          ? span.words.map((word, i) => (
-              <span
-                key={i}
-                className={i === span.active ? 'gold' : 'white'}
-                style={{ color: i === span.active ? accent : undefined }}
-              >
-                {i ? ' ' : ''}
-                {i === span.active ? (
-                  <span
-                    style={
-                      effect.animate
-                        ? {
-                            fontSize: wordScale(effect, outAt - centisecond(span.start)) + 'em',
-                          }
-                        : undefined
-                    }
-                  >
-                    {effect.text}
-                  </span>
-                ) : (
-                  word
-                )}
-              </span>
-            ))
+          ? span.words.map((word, i) => {
+              const active = i === span.active
+              return (
+                <span key={i} className={active ? 'gold' : 'white'}>
+                  {i ? ' ' : ''}
+                  {active ? (
+                    <span
+                      className={theme === 'highlight' ? 'active-pill' : undefined}
+                      style={{
+                        color: theme === 'highlight' ? boxInk : accent,
+                        background: theme === 'highlight' ? accent : undefined,
+                        fontSize: effect.animate
+                          ? wordScale(effect, outAt - centisecond(span.start)) + 'em'
+                          : undefined,
+                      }}
+                    >
+                      {effect.text}
+                    </span>
+                  ) : (
+                    word
+                  )}
+                </span>
+              )
+            })
           : cue.text}
       </span>
     </b>

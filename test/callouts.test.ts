@@ -32,6 +32,21 @@ test('subtitles render all four caption themes and escape mid-clip callouts acro
   const editorial = subtitles({ ...base, captionTheme: 'editorial' }, cues)
   assert(editorial.includes('Style: Caption,DejaVu Serif,64,'))
 
+  const highlight = subtitles({ ...base, captionTheme: 'highlight', wordWindow: 4 }, [
+    { start: 0, end: 1.5e6, text: 'Prueba primero hoy', wordStarts: [0, 500000, 1000000] },
+  ])
+  assert(highlight.includes('Style: CaptionBox,DejaVu Sans,74,&H001A1410,&H001A1410,&H0064D6FF'))
+  assert(
+    highlight.includes(
+      'Dialogue: 0,0:00:00.50,0:00:01.00,Caption,,0,0,0,,Prueba {\\alpha&HFF&}primero{\\r} hoy',
+    ),
+  )
+  assert(
+    highlight.includes(
+      'Dialogue: 1,0:00:00.50,0:00:01.00,CaptionBox,,0,0,0,,{\\alpha&HFF&}Prueba {\\r}primero{\\alpha&HFF&} hoy',
+    ),
+  )
+
   // Project a callout through reordered segments and escape ASS braces safely.
   const reordered: Edit = {
     ...base,

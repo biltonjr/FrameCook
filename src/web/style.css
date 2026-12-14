@@ -1237,6 +1237,18 @@ progress {
   box-decoration-break: clone;
   padding: 1.296cqw;
 }
+.caption.theme-highlight {
+  -webkit-text-stroke: 1.11cqw #101013;
+  text-shadow: 0.185cqw 0.185cqw #0009;
+}
+.theme-highlight .active-pill {
+  display: inline-block;
+  padding: 0.3cqw 0.926cqw;
+  border-radius: 0.7cqw;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  line-height: 1.1;
+}
 .caption.theme-punch {
   font-family: 'DejaVu Sans Condensed', 'DejaVu Sans', sans-serif;
   text-transform: uppercase;

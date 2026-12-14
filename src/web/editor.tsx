@@ -1331,9 +1331,11 @@ export function Editor({
                         ? t('Clásico', 'Classic')
                         : th === 'pill'
                           ? t('Píldora', 'Pill')
-                          : th === 'punch'
-                            ? t('Impacto', 'Punch')
-                            : 'Editorial'}
+                          : th === 'highlight'
+                            ? t('Resaltado', 'Highlight')
+                            : th === 'punch'
+                              ? t('Impacto', 'Punch')
+                              : 'Editorial'}
                     </button>
                   ))}
                 </div>
