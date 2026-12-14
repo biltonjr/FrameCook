@@ -144,6 +144,12 @@ export function validSegments(segments: Segment[], duration: number) {
   return sorted.every((s, i) => !i || s.start >= sorted[i - 1].end)
 }
 
+export function samePassage(a: Timed, b: Timed, overlap: number) {
+  const retained = (clip: Timed) => clipSegments(clip).reduce((n, s) => n + s.end - s.start, 0)
+  const shorter = Math.min(retained(a), retained(b))
+  return shorter > 0 && overlap >= shorter * 0.5
+}
+
 export function overlapUs(a: Timed, b: Timed) {
   let total = 0
   let first = Infinity

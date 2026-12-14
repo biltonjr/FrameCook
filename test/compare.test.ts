@@ -197,3 +197,28 @@ test('compare graphic controls as separate variables', () => {
   assert.equal(diffVariants(clipA, { ...clipA, callouts, progressBar: true }).singleVariable, false)
   assert.ok(diffVariants(clipA, { ...clipA, callouts: [], progressBar: false }).identical)
 })
+
+test('A/B distinguishes active layers, custom sound and source overlap at different speeds', () => {
+  const layers: Edit['layers'] = [
+    { id: 'badge', kind: 'pointer', start: 0, end: 1e6, x: 20, y: 20 },
+  ]
+  const audioClips: Edit['audioClips'] = [
+    { id: 'sting', at: 1e6, asset: 'a'.repeat(64), offset: 0, duration: 1e6 },
+  ]
+  const diff = (changes: Partial<Edit>) => diffVariants(clipA, { ...clipA, ...changes })
+  assert.deepEqual(diff({ layers }).changedVariables, ['layers'])
+  assert.deepEqual(diff({ audioClips }).changedVariables, ['audio'])
+  const mixed = diff({ hook: 'New', layers, audioClips })
+  assert.deepEqual(mixed.changedVariables, ['hook', 'audio', 'layers'])
+  assert.equal(mixed.singleVariable, false)
+  assert.ok(
+    diff({
+      layers: [{ ...layers[0], visible: false }],
+      audioClips: [{ ...audioClips[0], muted: true }],
+    }).identical,
+  )
+  assert.equal(
+    diff({ start: 4e6, end: 9e6, segments: [{ start: 4e6, end: 9e6, speed: 2 }] }).samePassage,
+    false,
+  )
+})

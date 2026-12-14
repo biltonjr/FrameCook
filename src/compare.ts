@@ -1,11 +1,5 @@
 import type { Edit } from './model.ts'
-import {
-  clipDuration,
-  clipSegments,
-  overlapUs,
-  outputToSource,
-  sourceToOutput,
-} from './segments.ts'
+import { samePassage, clipSegments, overlapUs, outputToSource, sourceToOutput } from './segments.ts'
 
 export type VariantVariable =
   | 'hook'
@@ -15,10 +9,33 @@ export type VariantVariable =
   | 'audio'
   | 'timing'
   | 'overlays'
+  | 'layers'
   | 'callouts'
   | 'progressBar'
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+
+// Ignore private IDs, inactive tracks and editorial notes. Compare settings before
+// projection so one change in segment speed does not count as a change to every layer.
+function animated(c: Edit) {
+  return (c.layers ?? []).filter((l) => l.visible !== false).map(({ id, visible, ...rest }) => rest)
+}
+function audioTracks(c: Edit) {
+  return (c.audioClips ?? []).filter((a) => !a.muted).map(({ id, muted, ...rest }) => rest)
+}
+function directed(c: Edit, kind: 'sound' | 'emphasis' | 'zoom' | 'insert') {
+  return (c.direction?.steps ?? [])
+    .filter((s) => !s.disabled && s[kind])
+    .map((s) => [s.visual?.at, s.cue, s.quote, s.focus ?? 0, s[kind]])
+}
+function joins(c: Edit) {
+  return clipSegments(c)
+    .slice(0, -1)
+    .flatMap((s) => (s.joinSound ? [[s.index, s.joinSound]] : []))
+}
+function timing(c: Edit) {
+  return clipSegments(c).map(({ joinSound, ...rest }) => rest)
+}
 
 // Identify which editorial dimensions differ between two versions and whether
 // they represent variants of the same passage rather than separate publishable clips.
@@ -60,6 +77,8 @@ export function diffVariants(a: Edit, b: Edit) {
         a.holdAt,
         !!a.captionBand,
         a.inserts ?? [],
+        directed(a, 'zoom'),
+        directed(a, 'insert'),
       ],
       [
         b.x,
@@ -74,6 +93,8 @@ export function diffVariants(a: Edit, b: Edit) {
         b.holdAt,
         !!b.captionBand,
         b.inserts ?? [],
+        directed(b, 'zoom'),
+        directed(b, 'insert'),
       ],
     )
   )
@@ -90,6 +111,7 @@ export function diffVariants(a: Edit, b: Edit) {
         a.captionFont ?? 'auto',
         a.keywordColor,
         a.keywords ?? [],
+        directed(a, 'emphasis'),
       ],
       [
         b.style,
@@ -100,6 +122,7 @@ export function diffVariants(a: Edit, b: Edit) {
         b.captionFont ?? 'auto',
         b.keywordColor,
         b.keywords ?? [],
+        directed(b, 'emphasis'),
       ],
     )
   )
@@ -113,6 +136,9 @@ export function diffVariants(a: Edit, b: Edit) {
         a.wordSound ?? 'off',
         a.wordLevel,
         a.voice ?? 'off',
+        audioTracks(a),
+        joins(a),
+        directed(a, 'sound'),
       ],
       [
         b.hookSound ?? 'off',
@@ -121,25 +147,28 @@ export function diffVariants(a: Edit, b: Edit) {
         b.wordSound ?? 'off',
         b.wordLevel,
         b.voice ?? 'off',
+        audioTracks(b),
+        joins(b),
+        directed(b, 'sound'),
       ],
     )
   )
     changed.push('audio')
-  if (!same(clipSegments(a), clipSegments(b))) changed.push('timing')
+  if (!same(timing(a), timing(b))) changed.push('timing')
   if (!same([a.overlay, a.brandOverlay], [b.overlay, b.brandOverlay])) changed.push('overlays')
 
+  if (!same(animated(a), animated(b))) changed.push('layers')
   if (!same(a.callouts ?? [], b.callouts ?? [])) changed.push('callouts')
   if (!!a.progressBar !== !!b.progressBar) changed.push('progressBar')
 
   const { total, sharedSource } = overlapUs(a, b)
-  const shorter = Math.min(clipDuration(a), clipDuration(b))
   return {
     changedVariables: changed,
     singleVariable: changed.length === 1,
     identical: changed.length === 0,
     overlapUs: total,
     sharedSource,
-    samePassage: shorter > 0 && total >= shorter * 0.5,
+    samePassage: samePassage(a, b, total),
   }
 }
 

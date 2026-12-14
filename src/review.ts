@@ -7,7 +7,7 @@ import { direct } from './direction.ts'
 import { zoomSpans, suggestBeat } from './zoom.ts'
 import { hookSpans } from './hooks.ts'
 import { cueGaps, cueSource, highlights } from './captions.ts'
-import { clipCues, clipDuration, clipSegments, overlapUs } from './segments.ts'
+import { clipCues, clipDuration, clipSegments, overlapUs, samePassage } from './segments.ts'
 import type { Project } from './model.ts'
 
 // Provide evidence for editorial review, leaving the recommendation to a person or agent.
@@ -64,8 +64,6 @@ export function review(p: Project, index: number) {
   const related = p.clips.flatMap((other, i) => {
     if (i === index) return []
     const overlap = overlapUs(clip, other).total
-    const shorter = Math.min(duration, clipDuration(other))
-    const samePassage = shorter > 0 && overlap >= shorter * 0.5
     const repeatedHook =
       !!hook &&
       hook.toLowerCase() ===
@@ -74,7 +72,15 @@ export function review(p: Project, index: number) {
           .join(' ')
           .toLowerCase()
     if (!overlap && !repeatedHook) return []
-    return [{ index: i, title: other.title, overlap, samePassage, repeatedHook }]
+    return [
+      {
+        index: i,
+        title: other.title,
+        overlap,
+        samePassage: samePassage(clip, other, overlap),
+        repeatedHook,
+      },
+    ]
   })
   const provenance = { vtt: 0, aligned: 0, estimated: 0, manual: 0 }
   for (const c of track) provenance[cueSource(c)]++

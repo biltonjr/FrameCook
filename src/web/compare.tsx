@@ -241,6 +241,7 @@ export function ComparePanel({
     audio: t('Sonido / voz', 'Sound / voice'),
     timing: t('Ritmo / tramos', 'Timing / segments'),
     overlays: t('Capas fijas', 'Overlays'),
+    layers: t('Capas animadas', 'Animated layers'),
     callouts: t('Tarjetas', 'Callouts'),
     progressBar: t('Barra de progreso', 'Progress bar'),
   }
