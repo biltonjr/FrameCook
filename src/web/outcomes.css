@@ -2,6 +2,22 @@
   display: grid;
   gap: 14px;
 }
+.outcomes-tabs {
+  display: flex;
+  gap: 6px;
+}
+.outcomes-tabs button {
+  flex: 1;
+  border: 1px solid var(--line);
+  background: #15171c;
+  font-size: 12px;
+  padding: 7px 10px;
+}
+.outcomes-tabs button.chosen {
+  border-color: var(--mint);
+  color: var(--mint);
+  background: #73d9ce14;
+}
 .outcomes-note {
   font-size: 13px;
   color: var(--dim);
@@ -26,9 +42,49 @@
   border-radius: 7px;
   background: #15171c;
 }
-.outcomes-list {
+.outcomes-list,
+.insights-view,
+.insights-list {
   display: grid;
   gap: 8px;
+}
+.insights-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.insights-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.insights-card {
+  display: grid;
+  gap: 5px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #15171c;
+  border: 1px solid var(--line);
+}
+.insights-card h4 {
+  margin: 0;
+  font-size: 12px;
+  color: var(--mint);
+  font-weight: 700;
+}
+.insights-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  font: 11px var(--mono);
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #ffd36b1c;
+  color: var(--gold);
+}
+.insights-badge.mint {
+  background: #73d9ce1c;
+  color: var(--mint);
 }
 .outcome-row {
   display: grid;
@@ -50,7 +106,9 @@
   color: var(--mint);
 }
 @media (max-width: 680px) {
-  .outcome-group {
+  .outcome-group,
+  .insights-grid,
+  .insights-filters {
     grid-template-columns: minmax(0, 1fr);
   }
 }
