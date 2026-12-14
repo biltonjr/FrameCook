@@ -156,7 +156,7 @@ test('a short accent on a silent video pads only to the cut boundary', async () 
   }
 })
 
-import { mixAccents, sfxKinds, synth, voiceFilter, wordSounds } from '../src/sound.ts'
+import { mixAccents, sfxKinds, soundLeadUs, synth, voiceFilter, wordSounds } from '../src/sound.ts'
 import { levels } from '../src/audit.ts'
 test('contextual audio follows keyword zooms and leaves room around the hook', () => {
   const cut: Edit = {
@@ -189,6 +189,10 @@ test('contextual audio follows keyword zooms and leaves room around the hook', (
 })
 
 test('expanded viral SFX synthesize calibrated deterministic PCM and voice polish normalizes quiet speech', async () => {
+  for (const extra of ['rewind', 'boom', 'glitch', 'chime'] as const)
+    assert(sfxKinds.includes(extra))
+  assert.equal(soundLeadUs('rewind'), 220000)
+  assert.equal(soundLeadUs('glitch'), 40000)
   for (const kind of sfxKinds) {
     const first = synth(500000, kind, -20)
     const second = synth(500000, kind, -20)

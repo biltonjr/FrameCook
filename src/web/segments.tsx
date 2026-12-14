@@ -133,6 +133,9 @@ export function SegmentsPanel({
     air: t('Aire', 'Air'),
     pop: 'Pop',
     riser: 'Riser',
+    rewind: 'Rewind',
+    boom: 'Boom',
+    glitch: 'Glitch',
   }
   return (
     <div className="segments-panel">

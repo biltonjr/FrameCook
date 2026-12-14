@@ -44,6 +44,10 @@ export function Emphasis({
     hit: t('Golpe', 'Hit'),
     pop: 'Pop',
     ding: t('Campana', 'Ding'),
+    rewind: 'Rewind',
+    boom: 'Boom',
+    glitch: 'Glitch',
+    chime: t('Brillo', 'Chime'),
   }
   const mode = clip.captionMotion ?? 'still'
   function toggle(word: string) {
@@ -129,6 +133,10 @@ export function Emphasis({
               <option value="hit">{sfxLabels.hit}</option>
               <option value="pop">{sfxLabels.pop}</option>
               <option value="ding">{sfxLabels.ding}</option>
+              <option value="rewind">{sfxLabels.rewind}</option>
+              <option value="boom">{sfxLabels.boom}</option>
+              <option value="glitch">{sfxLabels.glitch}</option>
+              <option value="chime">{sfxLabels.chime}</option>
             </select>
           </label>
           {clip.wordSound && clip.wordSound !== 'off' && (

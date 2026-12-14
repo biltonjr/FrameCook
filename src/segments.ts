@@ -5,7 +5,17 @@ import { layoutAt, splitRatioAt, splitXAt, type Edit } from './model.ts'
 
 export const joinTransitions = ['none', 'flash', 'zoom', 'whip'] as const
 export type JoinTransition = (typeof joinTransitions)[number]
-export const joinSounds = ['off', 'whoosh', 'hit', 'air', 'pop', 'riser'] as const
+export const joinSounds = [
+  'off',
+  'whoosh',
+  'hit',
+  'air',
+  'pop',
+  'riser',
+  'rewind',
+  'boom',
+  'glitch',
+] as const
 export type JoinSound = (typeof joinSounds)[number]
 
 export interface Segment {

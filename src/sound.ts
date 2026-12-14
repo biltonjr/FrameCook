@@ -6,7 +6,19 @@ import { hookSpans } from './hooks.ts'
 import { clipDuration, segmentJoins, sourceToOutput } from './segments.ts'
 import { SECOND } from './time.ts'
 
-export const sfxKinds = ['tap', 'air', 'whoosh', 'riser', 'hit', 'pop', 'ding'] as const
+export const sfxKinds = [
+  'tap',
+  'air',
+  'whoosh',
+  'riser',
+  'hit',
+  'pop',
+  'ding',
+  'rewind',
+  'boom',
+  'glitch',
+  'chime',
+] as const
 export type SfxKind = (typeof sfxKinds)[number]
 export const hookSounds = ['off', ...sfxKinds] as const
 export const hookSoundTimings = ['auto', 'open', 'turn', 'both'] as const
@@ -29,8 +41,10 @@ export function voiceFilter(preset?: VoicePreset) {
 
 export function soundLeadUs(kind: SfxKind) {
   if (kind === 'riser') return 480000
+  if (kind === 'rewind') return 220000
   if (kind === 'whoosh') return 140000
   if (kind === 'air') return 100000
+  if (kind === 'glitch') return 40000
   return 0
 }
 
@@ -50,6 +64,14 @@ export function soundDurationUs(kind: SfxKind) {
       return 85000
     case 'ding':
       return 420000
+    case 'rewind':
+      return 380000
+    case 'boom':
+      return 620000
+    case 'glitch':
+      return 190000
+    case 'chime':
+      return 460000
   }
 }
 
@@ -141,6 +163,39 @@ export function synth(at: number, kind: SfxKind, level: number) {
         0.42 * Math.sin(2 * Math.PI * 2093 * t) * Math.exp(-6 * t) +
         0.18 * Math.sin(2 * Math.PI * 3136 * t) * Math.exp(-12 * t)
       sample = bell * Math.min(1, i / 80) * Math.exp(-8.5 * t) * (1 - phase ** 5)
+    } else if (kind === 'rewind') {
+      const arch = Math.sin(Math.PI * phase)
+      const freq = 260 + 1280 * arch * arch
+      oscPhase += (2 * Math.PI * freq) / sampleRate
+      const flutter = 0.65 + 0.35 * Math.sin(2 * Math.PI * 38 * t)
+      const zip = Math.sin(oscPhase) * 0.65 + (fast - slow) * 0.85
+      sample = zip * flutter * Math.sin(Math.PI * phase) ** 1.2
+    } else if (kind === 'boom') {
+      const freq = 31 + 68 * Math.exp(-11 * t)
+      oscPhase += (2 * Math.PI * freq) / sampleRate
+      const attack = Math.min(1, i / 120)
+      const sub = Math.tanh(1.8 * Math.sin(oscPhase)) * Math.exp(-4.6 * t)
+      const thump = Math.sin(2 * Math.PI * 170 * t) * Math.exp(-36 * t) * 0.45
+      sample = (sub + thump) * attack * (1 - phase ** 5)
+    } else if (kind === 'glitch') {
+      const slice = Math.floor(t / 0.009)
+      const gate = slice % 3 === 1 ? 0.25 : 1
+      const freq = 320 + ((slice * 197) % 1100)
+      oscPhase += (2 * Math.PI * freq) / sampleRate
+      const crush = Math.round((Math.sin(oscPhase) * 0.6 + (fast - slow) * 0.9) * 4) / 4
+      const env = Math.min(1, i / 36) * (1 - phase ** 3)
+      sample = crush * gate * env
+    } else if (kind === 'chime') {
+      const n1 = Math.sin(2 * Math.PI * 1046.5 * t) * Math.exp(-11 * t)
+      const t2 = Math.max(0, t - 0.075)
+      const n2 =
+        t >= 0.075
+          ? (Math.sin(2 * Math.PI * 1568 * t2) +
+              0.35 * Math.sin(2 * Math.PI * 3136 * t2) * Math.exp(-8 * t2)) *
+            Math.min(1, t2 / 0.004) *
+            Math.exp(-7.5 * t2)
+          : 0
+      sample = (0.7 * n1 + n2) * Math.min(1, i / 60) * (1 - phase ** 5)
     }
     samples[i] = sample
     peak = Math.max(peak, Math.abs(sample))

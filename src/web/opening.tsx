@@ -39,6 +39,10 @@ export function Opening({ clip, t, change, replay, children, elapsed, seek }: Pr
     hit: t('Golpe', 'Hit'),
     pop: 'Pop',
     ding: t('Campana', 'Ding'),
+    rewind: 'Rewind',
+    boom: 'Boom',
+    glitch: 'Glitch',
+    chime: t('Brillo', 'Chime'),
   }
   const soundTimings: Record<(typeof hookSoundTimings)[number], string> = {
     auto: t('Auto', 'Auto'),
