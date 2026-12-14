@@ -1,5 +1,14 @@
 import { useState } from 'react'
-import { ScanFace, LoaderCircle, ChevronRight, Users, Focus, Eye, AudioLines } from 'lucide-react'
+import {
+  ScanFace,
+  LoaderCircle,
+  ChevronRight,
+  Users,
+  Focus,
+  Eye,
+  AudioLines,
+  Zap,
+} from 'lucide-react'
 import { clock, SECOND } from '../time.ts'
 import type { Analysis } from '../analysis.ts'
 import type { Edit, Project } from '../model.ts'
@@ -35,6 +44,12 @@ export function ShotReview({
     group: t('Varios rostros', 'Multiple faces'),
     missing: t('Revisar plano', 'Review shot'),
     motion: t('Movimiento', 'Motion'),
+  }
+  const cueLabels = {
+    silent_action: t('Acción sin voz', 'Silent action'),
+    visual_burst: t('Acción visual', 'Visual action'),
+    facial_reaction: t('Reacción facial', 'Facial reaction'),
+    group_reaction: t('Reacción grupal', 'Group reaction'),
   }
   const messages: Record<string, string> = {
     VISION_MISSING: t(
@@ -221,6 +236,28 @@ export function ShotReview({
               ))}
             </details>
           )}
+          {plan.activityCues?.length ? (
+            <details>
+              <summary>
+                <Zap />
+                {t('Acción y reacciones', 'Action and reactions')} · {plan.activityCues.length}
+              </summary>
+              {plan.activityCues.map((c) => (
+                <button
+                  className={c.uncertain ? 'view' : 'view single'}
+                  key={`${c.at}-${c.reason}`}
+                  onClick={() => seek(Math.min(clip.end - 1, Math.max(clip.start, c.at)))}
+                >
+                  <span>
+                    {cueLabels[c.reason]} · {Math.round(c.confidence * 100)}%
+                    {c.uncertain ? t(' · revisar', ' · check') : ''}
+                  </span>
+                  <small>{clock(c.at - clip.start, true)}</small>
+                  <ChevronRight />
+                </button>
+              ))}
+            </details>
+          ) : null}
         </div>
       )}
       {clip.holdAt !== undefined && (
