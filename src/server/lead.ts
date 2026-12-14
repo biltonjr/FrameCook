@@ -42,9 +42,11 @@ export async function assemble(
     )
     frame = next
   }
+  const concat = (prefix: string) =>
+    parts.map((_, i) => '[' + prefix + i + ']').join('') + 'concat=n=' + parts.length
   filters.push(
-    '[v0][v1][v2]concat=n=3:v=1:a=0,setpts=N/(30*TB),pad=ceil(iw/2)*2:ceil(ih/2)*2[v]',
-    '[a0][a1][a2]concat=n=3:v=0:a=1[a]',
+    concat('v') + ':v=1:a=0,setpts=N/(30*TB),pad=ceil(iw/2)*2:ceil(ih/2)*2[v]',
+    concat('a') + ':v=0:a=1[a]',
   )
   args.push(
     '-filter_complex',

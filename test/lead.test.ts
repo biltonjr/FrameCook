@@ -109,3 +109,51 @@ test('ffmpeg joins both streams in the new order, within one frame', async () =>
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test('spoken openings remap source anchors, paths and rates without restoring discarded footage', () => {
+  const cut: Edit = {
+    ...clip,
+    segments: [
+      { start: 1e6, end: 3e6, speed: 2 },
+      { start: 4e6, end: 5e6, speed: 0.5 },
+    ],
+    layers: [
+      {
+        id: 'face',
+        kind: 'mask',
+        anchor: 'source',
+        start: 1e6,
+        end: 3e6,
+        x: 50,
+        y: 50,
+        path: [
+          { at: 1e6, x: 20, y: 50 },
+          { at: 3e6, x: 80, y: 50 },
+        ],
+      },
+    ],
+    audioClips: [
+      { id: 'ping', asset: 'a'.repeat(64), anchor: 'source', at: 2.1e6, duration: 1e5, offset: 0 },
+      { id: 'intro', asset: 'b'.repeat(64), at: 0, duration: 1e5, offset: 0 },
+    ],
+  }
+  const plan = leadPlan(cut, cues, 2e6, 2e6)!
+  const result = reorder(cut, cues, plan)
+  assert.equal(result.cues.map((c) => c.text).join(''), 'BAD')
+  assert.deepEqual(
+    result.clip.audioClips?.map((a) => a.at),
+    [100000, 0],
+  )
+  assert.deepEqual(
+    result.clip.segments?.map((s) => s.speed),
+    [2, 2, 0.5],
+  )
+  assert.deepEqual(
+    result.clip.layers?.map((l) => [l.start, l.end, l.path?.[0].x]),
+    [
+      [0, 1e6, 50],
+      [1e6, 2e6, 20],
+    ],
+  )
+  edit.parse(result.clip)
+})
