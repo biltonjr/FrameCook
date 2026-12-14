@@ -1,5 +1,7 @@
 # 0001 · Share one local editing service
 
+> Historical decision. The [current architecture](../architecture.md) covers segment-aware clocks, automatic framing suggestions and cached render fragments. The CLI also performs some local file operations directly.
+
 Accepted for the first working version.
 
 ## Context

@@ -1,20 +1,26 @@
 # FrameCook roadmap
 
-The eight stages below follow the path of a recording through the editor. Several stages already work. Their order describes the editing workflow, not a release schedule.
+[Architecture](architecture.md) · [Session handoff](handoff.md) · [Campaign workflow](campaigns.md)
 
-| Stage | Available today | Planned work |
+This is the current capability map and a proposed development order. Check the installed CLI and source before planning work. The numbers describe the editing workflow.
+
+| Stage | Available | Open question or limitation |
 | --- | --- | --- |
-| 1. Source and rules | Local sources, versioned edits and private campaign profiles | Compare a saved profile with an updated brief before reuse. |
-| 2. Transcription | SRT and WebVTT import, audio blocks and stitching | Show timing provenance and uncertain joins in the editor. |
-| 3. Editorial selection | Local moment search, source context, agent plans and independent draft projects | Compare proposals by takeaway and collect reasons to reject duplicates. |
-| 4. Candidate checks | Word alignment, context, overlap and replayable timing warnings | Link missing context to the original interview. |
-| 5. Editing and graphics | Shot framing, spoken openings, timed zooms, keyword zooms, local B-roll, reusable niche presets and [optional Remotion templates](../motion/README.md) | Extend reusable visual styles with safe-area checks for each platform. |
-| 6. Captions and sound | Animated word highlights, viral caption themes, mid-clip callouts, voice mastering, procedural SFX, music with speech ducking and loudness-matched A/B preview | Expand custom font and audio libraries as needed. |
-| 7. Review | Batch playback, campaign checks, render audits, notes, review time and individual decisions | Compare draft versions side by side. |
-| 8. Delivery | Private ZIPs with MP4s, subtitles, source notes, platform-tailored publication drafts (TikTok, Reels, Shorts) and checks | Keep publication manual and auditable across platforms. |
+| 1. Source and brief | Local import, revisions, campaign snapshots, fixed artwork roles and optional strict post templates | Saved profiles do not track changes to live briefs or confirm authorization. |
+| 2. Transcript | SRT/VTT, overlapping MP3 blocks, stitching, Spanish alignment, timing provenance, gap markers, cue looping, word nudges and burned-in text hints | The user supplies a transcript or works visually. Verify uncertain joins and uncaptioned speech. |
+| 3. Discovery | Text and optional full-recording scene, motion and audio scans, action proposals without captions, coverage, neighboring turns and duplicate reasons | A heuristic cannot establish story value or detect every recurring idea. |
+| 4. Assembly | Independent drafts, quote direction, non-linear segments, previews of joins, pause tightening and retained-footage overlap checks | Some helpers still use the outer source span. Recheck every join. |
+| 5. Framing and graphics | Fill, fit with blur, stacked split, optional face tracking and speaker suggestions, safe guides, two overlays, B-roll, callouts, progress bar, six starter looks and [optional Remotion titles](../motion/README.md) | Some bespoke designs still require a prepared master. Automatic framing needs visual review. |
+| 6. Captions and sound | Four caption themes, 1/2/4-word karaoke, emphasis, zooms, seven synthesized effects, voice processing, music and ducking | Judge intelligibility, visual collisions and actual word sync on the export. |
+| 7. Comparison and review | Hook Lab, synchronized A/B playback on common footage, loudness matching, job audits, safe-area sheets, batch decisions and review time | A clean audit cannot establish compliance, retention or a winning variant. |
+| 8. Delivery and learning | Private ZIP, evidence manifest, platform copy, manual outcomes per revision, per-project summaries | Publication and analytics collection remain manual. Cross-project insights are a proposal. |
 
-## Next milestones
+Local operation also includes `status`, editing proxies, per-segment cache reuse, render metrics and recovery of interrupted or failed work.
 
-1. **Refine moment selection.** Compare selected cuts to their surrounding turns. Preserve qualifications when shortening a proposal. Keep publication manual.
-2. **Compare drafts.** Keep the playhead aligned when changing mix or title versions. Compare speech levels and subtitle timing before delivery.
-3. **Adapt graphics to each series.** Compare saved looks with source material from different niches and flag overlap with faces and campaign artwork. Keep the [existing renderer](adr/0003-opening-edits.md) available.
+## Suggested next work
+
+1. **Compare a new brief with the saved profile.** Start with pasted text or JSON and an explicit preview. Show the evidence for source restrictions, aspect ratio, titles, branding, caption coverage, audio and platform copy. Preserve unknowns and conflicting instructions. Test a changed channel, a missing rule, a stricter post template and a legacy profile. Viewing a comparison must leave the project and decisions untouched. Save only an intentional, versioned change.
+2. **Make recurring compositions editable.** Prototype a centered 1:1 crop in a vertical canvas and an editable title with a themed progress indicator. Keep overlays and subtitles independently adjustable. Check two moving speakers, wide action, mobile framing, segment reordering and the exported result against the preview.
+3. **Summarize outcomes across projects.** Start from the existing outcome records. Separate approval evidence, exposure, retention and elapsed time. Show sample sizes and missing values. Avoid double-counting variants or treating one post as proof. A cross-project command or API is still a proposal.
+
+Keep code changes, tests and documentation together. Use synthetic fixtures for all three tasks. Keep client material private and publication under human control.

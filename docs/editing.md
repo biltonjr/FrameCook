@@ -1,0 +1,135 @@
+# Studio editing guide
+
+[Start Studio](../README.md#run-locally) · [CLI reference](cli.md) · [Finding moments](campaigns.md#finding-moments-and-producing-a-draft) · [Quote direction](editorial-direction.md)
+
+All commands run from the checkout root. Prefix abbreviated commands such as `align ID INDEX` with `npm run --silent fc --`. **Save** records a revision. Changes in the browser can remain local until saved. Check the exported MP4 before relying on line wrapping or audio balance.
+
+## Assisted editing
+
+The studio works without Python. For optional local analysis on Linux, install [uv](https://github.com/astral-sh/uv), curl and FFmpeg, then run the following command in the project root.
+
+```sh
+bash vision/install.sh
+```
+
+The installer creates a private Python environment and verifies the YuNet model checksum. To reuse a local copy, pass its path as the first argument. Run the script once per installation. Media analysis runs locally.
+
+- Select a clip between 0.5 and 120 seconds long. Under **Framing**, click **Analyze shots and pauses**. Click a row to jump to the shot. Click **Apply framing** to stage the proposed crop and **Save** to commit the revision. The proposal replaces the current shot list. Check manual work first.
+- Review yellow entries in source view. The detector estimates positions from faces and scene cuts. When two faces are well separated, lower-face motion may suggest a speaker shot or a split view. Check against the soundtrack. A laugh, camera pan or listener reaction can fool the estimate. Zoom suggestions depend on available space around a face. Zoom affects the full clip.
+- Check each pause in context. Edge trimming leaves a small amount of room for speech. Internal pauses are preserved. On a camera change in the final half-second, try holding the last picture over the remaining audio. Changing the trim resets that hold.
+- Under **Karaoke** choose **1** for the current word or **2** for the previous and current words. Neither mode reveals upcoming words. **4** retains the original grouped display. **Save style** remembers this choice and caption height in the browser. Plain SRT exports remain phrase based.
+- For timing, prefer WebVTT with one inline timestamp between each pair of words. FrameCook uses complete, increasing timestamps within each cue and displays each cue's provenance (`VTT`, `Aligned`, `Estimated` or `Manual`) in the transcript alongside uncaptioned gap markers (`>= 1 s`) so you can audition gaps without assuming missing speech. Phrase-only SRT and incomplete timings use estimates.
+- Editing a cue opens **Loop** playback and per-word `−`/`+` 50 ms onset adjustments (which switch that cue to `Manual`), while figures paired with units stay together in 4-word groups. Use **Check burned-in text** under **Captions** to scan for likely embedded captions in the source.
+
+## Framing and artwork
+
+Choose `fill` for a portrait crop, `fit` for full-width footage over a blurred background, or `split` for two stacked crops from the source. In split mode, `x` controls the top and `splitX` the bottom. A shot can override the layout. The caption band reserves space below the action. Recheck framing after toggling it. Use platform guides for TikTok, Reels or Shorts while editing and `safe-sheet JOB_ID PLATFORM` on the finished file.
+
+Use `overlay PNG` to register an authorized 1080 × 1920 RGBA image. Attach its hash as `overlay` on the clip. A second `brandOverlay` can carry a separate logo. Verify each asset visually and [declare its role](campaigns.md#campaigns-and-batch-review). Custom compositions imported as flattened videos keep their baked artwork even after those settings change.
+
+## Caption emphasis
+
+In **Captions → Karaoke**, select up to 12 words from the clip. Suggestions rank title terms, numbers, length and repetitions locally. Review them in context. A selected word appears in capitals while spoken. Choose Still, Keywords or All for a short pulse on selected words or every spoken word. Words under 100 ms skip the pulse. Short windows reveal one or two words using the existing word clock. Phrase-only SRT import preserves the supplied cue boundaries and estimates word starts. Motion travels with visual styles while the keyword list stays with the clip.
+
+Agent edits accept `captionMotion` values `still`, `keys` and `all`, and a `keywords` array of individual words. Matching ignores case and outer punctuation and preserves accents. Only the video and ASS rendering use these effects. SRT text stays unchanged.
+
+### Caption themes and mid-clip graphics
+
+Choose `classic`, `pill`, `punch` or `editorial` in `captionTheme`. Use `classic` for a simple outlined style. Inspect the rendered colors against the brief when matching a title accent. `progressBar` toggles the built-in indicator. A custom animated track in imported footage is part of that recording.
+
+**Mid-clip callouts** accepts up to eight timed cards. Each uses a source timestamp `at`, a duration of 400000–6000000 µs, text up to 48 characters and optional subtext up to 72. Choose `stat`, `quote` or `alert` and place at `top` or `middle`. Check for collisions with subtitles, faces and persistent campaign graphics after rearranging segments.
+
+## Editorial zoom
+
+In the karaoke word panel, **Add zooms** creates editable 6% pushes on selected words. Each starts 420 ms early, peaks as the word is spoken and ends before a hard cut, freeze or clip end. Automatic starts stay four seconds apart and avoid existing pushes. Inspect each result in Framing. Zooms are independent source-time anchors after creation. Changing a keyword does not retime existing edits.
+
+In **Framing**, use **Zoom here** at a phrase or **Suggest** to try an emphasis based on pauses, questions and contrasts in the transcript. Check faces and gestures at peak magnification. A mint mark on the timeline shows each active interval. Click its timestamp to check the peak. Adjust boost and duration, or remove it with the trash button.
+
+For agents, set up to 12 sorted `zoomBeats` entries per clip. Each takes an absolute source time `at`, a `duration` of 500000 to 5000000 microseconds and an `amount` of 1 to 15 percentage points above base zoom. Effective zoom is capped at 130%. The ramp returns to base before another beat, a hard shot change, a held image or the clip end. Beats outside the selection or with less than half a second available stay inactive. `review` returns active spans and a possible next beat. Check a suggestion in context before saving it.
+
+## Images and B-roll
+
+In **Images and B-roll**, choose a local JPG, PNG, MP4 or WebM up to 100 MiB. Studio stores a silent, center-cropped-at-playback MP4 of up to the first eight seconds. Adjust the media offset and visible duration, move the main playhead and click **Insert here**. Up to six non-overlapping inserts can cover the picture while narration, captions, titles and campaign artwork continue. Remove and reinsert to move an edit. Trims and reordered spoken openings preserve source offsets. The original file stays untouched.
+
+For agent use, POST a multipart `media` file to `/api/cutaways`. Save its returned content hash in a clip's ordered `inserts` list. Each entry has `asset`, absolute source time `at`, insert `offset` and `duration` in microseconds. Keep offset plus duration within the returned length. The private normalized files in `.framecook/cutaways` may be referenced by old revisions. Keep them with the project's other media.
+
+## Voice and keyword sounds
+
+Voice presets apply to the source mix before music and added effects. Use `voice: "off"` for the original level, `clean` for filtered, compressed and normalized speech or `punch` for stronger compression and presence. Existing background sounds on the recording are processed too. Listen for pumping and run `audit` after export.
+
+Hook, keyword and directed sounds support `tap`, `air`, `whoosh`, `riser`, `hit`, `pop` and `ding`. Check the lead-in for a sweep or riser and the tail of a bell at a cut.
+
+Choose a sound after selecting a karaoke keyword. Auto uses a short air sweep centered on a word during a zoom and a tap at other onsets. Use the time buttons to cue playback 600 ms ahead. The source recording and opening sound stay independent. Set `wordSound` to `auto`, a sound listed above or `off` (default) and `wordLevel` to a peak between −36 and −18 dBFS (default −29). The automatic keyword scheduler adds accents up to a total of 12 events, at least 2.5 s apart and 900 ms from a hook sound. Switching away from karaoke silences keyword accents. Sounds on directed steps are independent.
+
+## Background music
+
+In **Clip settings → Background music**, expand **Import music**, choose a mood and select an audio file. Select it in the track list. **Music off** keeps your mix for comparison. Adjust gain, attenuation, fades and loop bounds while playing. Source view and mute silence the background track. Save to include the mix in the next export.
+
+Use `npm run --silent fc -- music FILE focus` to import authorized audio, and `npm run --silent fc -- music` to list the private library. Choose `neutral`, `calm`, `focus` or `energy`. The service decodes WAV, MP3, M4A, AAC, Ogg, WebM or FLAC into stereo WAV, keyed by content. The first import supplies the name and mood. Input limits are 100 MiB and 0.5 to 300 seconds. Music is off by default.
+
+A clip can store a `music` object with `track` (library ID), `enabled`, `start` and `end` (loop bounds in track microseconds), `gain` (-48 to 0 dB), `duck` (0 to 24 dB of extra attenuation), and `fadeIn` and `fadeOut` (0 to 10000000 microseconds). Clips with music can run up to five minutes.
+
+Mixes are trimmed or padded with silence to the cut length, including clips with just an opening sound. With voice processing off, the original mix keeps its level until peak limiting. Ducking follows transcript timing, merging brief gaps. Without a transcript it estimates activity from source level, so noise or existing music can also trigger attenuation. Review the final MP4 for intelligibility and peaks.
+
+## Opening titles
+
+### Reusable visual styles
+
+Open **My styles** above Captions. Podcast pairs a two-beat underline with two-word captions. Gaming pairs a short Impact title with one word at a time. Editorial uses line reveals and white captions. Finance, Sports and Comedy round out the six built-in looks. They can change caption theme, progress bar, voice treatment and effects. Check the style and Full edit switches before applying a batch. Choose **Apply to clip** or confirm **To batch** to change every clip in the open project. **Undo style** restores the previous settings until the next clip edit or project save.
+
+Enable **Full edit** to also apply the opening sound, keyword accents and automatic zooms. Review the proposed words, active zoom count and scheduled sound effects for the current clip. Podcast uses two-word captions and 5% pushes. Gaming uses single-word reveals and 10% pushes. Editorial uses white captions, subtle 3% pushes and no added effects.
+
+Existing keyword selections and zooms take precedence. Branded clips with a caption band retain their caption height in Full edit mode. Each batch item uses its own transcript and avoids adding zooms over inserts. Keep footage and music decisions specific to each clip.
+
+New named presets also remember the keyword count, first zoom strength and sound settings. These only apply in Full edit mode. Legacy presets remain visual-only.
+
+Name the current clip's look to reuse it across projects in this browser. The library uses local storage on the Studio origin. Clearing site data removes these presets. Applied settings travel with the saved project. Looks set title design, timing, position and subtitle appearance. Visual mode keeps the wording, camera, caption band, branding, audio settings, publication draft and keyword selection of each clip. Hidden titles and captions stay hidden. Check the framing after changing position or the number of visible words.
+
+### Animated hooks
+
+For independent word reveals and custom colors, install the [optional Remotion renderer](../motion/README.md) and review its license. Run `npm run motion:setup` from the checkout after installing the main packages. The lightweight title path remains the default. Preview and export use the same 30 fps title clock.
+
+In Studio, open **Hook → Remotion** and choose Marker for a hand-drawn underline, Impact for bold angled lettering or Editorial for line reveals. Choose the emphasis word, accent, caption matching and entrance speed. Use the frame controls to inspect an entrance or replay the opening with sound. Two beats splits the animation at a line break. Choose Basic to return to the lightweight renderer. The export queue indicates when it reuses a cached animation.
+
+On a clip, set `graphics` to an object such as `{"template":"marker","color":"#ffd364","pace":1,"matchCaptions":true,"focus":1}`. Choose `marker`, `impact` or `editorial`. The optional focus is a zero-based word index across the full title. Each phrase without the specified word emphasizes its last word. Pace accepts 0.6–1.6 and controls entrance speed within the existing title duration. Matching uses the accent for gold subtitles or active karaoke words. Omit `graphics` for the original renderer.
+
+### Basic controls
+
+Under **Clip settings → Hook**, choose a style, adjust duration and top inset, then click **Replay opening** to try the first five seconds (or the full clip if shorter). Switch styles to return to the first frame. Save the preferred version before exporting. The caption preset stays independent.
+
+Set a clip's `hook` text and optional `hookStyle` via `edit`. Choose `classic` (the default), `card` (dark type on gold), `split` (two successive phrases) or `off` (keep the draft hidden). Insert a line break in a split title to choose the transition. Otherwise FrameCook picks a word boundary near the middle. A single word stays on screen for the full interval.
+
+`hookDuration` is in microseconds, from 500000 through 5000000, default 3000000. A shorter clip limits the visible duration. `hookTop` sets the inset from the top as a percentage from 3 through 40. Omit it for automatic placement. The `openingTitle` field in `review` lists the visible phrases and their clip-relative times. Title styles leave speech and clip boundaries unchanged.
+
+Use **Text entrance** to animate each phrase independently. The optional `hookMotion` is `still` (default), `fade`, `rise` or `pop`. The effect runs for up to 210 ms and at most one third of each phrase. Scrubbing, pausing and replaying use the clip clock.
+
+**Hook sound** optionally adds one synthesized accent. Most effects start 40 ms after the last title phrase appears. A riser starts up to 400 ms before it. Hidden or empty titles stay silent. Use **Replay opening** with sound enabled. Set `hookSound` to `off` (default) or a [supported sound](#voice-and-keyword-sounds), with optional `hookLevel` from -36 to -18 dBFS peak (default -27). Level controls the effect alone. Check the final mix on headphones.
+
+## Segments and spoken openings
+
+For non-linear edits keep `start` and `end` equal to the outer source bounds. The sum of retained lengths gives playback duration. For example, play seconds 8–10 before seconds 2–6 by setting `start` to 2000000, `end` to 10000000 and `segments` to `[{"start":8000000,"end":10000000},{"start":2000000,"end":6000000}]`. At output second 1 the source is at second 9. At output second 2 it jumps back to source second 2. Seconds 6–8 remain unused.
+
+`tighten ID INDEX` proposes removals using measured silence and cue boundaries. Default pause threshold is 650 ms with 140 ms of padding. Audition every join, especially interruptions, breaths and meaningful pauses. Save selected ranges through Studio or an explicit edit. Use the original continuous recording for `lead` and check the outer source span before analysis. [Timing details](editorial-direction.md#timing-and-safeguards) cover direction marks across cuts.
+
+In **Clip settings → Trim**, use **Split here** or **Add segment** to build a non-linear clip directly in Studio without creating a separate copy. Review, scouting exclusions and batch validation compare only retained footage. Segments are ordered non-overlapping source ranges (`segments: [{"start": ..., "end": ...}]`, up to 12 per clip, at least 200 ms each, 500 ms total).
+
+Reorder segments with the arrows to move a teaser or payoff to the start, remove filler ranges, and click **Play join** to audition each transition. Studio preview, subtitles, karaoke highlights, music ducking, accents and FFmpeg export all map source intervals onto the same output clock.
+
+In **Hook → Spoken opening**, select the first and last transcript phrases to move. **Create version B** saves the current edit and creates a separate local project with an editable H.264/AAC source at 30 fps. The order becomes selected speech, preceding material, then the rest of the clip. The selected audio only plays once. The title starts hidden, with the draft retained. Review both joins, subtitle timing and any change in meaning before export. The copy requires additional disk space and a transcode. Prefer creating alternatives from the original project to avoid repeated encoding.
+
+For a saved clip with audio up to 120 seconds long, use `npm run --silent fc -- lead ID VERSION INDEX FIRST_US LAST_US`. Both times are absolute **starts** of complete cues, inclusive. Use the same start twice for one cue. Select 0.3 to 10 seconds and leave at least 0.3 seconds on both sides, including room for a short breath. The result records the source project, revision, clip index and ordered intervals in `origin`. All subsequent edits use the new clip clock.
+
+## Transcribe long recordings in blocks
+
+For short recordings import timed text directly. For Spanish word checks install the optional helper with `bash speech/install.sh` using uv, curl and FFmpeg. Then run `npm run --silent fc -- align ID 0` on a clip spanning up to 120 seconds. Vosk compares the transcript with local audio. A null `heard` leaves a word unconfirmed. Apply reviewed starts explicitly, preserve the original words and set `timingSource` to `aligned` or `manual` as appropriate. Alignment assumes a transcript exists.
+
+```sh
+npm run --silent fc -- audio ID
+# Save block-001.srt, block-002.srt, etc. beside the corresponding MP3s.
+npm run --silent fc -- stitch ID DIRECTORY
+npm run --silent fc -- captions ID DIRECTORY/joined.srt
+```
+
+Use the directory returned by `audio`. It contains a manifest and mono MP3 files up to 29 minutes and 50 seconds long with five seconds of shared audio. Transcribe them manually with a service such as TurboScribe or an offline tool. FrameCook does not upload them.
+
+`stitch` expects every SRT and writes a new file without changing the project. It reconciles matching phrases in the overlap. Review the reported join times for split or repeated sentences before importing. A pre-existing `joined.srt` must be moved aside before another run.

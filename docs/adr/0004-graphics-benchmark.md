@@ -1,6 +1,6 @@
 # 4. Keep animated graphics optional
 
-Status: experiment completed, integration deferred
+> Historical benchmark. The optional [motion package](../../motion/README.md) now renders a 1080 × 320 title strip and caches it by bundle and plan. The geometry and measurements below belong to the earlier experiment. Basic titles remain available.
 
 ## Scope
 

@@ -1,5 +1,7 @@
 # 0002 · Assist framing and review on the host
 
+> Current extension. The optional scanner measures lower-face motion. With two well-separated faces, [analysis](../../src/analysis.ts) may propose speaker changes or a split composition. Verify against audio. Use [the editing guide](../editing.md) for current controls.
+
 Extends the first version's manual framing and editorial workflow.
 
 ## Analysis

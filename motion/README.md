@@ -15,3 +15,7 @@ Only the opening text, styling and frame boundaries enter the browser. Studio dr
 Cached strips in `.framecook/graphics/` contain private title text. Their key includes the compiled bundle and the visual plan. Changes to the camera, top margin or audio reuse the animation. Stop Studio before clearing this folder. Strips regenerate on the next export.
 
 If the renderer or local browser is unavailable, the preview remains editable. Switch to Basic and save for a lightweight export. A failed Remotion render is reported separately so a different title cannot accidentally pass review.
+
+## Checking an installation
+
+From the checkout root, `npm run --silent fc -- status` reports `capabilities.motion` for the running service. It checks bundle, dependency and browser availability. Run `npm run motion:check` for an actual synthetic render. If the service uses a different environment from your terminal, verify its executable path separately. The shared [graphics plan](../src/graphics.ts) and the [server wrapper](../src/server/graphics.ts) define timing and cache behavior. See [Studio controls](../docs/editing.md#animated-hooks) and the [prototype benchmark](../docs/adr/0004-graphics-benchmark.md).

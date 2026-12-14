@@ -1,0 +1,102 @@
+# FrameCook CLI
+
+[Getting started](../README.md) · [Campaign workflow](campaigns.md) · [Editorial plans](editorial-direction.md)
+
+Run `npm run --silent fc --` for the installed command list. Prefix every command below with `npm run --silent fc --`. Use a running Studio and the same checkout, `PORT` and `FRAMECOOK_HOME`. Some commands fetch metadata over HTTP and read local media directly. `overlay` registers a file directly in that library.
+
+- Replace `ID` with a project UUID and `JOB_ID` with a render UUID. A clip is identified by project, revision and zero-based index. `VERSION` is the project revision. Always read it again after a write.
+- Times in plans are integer microseconds. A segment includes its start and excludes its end. CLI exceptions are named in the tables. Quoted strings containing spaces need shell quoting.
+- `PLAN` accepts a JSON file path or `-` for JSON on stdin. Brackets mark optional arguments. Results are JSON on stdout. Errors go to stderr with a nonzero exit code. Keep results, plans and transcripts private.
+
+## Inspect and plan
+
+These commands leave project revisions unchanged. Media inspection can use CPU and write local previews.
+
+| Command | Result |
+| --- | --- |
+| `status` | Capabilities, active jobs, recent renders, project counts and pending decisions. Contains names, excludes transcript text. |
+| `projects` | Local project list and current revisions. |
+| `jobs` | Queue and render history with IDs, status and available metrics. |
+| `profiles` | Saved campaign snapshots by name. Verify their dates against the live brief. |
+| `get ID [VERSION]` | Complete project including cues for the current or requested revision. |
+| `context ID [FIRST_CUE [COUNT]]` | Rows of absolute cue index, start, end and text. With a start only, reads up to 200 cues. With neither argument, reads the entire track. |
+| `scout ID [LIMIT [FOCUS]] [--multimodal]` | Up to 20 proposals, default 8. Omit the topic for uncaptioned action. Use `scout ID 8 "objection"` for a text query. |
+| `brief ID INDEX` | Edit and nearby transcript context for direction. This reads the project snapshot. Look up external rules separately. |
+| `review ID INDEX` | Latest cut, editorial marks, timing, overlaps, campaign checks, post checks and platform drafts. |
+| `analyze ID INDEX` | Optional Python shot, face and pause analysis. Outer source span must be 0.5–120 s. |
+| `align ID INDEX` | Optional local Spanish word alignment. Outer source span up to 120 s. Check null acoustic matches. |
+| `frames ID INDEX [COUNT]` | Write source samples and a contact sheet under `cache/frames`. Default 6 frames, clamped to 2–12. |
+| `tighten ID INDEX [MIN_PAUSE_MS]` | Proposed cuts only. Threshold 300–5000 ms, default 650. Each source segment can span up to 300 s. |
+| `post ID INDEX [tiktok\|reels\|shorts]` | Base and tailored copy or one platform's draft and warnings. |
+
+## Import, edit and generate
+
+| Command | Effect |
+| --- | --- |
+| `import FILE` | Copy one local source into a new project. |
+| `captions ID FILE [OFFSET_SECONDS]` | Replace the transcript. Positive seconds move subtitles later. |
+| `audio ID` | Write private MP3 blocks and a manifest in a new directory. |
+| `stitch ID DIRECTORY` | Read the manifest and each matching SRT, then create `joined.srt`. Import it separately. |
+| `music [FILE [MOOD]]` | List tracks, or import authorized audio. Moods are `neutral`, `calm`, `focus` and `energy`. |
+| `overlay PNG` | Store a 1080 × 1920 RGBA PNG by hash. Attach and declare the artwork separately. |
+| `proxy ID` | Build or reuse a lower-resolution editing copy. |
+| `edit ID PLAN` | Update this project with the version read. Replace each supplied array in full. Omitted arrays stay intact. |
+| `produce ID PLAN` | Create an independent draft from [a selection plan](campaigns.md#finding-moments-and-producing-a-draft). Optional framing, zoom and queueing. |
+| `direct ID PLAN` | Create an independent [quote-directed draft](editorial-direction.md). Requires source, version, name and directed clips. No immediate render. |
+| `lead ID VERSION INDEX FIRST_US LAST_US` | Assemble a new source moving complete speech to the front. Both arguments are cue **start** times. See [spoken openings](editing.md#segments-and-spoken-openings). |
+| `hook-lab ID PLAN` | Append variants in one new revision of this project. Optionally enqueue those variants. |
+
+A stale write returns `CONFLICT`. Read the latest project, review intervening changes and reapply the intended change. Blindly bumping a version on an old array can discard work. For example, a patch containing only `{"version":2,"name":"Interview selects"}` renames revision 2 while preserving its clips.
+
+## Hook Lab
+
+Use an existing clip with an active title. Substitute its saved version and index. The example assumes a different opening and no ding in the base.
+
+```json
+{
+  "version": 2,
+  "index": 0,
+  "variants": [
+    { "label": "Question", "hook": "Which step took the longest?" },
+    { "label": "Sound", "hookSound": "ding" }
+  ],
+  "render": false
+}
+```
+
+The service compares each of 1–5 variants to the base independently. It accepts `label`, `hook`, `hookStyle`, `hookMotion`, `hookSound` and a `teaser` source interval with `start` and `end`. Moving a teaser removes duplicated footage. Check joins and quote marks again. The project limit is 100 clips.
+
+`IDENTICAL_VARIANT`, `MULTIPLE_VARIABLES` and `INACTIVE_HOOK` reject the request before saving. A label alone changes no render category. Related title settings share one category, so keep one setting different for a controlled test. The response contains `project`, `createdIndices`, `diffs` and `jobs`.
+
+## Render, review and measure
+
+| Command | Effect |
+| --- | --- |
+| `render ID VERSION INDEX` | Queue a saved clip. Record the returned job ID. |
+| `batch ID` | Inspect flags, matching renders and decisions for the current revision. |
+| `batch ID VERSION 0,2` | Queue the selected indices together. Replace the example list with your own. |
+| `resume [ID]` | Requeue eligible failed jobs. Omitting ID affects the entire library. Check failures first. |
+| `audit JOB_ID` | Decode a completed export, measure audio and picture, and write `review.jpg`. |
+| `safe-sheet JOB_ID [PLATFORM]` | Write `safe-PLATFORM.jpg` for `tiktok` (default), `reels` or `shorts`. |
+| `deliver ID` | List previous private packages. |
+| `deliver ID VERSION 0,2` | Prepare a private snapshot for the selected matching renders. Review the manifest before sharing. |
+| `outcomes ID [PLAN]` | Read local results, or record one supplied observation. No remote analytics fetch. |
+
+For a finished job, inspect `get ID VERSION` with the job's saved revision. `review ID INDEX` reads the current revision. Keep the rendered revision and current publication copy distinct when a matching MP4 is reused.
+
+An example outcome follows. Replace the fields with observed evidence. Use the actual published version. Only record a campaign decision from a known source. Leave unknown metrics null or absent.
+
+```json
+{
+  "version": 2,
+  "clip": 0,
+  "campaign": "Demo",
+  "platform": "shorts",
+  "publishedDate": "2026-01-01",
+  "approval": "pending",
+  "approvalSource": "manual",
+  "views24h": null
+}
+```
+
+See [the CLI implementation](../src/cli.ts), [outcome schema](../src/outcomes.ts) and [HTTP routes](../src/server/app.ts) for exact behavior.

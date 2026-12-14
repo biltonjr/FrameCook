@@ -1,5 +1,7 @@
 # Opening edits on a local workstation
 
+> The basic opening path remains supported. The [graphics benchmark](0004-graphics-benchmark.md) led to an [optional Remotion integration](../../motion/README.md). Ordered segments now also support spoken teasers without transcoding a separate source.
+
 ## Decision
 
 Keep title motion, framing and sound on the current renderer. Use the browser for interactive preview, libass for the opening text and FFmpeg for picture and sound. Keep existing revisions static and silent unless the editor selects an effect.
