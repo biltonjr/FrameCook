@@ -7,6 +7,9 @@ import { cutKey } from './batch.ts'
 import { render } from './media.ts'
 import { edit, patch, validate, type Store } from './store.ts'
 
+// Legacy renders omit timed zooms from the upper split pane.
+export const renderVersion = 2
+
 const request = z.object({
   version: patch.shape.version,
   index: z.number().int().min(0).max(99),
@@ -32,8 +35,13 @@ export function previews(root: string, store: Store) {
     if (project.version !== version) throw Error('CONFLICT')
     const draft = validate({ ...project, clips: [clip], cues })
     const cut = cutKey(draft, 0)
+    const needsSplitZoom =
+      (clip.layout === 'split' || clip.shots?.some((s) => s.layout === 'split')) &&
+      (clip.zoomBeats?.length || clip.direction?.steps.some((s) => s.zoom && !s.disabled))
+    const requiredVersion = needsSplitZoom ? renderVersion : 1
     for (const job of store.jobs()) {
       if (job.project !== id || job.index !== index || job.status !== 'done') continue
+      if ((job.renderVersion ?? 1) < requiredVersion) continue
       const saved = store.read(id, job.version)
       if (cutKey(saved, index) !== cut) continue
       // Direction steps can also refer to cue indices outside the retained spans.
@@ -42,7 +50,7 @@ export function previews(root: string, store: Store) {
         return '/api/jobs/' + job.id + '/clip.mp4'
     }
     const key = createHash('sha256')
-      .update(JSON.stringify([id, cut, clip.direction && cues]))
+      .update(JSON.stringify([id, cut, clip.direction && cues, requiredVersion]))
       .digest('hex')
     const url = '/api/previews/' + key
     if (existsSync(path(key))) return url

@@ -41,7 +41,7 @@ Choose `classic`, `pill`, `highlight`, `punch` or `editorial` in `captionTheme`,
 
 ## Editorial zoom
 
-In split layout, timed zoom beats apply to the top pane, including a cropped facecam. The lower pane and divider stay fixed. The static zoom control only affects fill.
+In split layout, timed zoom beats apply to the top pane, including a cropped facecam. The lower pane and divider stay fixed. The static zoom control only affects fill. Final preview skips older exports that predate support for split zooms when the draft uses that feature. Historical exports stay unchanged.
 
 In the karaoke word panel, **Add zooms** creates editable 6% pushes on selected words. Each starts 420 ms early, peaks as the word is spoken and ends before a hard cut, freeze or clip end. Automatic starts stay four seconds apart and avoid existing pushes. Inspect each result in Framing. Zooms are independent source-time anchors after creation. Changing a keyword does not retime existing edits.
 

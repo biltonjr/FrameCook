@@ -19,7 +19,7 @@ import { mkdirSync, statfsSync } from 'node:fs'
 import { rename, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { Store } from './store.ts'
-import { previews } from './preview.ts'
+import { previews, renderVersion } from './preview.ts'
 import { ensureProxy, proxyPath, proxyStatus } from './proxy.ts'
 import { serviceStatus } from './status.ts'
 import { render, probe, waveform, detectEmbeddedText, detectSilences } from './media.ts'
@@ -74,7 +74,7 @@ export function application(home: string, port: number) {
           metrics = m
         },
       )
-      update({ status: 'done', progress: 100, encoder, metrics })
+      update({ status: 'done', progress: 100, encoder, metrics, renderVersion })
     } catch (e) {
       console.error(e)
       const code = e instanceof Error ? e.message : ''

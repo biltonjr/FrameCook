@@ -103,6 +103,7 @@ export interface Job {
   status: 'waiting' | 'running' | 'done' | 'failed'
   progress: number
   error?: string
+  renderVersion?: number
   encoder?: string
   motion?: 'animating' | 'cached' | 'rendered'
   metrics?: {

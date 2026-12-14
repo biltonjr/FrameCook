@@ -2,11 +2,12 @@ import { randomUUID } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { link, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { promisify } from 'node:util'
+import { previews, renderVersion } from '../src/server/preview.ts'
 import { application } from '../src/server/app.ts'
 
 const run = promisify(execFile)
@@ -63,6 +64,8 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
     const file = join(root, 'draft.json')
     const clip = {
       ...p.clips[0],
+      layout: 'split' as const,
+      zoomBeats: [{ at: 0, duration: 800000, amount: 8 }],
       start: 0,
       end: 2500000,
       segments: [
@@ -118,6 +121,20 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
     assert.deepEqual(store.jobs(), [])
     await writeFile(file, JSON.stringify({ ...draft, version: p.version + 1 }))
     await assert.rejects(fc('preview', p.id, '0', file), /CONFLICT/)
+
+    // Reusing a pre-fix export here would silently remove the upper camera move.
+    store.change(id, { version: 1, clips: [clip] })
+    const job = store.enqueue(id, 2, 0)
+    const folder = join(root, 'exports', job.id)
+    await mkdir(folder, { recursive: true })
+    await link(source, join(folder, 'clip.mp4'))
+    store.record({ ...job, status: 'done' })
+    const service = previews(root, store)
+    const prepare = () =>
+      service.prepare(id, { version: 2, index: 0, clip, cues: [] }, new AbortController().signal)
+    assert.equal(await prepare(), new URL(preview.url).pathname)
+    store.record({ ...job, status: 'done', renderVersion })
+    assert.equal(await prepare(), '/api/jobs/' + job.id + '/clip.mp4')
   } finally {
     server.close()
     store.db.close()
