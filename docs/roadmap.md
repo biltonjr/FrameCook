@@ -1,5 +1,7 @@
 # FrameCook roadmap
 
+[Editorial handoff for Blocks 4–7](editorial-roadmap.md)
+
 [Architecture](architecture.md) · [Session handoff](handoff.md) · [Campaign workflow](campaigns.md)
 
 This is the current capability map and a proposed development order. Check the installed CLI and source before planning work. The numbers describe the editing workflow.
