@@ -1,47 +1,38 @@
-.callout-card {
+.callout-group {
   position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  transform-origin: center top;
-  width: max-content;
-  max-width: 86.7%;
-  padding: 1.1cqw 1.9cqw;
-  border-radius: 0.4cqw;
-  display: grid;
-  gap: 0.35cqw;
-  text-align: center;
+  inset-inline: 6.667%;
   pointer-events: none;
   z-index: 2;
-  font-family: 'DejaVu Sans', sans-serif;
 }
-.callout-card strong {
-  font-size: 5.9cqw;
-  font-weight: 700;
-  line-height: 1.12;
-  letter-spacing: -0.01em;
+.callout-card {
+  transform-origin: center top;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  font:
+    700 1em/1.164 'DejaVu Sans',
+    sans-serif;
+  color: #fff;
 }
 .callout-card span {
-  font-size: 2.95cqw;
-  font-weight: 700;
-  line-height: 1.18;
+  background: #e03c3b;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding: 1.48cqw;
 }
 .callout-stat {
-  color: #15171c;
+  color: #1c1715;
+}
+.callout-stat span {
+  padding: 1.667cqw;
 }
 .callout-quote {
-  background: #14161be8;
-  color: #fff;
+  margin-inline: 0.74cqw;
   font-family: 'DejaVu Serif', Georgia, serif;
+  line-height: 1.175;
 }
-.callout-quote strong {
-  font-size: 4.4cqw;
-}
-.callout-alert {
-  background: #e03c3b;
-  color: #fff;
-}
-.callout-alert strong {
-  font-size: 5.1cqw;
+.callout-quote span {
+  background: #1b1614e7;
 }
 .callouts-panel summary {
   cursor: pointer;

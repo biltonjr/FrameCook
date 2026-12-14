@@ -3,40 +3,16 @@ import { MessageSquareQuote, Plus, Trash2 } from 'lucide-react'
 import {
   calloutPositions,
   calloutStyles,
-  calloutTopPct,
-  clipCallouts,
   maxCallouts,
   type Callout,
   type CalloutPosition,
   type CalloutStyle,
 } from '../callouts.ts'
-import { captionColor } from '../graphics.ts'
 import type { Edit } from '../model.ts'
 import { sourceToOutput } from '../segments.ts'
 import { clock, SECOND } from '../time.ts'
 import type { Translate } from './timeline.tsx'
 import './callouts.css'
-
-export function CalloutPreview({ clip, outAt }: { clip: Edit; outAt: number }) {
-  const active = clipCallouts(clip).find((c) => outAt >= c.outStart && outAt < c.outEnd)
-  if (!active) return null
-  const accent = captionColor(clip)
-  const ageMs = Math.max(0, (outAt - active.outStart) / 1000)
-  const scale = ageMs < 160 ? 0.86 + 0.14 * (ageMs / 160) : 1
-  return (
-    <div
-      className={'callout-card callout-' + active.style}
-      style={{
-        top: calloutTopPct(active.position) + '%',
-        transform: `translateX(-50%) scale(${scale.toFixed(3)})`,
-        ...(active.style === 'stat' ? { background: accent } : {}),
-      }}
-    >
-      <strong>{active.text}</strong>
-      {active.subtext && <span>{active.subtext}</span>}
-    </div>
-  )
-}
 
 export function CalloutsPanel({
   clip,

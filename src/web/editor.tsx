@@ -1,5 +1,5 @@
 import { SegmentsPanel } from './segments.tsx'
-import { CalloutPreview, CalloutsPanel } from './callouts.tsx'
+import { CalloutsPanel } from './callouts.tsx'
 import { captionThemes, type CaptionTheme } from '../callouts.ts'
 import {
   clipCues,
@@ -11,7 +11,7 @@ import {
 } from '../segments.ts'
 import { Inserts, InsertPreview } from './cutaways.tsx'
 import { Emphasis } from './emphasis.tsx'
-import { wordEffect, wordScale } from '../emphasis.ts'
+import { CalloutPreview, CaptionPreview } from './subtitles.tsx'
 import { StyleLibrary } from './looks.tsx'
 import { GraphicPreview, titleTime } from './graphics.tsx'
 import { captionColor, graphicPlan } from '../graphics.ts'
@@ -350,12 +350,6 @@ export function Editor({
   const cue = p.cues[activeIndex]
   const outAt = sourceToOutput(clip, at) ?? 0
   const outCues = useMemo(() => clipCues(clip, p.cues), [clip, p.cues])
-  const local = outCues.find((c) => c.start <= outAt && c.end > outAt)
-  const highlighted =
-    clip.style === 'karaoke' &&
-    local &&
-    highlights(local, clip.wordWindow).find((s) => s.start <= outAt && s.end > outAt)
-  const effect = highlighted && wordEffect(playback, highlighted)
   const zoom = clip.zoom ?? 100
   const [preset, setPreset] = useState(() => localStorage.getItem('caption-look'))
   const layout = layoutAt(clip, at)
@@ -776,7 +770,7 @@ export function Editor({
                       }}
                     />
                   )}
-                  {safe && (
+                  {safe && !playing && (
                     <div className="safe-guide" aria-hidden="true">
                       <span className="safe-top" style={{ height: safe.top + '%' }} />
                       <span
@@ -812,51 +806,7 @@ export function Editor({
                     </div>
                   )}
                   <CalloutPreview clip={clip} outAt={outAt} />
-                  {clip.style !== 'off' && (highlighted || local?.text) && (
-                    <b
-                      className={
-                        'caption ' + clip.style + ' theme-' + (clip.captionTheme ?? 'classic')
-                      }
-                      style={{
-                        bottom: clip.position + '%',
-                        color: clip.style === 'gold' ? captionColor(clip) : undefined,
-                      }}
-                    >
-                      {highlighted
-                        ? highlighted.words.map((word, i) => (
-                            <span
-                              key={i}
-                              style={{
-                                color: i === highlighted.active ? captionColor(clip) : undefined,
-                              }}
-                              className={highlighted.active === i ? 'gold' : 'white'}
-                            >
-                              {i ? ' ' : ''}
-                              {highlighted.active === i && effect ? (
-                                <span
-                                  style={
-                                    effect.animate
-                                      ? {
-                                          display: 'inline-block',
-                                          transformOrigin: 'center bottom',
-                                          transform:
-                                            'scale(' +
-                                            wordScale(effect, outAt - highlighted.start) +
-                                            ')',
-                                        }
-                                      : undefined
-                                  }
-                                >
-                                  {effect.text}
-                                </span>
-                              ) : (
-                                word
-                              )}
-                            </span>
-                          ))
-                        : local?.text}
-                    </b>
-                  )}
+                  <CaptionPreview clip={playback} cues={outCues} outAt={outAt} />
                 </>
               )}
             </div>

@@ -56,7 +56,24 @@ export function calloutMarginV(position: CalloutPosition) {
   return Math.round(19.2 * calloutTopPct(position))
 }
 
-const calloutMetrics: Record<CalloutStyle, { size: number; pad: number }> = {
+export function captionSize({
+  captionTheme,
+  captionBand,
+}: Pick<Edit, 'captionTheme' | 'captionBand'>) {
+  switch (captionTheme) {
+    case 'punch':
+      return captionBand ? 94 : 82
+    case 'pill':
+      return captionBand ? 76 : 66
+    case 'editorial':
+      return captionBand ? 72 : 64
+    default:
+      return captionBand ? 83 : 71
+  }
+}
+
+export const calloutSubSize = 38
+export const calloutMetrics: Record<CalloutStyle, { size: number; pad: number }> = {
   stat: { size: 76, pad: 36 },
   alert: { size: 66, pad: 32 },
   quote: { size: 56, pad: 32 },
@@ -76,6 +93,6 @@ function textWidthPx(text: string, size: number) {
 export function calloutWidthPx(item: Pick<Callout, 'text' | 'subtext' | 'style'>) {
   const { size, pad } = calloutMetrics[item.style]
   const main = textWidthPx(item.text, size)
-  const sub = item.subtext ? textWidthPx(item.subtext, 38) : 0
+  const sub = item.subtext ? textWidthPx(item.subtext, calloutSubSize) : 0
   return Math.max(main, sub) + pad
 }

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { CaptionPreview, CalloutPreview } from '../src/web/subtitles.tsx'
 import type { Edit } from '../src/model.ts'
 import { renderSpans } from '../src/segments.ts'
 import { pictureFrame } from '../src/web/picture.tsx'
@@ -34,4 +37,31 @@ test('live framing follows render spans through reordered cuts and changing layo
   assert.equal(frame(1e6).layout, 'split')
   assert.equal(frame(1e6).splitX, 80)
   assert.equal(frame(1e6).style.transform, undefined)
+})
+
+test('preview shows simultaneous cards and timed karaoke on the output clock', () => {
+  const clip: Edit = {
+    start: 5e6,
+    end: 7e6,
+    title: 'Demo',
+    hook: '',
+    x: 50,
+    position: 31,
+    style: 'karaoke',
+    captionTheme: 'pill',
+    wordWindow: 1,
+    captionMotion: 'keys',
+    keywords: ['second'],
+    callouts: [
+      { at: 5e6, duration: 1e6, position: 'top', style: 'stat', text: '42', subtext: 'points' },
+      { at: 5.5e6, duration: 1e6, position: 'middle', style: 'alert', text: 'Record' },
+    ],
+  }
+  const cues = [{ start: 0, end: 1e6, text: 'First second', wordStarts: [0, 504000] }]
+  const cards = renderToStaticMarkup(createElement(CalloutPreview, { clip, outAt: 500000 }))
+  assert.match(cards, /42<.*points<.*Record</)
+  const caption = (outAt: number) =>
+    renderToStaticMarkup(createElement(CaptionPreview, { clip, cues, outAt }))
+  assert.match(caption(500000), /theme-pill.*font-size:0.96em.*SECOND/)
+  assert.equal(caption(1e6), '')
 })

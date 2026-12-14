@@ -34,6 +34,8 @@ A segmented clip stores disjoint source ranges in playback order. Outer bounds m
 
 The [live picture](../src/web/picture.tsx) uses the same render spans as FFmpeg for shot changes, framing and zoom. Studio draws the blurred background or second split-screen pane from the displayed video frame, including after a seek. The browser approximates the blur with a CSS filter.
 
+Studio uses the export caption sizes and centisecond timing for [captions and callouts](../src/web/subtitles.tsx). The preview uses local DejaVu fonts when available. Browser font substitution and line wrapping can still differ from libass. Platform guides appear while paused and clear during playback.
+
 Some tools analyze the outer span. In particular, `analyze` and `align` are limited to 120 seconds between the earliest start and latest end. For widely separated shots, analyze shorter contiguous selections. Use the segment editor to move a teaser inside an assembled clip. `lead` plans from continuous source bounds.
 
 ## Storage and recovery

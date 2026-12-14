@@ -664,22 +664,26 @@ video {
   text-align: center;
   pointer-events: none;
   overflow-wrap: anywhere;
-  white-space: pre-line;
+  white-space: normal;
 }
 .preview b {
   font:
-    750 5.65cqw/1.18 'DejaVu Sans',
+    700 5.8cqw/1.164 'DejaVu Sans',
     sans-serif;
   paint-order: stroke fill;
-  -webkit-text-stroke: 0.88cqw #101013;
-  text-shadow: 0.2cqw 0.3cqw 0.25cqw #0009;
+  -webkit-text-stroke: 0.926cqw #101013;
+  text-shadow: 0.185cqw 0.185cqw #0009;
   text-wrap: balance;
   z-index: 2;
 }
 .preview p {
   top: 40%;
 }
-.hook {
+.preview .caption {
+  z-index: 1;
+}
+.preview .hook {
+  inset-inline: 6.02%;
   color: white;
 }
 .mode {
@@ -1103,9 +1107,6 @@ progress {
 .preview.band .picture {
   height: 67.5%;
 }
-.preview.band .caption {
-  font-size: 6.6cqw;
-}
 .opening .replay,
 .opening .auto-top {
   font-size: 12px;
@@ -1189,9 +1190,7 @@ progress {
   top: 0;
   left: 0;
   right: 0;
-  height: 0.52%;
-  min-height: 3px;
-  background: #00000045;
+  height: 0.520833%;
   pointer-events: none;
   z-index: 6;
 }
@@ -1199,45 +1198,31 @@ progress {
   display: block;
   height: 100%;
 }
-.caption.theme-pill {
-  background: #15171ce0;
-  padding: 1cqw 1.6cqw;
-  border-radius: 0.45cqw;
+.caption.theme-pill,
+.caption.theme-editorial {
   -webkit-text-stroke: 0;
   text-shadow: none;
-  width: max-content;
-  max-width: 86.7%;
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
+}
+.theme-pill .caption-line,
+.theme-editorial .caption-line {
+  background: #1c1715df;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding: 1.296cqw;
 }
 .caption.theme-punch {
   font-family: 'DejaVu Sans Condensed', 'DejaVu Sans', sans-serif;
   text-transform: uppercase;
-  font-size: 6.2cqw;
-  letter-spacing: -0.02em;
-  -webkit-text-stroke: 1.1cqw #131010;
-  text-shadow: 0.3cqw 0.4cqw 0.5cqw #000000cc;
-}
-.preview.band .caption.theme-punch {
-  font-size: 7.4cqw;
+  -webkit-text-stroke: 1.48cqw #101013;
+  text-shadow: 0.37cqw 0.37cqw #0008;
 }
 .caption.theme-editorial {
   font-family: 'DejaVu Serif', Georgia, serif;
-  font-size: 5.25cqw;
-  background: #111419cb;
-  padding: 0.8cqw 1.4cqw;
-  border-radius: 0.4cqw;
-  -webkit-text-stroke: 0;
-  text-shadow: none;
-  width: max-content;
-  max-width: 86.7%;
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
+  line-height: 1.175;
 }
-.preview.band .caption.theme-editorial {
-  font-size: 6.2cqw;
+.theme-editorial .caption-line {
+  background: #191411ca;
+  padding: 0.926cqw;
 }
 .caption-theme-row {
   display: grid;

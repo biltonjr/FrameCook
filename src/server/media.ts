@@ -1,5 +1,11 @@
 import { direct } from '../direction.ts'
-import { calloutMarginV, clipCallouts } from '../callouts.ts'
+import {
+  calloutMarginV,
+  calloutMetrics,
+  calloutSubSize,
+  captionSize,
+  clipCallouts,
+} from '../callouts.ts'
 import { insertFilter, verifiedInsert } from './cutaways.ts'
 import { wordEffect } from '../emphasis.ts'
 import { captionColor, fps, graphicPlan, stripInset } from '../graphics.ts'
@@ -99,22 +105,6 @@ export function subtitles(clip: Edit, cues: Cue[]) {
       : theme === 'editorial'
         ? 'DejaVu Serif'
         : 'DejaVu Sans'
-  const capSize =
-    theme === 'punch'
-      ? clip.captionBand
-        ? 94
-        : 82
-      : theme === 'pill'
-        ? clip.captionBand
-          ? 76
-          : 66
-        : theme === 'editorial'
-          ? clip.captionBand
-            ? 72
-            : 64
-          : clip.captionBand
-            ? 83
-            : 71
   const capBorder =
     theme === 'pill'
       ? '&H2015171C,&H2015171C,-1,0,0,0,100,100,0,0,3,14,0'
@@ -135,7 +125,7 @@ export function subtitles(clip: Edit, cues: Cue[]) {
     'Style: Caption,' +
       capFont +
       ',' +
-      capSize +
+      captionSize(clip) +
       ',' +
       ink +
       ',&H00FFFFFF,' +
@@ -151,13 +141,13 @@ export function subtitles(clip: Edit, cues: Cue[]) {
       ',1',
     ...(placedCallouts.length
       ? [
-          'Style: CalloutStat,DejaVu Sans,76,&H0015171C,&H0015171C,&H00' +
+          `Style: CalloutStat,DejaVu Sans,${calloutMetrics.stat.size},&H0015171C,&H0015171C,&H00` +
             accentBgr +
             ',&H00' +
             accentBgr +
             ',-1,0,0,0,100,100,0,0,3,18,0,8,72,72,360,1',
-          'Style: CalloutQuote,DejaVu Serif,56,&H00FFFFFF,&H00FFFFFF,&H1814161B,&H1814161B,-1,0,0,0,100,100,0,0,3,16,0,8,80,80,360,1',
-          'Style: CalloutAlert,DejaVu Sans,66,&H00FFFFFF,&H00FFFFFF,&H003B3CE0,&H003B3CE0,-1,0,0,0,100,100,0,0,3,16,0,8,72,72,360,1',
+          `Style: CalloutQuote,DejaVu Serif,${calloutMetrics.quote.size},&H00FFFFFF,&H00FFFFFF,&H1814161B,&H1814161B,-1,0,0,0,100,100,0,0,3,16,0,8,80,80,360,1`,
+          `Style: CalloutAlert,DejaVu Sans,${calloutMetrics.alert.size},&H00FFFFFF,&H00FFFFFF,&H003B3CE0,&H003B3CE0,-1,0,0,0,100,100,0,0,3,16,0,8,72,72,360,1`,
         ]
       : []),
     '[Events]',
@@ -231,7 +221,7 @@ export function subtitles(clip: Edit, cues: Cue[]) {
           : 'CalloutStat'
     const marginV = calloutMarginV(item.position)
     const body = item.subtext
-      ? plain(item.text) + '\\N{\\fs38}' + plain(item.subtext)
+      ? plain(item.text) + '\\N{\\fs' + calloutSubSize + '}' + plain(item.subtext)
       : plain(item.text)
     lines.push(
       [
