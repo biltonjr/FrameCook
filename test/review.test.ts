@@ -183,3 +183,67 @@ test('review separates video checks from publication copy checks and flags click
   assert.deepEqual(good.timingProvenance, { vtt: 0, aligned: 0, estimated: 1, manual: 0 })
   assert.equal(good.gaps.length, 0)
 })
+
+test('plan projects silent and spoken beats, layers and suppressed effects in cut order', () => {
+  const p: import('../src/model.ts').Project = {
+    id: 'demo',
+    name: 'demo',
+    version: 1,
+    width: 320,
+    height: 180,
+    duration: 6e6,
+    cues: [{ start: 0, end: 1e6, text: 'Done' }],
+    clips: [
+      {
+        ...clip,
+        start: 0,
+        end: 6e6,
+        position: 32,
+        hookDuration: 1e6,
+        segments: [
+          { start: 4e6, end: 6e6 },
+          { start: 0, end: 2e6 },
+        ],
+        direction: {
+          intent: 'Show the score',
+          check: 'Keep digits visible',
+          steps: [
+            {
+              role: 'setup',
+              visual: { at: 4.1e6, description: 'Score changes' },
+              why: 'See the win',
+            },
+            { role: 'payoff', cue: 0, quote: 'Done', why: 'Hear the reaction' },
+          ],
+        },
+        callouts: [
+          { at: 4e6, duration: 1e6, style: 'alert', position: 'top', text: 'Score' },
+          { at: 5e6, duration: 1e6, style: 'alert', position: 'top', text: 'Result' },
+          { at: 0, duration: 1e6, style: 'lower', position: 'bottom', text: 'Speaker' },
+        ],
+        inserts: [
+          { at: 0, asset: 'a'.repeat(64), duration: 1e6, offset: 0 },
+          { at: 4e6, asset: 'b'.repeat(64), duration: 1e6, offset: 0, mode: 'card' },
+        ],
+        zoomBeats: [
+          { at: 0, duration: 1e6, amount: 5 },
+          { at: 5.8e6, duration: 1e6, amount: 4 },
+        ],
+      },
+    ],
+  }
+  const { plan } = review(p, 0)
+  assert.deepEqual(
+    plan.beats.map((b) => [b.sourceUs, b.outputUs]),
+    [
+      [4.1e6, 100000],
+      [0, 2e6],
+    ],
+  )
+  assert.equal(plan.events.find((e) => e.kind === 'zoom')?.outputUs, 2e6)
+  assert.ok(plan.warnings.some((w) => w.code === 'BUSY_FRAME' && w.outputUs === 0))
+  assert.ok(plan.warnings.some((w) => w.code === 'COVERED_ZOOM' && w.outputUs === 2e6))
+  assert.ok(plan.warnings.some((w) => w.code === 'INACTIVE_ZOOM' && w.outputUs === 1.8e6))
+  assert.ok(plan.warnings.some((w) => w.layers.includes('captions') && w.outputUs === 2e6))
+  assert.ok(!plan.warnings.some((w) => w.outputUs === 1e6))
+})

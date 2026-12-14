@@ -1,3 +1,4 @@
+import { editorialPlan } from './editorial.ts'
 import { checks, overlayStatus, postChecks, postManualChecks } from './campaign.ts'
 import { platforms, safeAreaWarnings } from './layout.ts'
 import { tailorClipPosts } from './post.ts'
@@ -89,6 +90,7 @@ export function review(p: Project, index: number) {
   )
   return {
     version: p.version,
+    plan: editorialPlan(clip, marks, track, p.cues),
     editorial: clip.direction
       ? { intent: clip.direction.intent, check: clip.direction.check, marks }
       : undefined,

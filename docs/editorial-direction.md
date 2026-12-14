@@ -57,3 +57,11 @@ For a segmented cut, keep cue numbers and focus timestamps in source time. List 
 | `EFFECT_CONFLICT` | Check karaoke mode, sound spacing, available room before and after the focus, inserts and existing zooms. Remove the conflicting effect if the line works unaided. |
 
 Rebuild a stale plan from the current brief after a version conflict. The initial import checks unresolved marks even when a step is disabled. In an existing draft, muting a step can help audition a change. Always inspect the actual joins after revising it.
+
+## Inspect the output plan
+
+Run `review ID INDEX [PLAN]` before composing a draft. Here PLAN is the single-clip [preview file](cli.md#inspect-and-plan). Read `plan.intent`, `plan.check` and each beat's evidence, reason and requested effects. Check disabled flags and issues first. The service cannot infer missing intent or confirm what happened on screen.
+
+- `segments` maps retained source ranges to playback order, including cuts with no transition. `beats` links a source anchor to its output time. `events` lists resolved titles, callouts, camera changes, holds, inserts and accents. Times are integer microseconds. Event ends are exclusive on the output clock. Instant events use equal start and end times.
+- `POSSIBLE_OVERLAP` estimates intersecting vertical bands. `BUSY_FRAME` prompts inspection when at least three graphic layers share a moment, including visible captions. Check the words, face, HUD and brand artwork by eye. Estimates omit logos, exact glyph bounds and text already present in the recording.
+- `COVERED_ZOOM` flags full-frame B-roll over a zoom. `INACTIVE_ZOOM` flags a retained anchor with no effective zoom span. Move, shorten or remove the competing effect and inspect the new cut.
