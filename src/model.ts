@@ -24,6 +24,8 @@ export interface Edit {
   direction?: import('./direction.ts').Direction
   captionMotion?: (typeof import('./emphasis.ts').captionMotions)[number]
   captionTheme?: import('./callouts.ts').CaptionTheme
+  captionFont?: import('./callouts.ts').CaptionFont
+  keywordColor?: string
   progressBar?: boolean
   callouts?: import('./callouts.ts').Callout[]
   keywords?: string[]

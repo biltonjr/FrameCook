@@ -81,6 +81,8 @@ export function diffVariants(a: Edit, b: Edit) {
         a.wordWindow,
         a.captionMotion,
         a.captionTheme ?? 'classic',
+        a.captionFont ?? 'auto',
+        a.keywordColor,
         a.keywords ?? [],
       ],
       [
@@ -89,6 +91,8 @@ export function diffVariants(a: Edit, b: Edit) {
         b.wordWindow,
         b.captionMotion,
         b.captionTheme ?? 'classic',
+        b.captionFont ?? 'auto',
+        b.keywordColor,
         b.keywords ?? [],
       ],
     )

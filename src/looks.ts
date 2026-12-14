@@ -3,7 +3,7 @@ import type { Cue } from './captions.ts'
 import { hookSounds, hookSoundTimings, voicePresets, wordSoundModes } from './sound.ts'
 import { captionMotions, focused, wordHits, suggestKeys } from './emphasis.ts'
 import { z } from 'zod'
-import { captionThemes } from './callouts.ts'
+import { captionFonts, captionThemes } from './callouts.ts'
 import { designs, defaults } from './graphics.ts'
 import { hookMotions, hookStyles } from './hooks.ts'
 import type { Edit } from './model.ts'
@@ -11,6 +11,11 @@ import type { Edit } from './model.ts'
 export const visualFields = {
   captionMotion: z.enum(captionMotions).optional(),
   captionTheme: z.enum(captionThemes).optional(),
+  captionFont: z.enum(captionFonts).optional(),
+  keywordColor: z
+    .string()
+    .regex(/^#[a-f0-9]{6}$/i)
+    .optional(),
   progressBar: z.boolean().optional(),
   graphics: z
     .object({
@@ -208,6 +213,8 @@ export function applyLook(clip: Edit, look: Look): Edit {
     position,
     wordWindow,
     captionTheme,
+    captionFont,
+    keywordColor,
     progressBar,
   } = look
   const hidden = clip.hookStyle === 'off'
@@ -215,6 +222,8 @@ export function applyLook(clip: Edit, look: Look): Edit {
     ...clip,
     captionMotion: look.captionMotion,
     captionTheme,
+    captionFont,
+    keywordColor,
     progressBar,
     graphics: graphics && {
       ...graphics,

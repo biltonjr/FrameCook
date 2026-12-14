@@ -47,6 +47,31 @@ test('subtitles render all four caption themes and escape mid-clip callouts acro
     ),
   )
 
+  const modernKw = subtitles(
+    {
+      ...base,
+      captionTheme: 'highlight',
+      captionFont: 'modern',
+      keywords: ['primero'],
+      keywordColor: '#ff4d4d',
+      wordWindow: 4,
+    },
+    [{ start: 0, end: 1.5e6, text: 'Prueba primero hoy', wordStarts: [0, 500000, 1000000] }],
+  )
+  assert(modernKw.includes('Style: Caption,Open Sans,74,'))
+  assert(modernKw.includes('Style: CaptionBox,Open Sans,74,'))
+  assert(modernKw.includes('{\\1c&H1A1410&\\3c&H4D4DFF&\\4c&H4D4DFF&}PRIMERO'))
+  const deepRed = subtitles(
+    { ...base, captionTheme: 'highlight', keywords: ['primero'], keywordColor: '#b91c1c' },
+    [{ start: 0, end: 1.5e6, text: 'Prueba primero hoy', wordStarts: [0, 500000, 1000000] }],
+  )
+  assert(deepRed.includes('{\\1c&HFFFFFF&\\3c&H1C1CB9&\\4c&H1C1CB9&}PRIMERO'))
+  assert.equal(
+    edit.safeParse({ ...base, captionFont: 'modern', keywordColor: '#ff4d4d' }).success,
+    true,
+  )
+  assert.equal(edit.safeParse({ ...base, keywordColor: 'red' }).success, false)
+
   // Project a callout through reordered segments and escape ASS braces safely.
   const reordered: Edit = {
     ...base,

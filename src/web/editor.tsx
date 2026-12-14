@@ -1,6 +1,6 @@
 import { SegmentsPanel } from './segments.tsx'
 import { CalloutsPanel } from './callouts.tsx'
-import { captionThemes, type CaptionTheme } from '../callouts.ts'
+import { captionFonts, captionThemes, type CaptionFont, type CaptionTheme } from '../callouts.ts'
 import {
   clipCues,
   clipSegments,
@@ -1313,33 +1313,95 @@ export function Editor({
               ))}
             </div>
             {clip.style !== 'off' && (
-              <div className="caption-theme-row">
-                <small>{t('Estilo visual', 'Caption theme')}</small>
-                <div
-                  className="choices theme-choices"
-                  role="group"
-                  aria-label={t('Estilo visual', 'Caption theme')}
-                >
-                  {captionThemes.map((th: CaptionTheme) => (
-                    <button
-                      key={th}
-                      className={(clip.captionTheme ?? 'classic') === th ? 'chosen' : ''}
-                      aria-pressed={(clip.captionTheme ?? 'classic') === th}
-                      onClick={() => change({ captionTheme: th === 'classic' ? undefined : th })}
-                    >
-                      {th === 'classic'
-                        ? t('Clásico', 'Classic')
-                        : th === 'pill'
-                          ? t('Píldora', 'Pill')
-                          : th === 'highlight'
-                            ? t('Resaltado', 'Highlight')
-                            : th === 'punch'
-                              ? t('Impacto', 'Punch')
-                              : 'Editorial'}
-                    </button>
-                  ))}
+              <>
+                <div className="caption-theme-row">
+                  <small>{t('Estilo visual', 'Caption theme')}</small>
+                  <div
+                    className="choices theme-choices"
+                    role="group"
+                    aria-label={t('Estilo visual', 'Caption theme')}
+                  >
+                    {captionThemes.map((th: CaptionTheme) => (
+                      <button
+                        key={th}
+                        className={(clip.captionTheme ?? 'classic') === th ? 'chosen' : ''}
+                        aria-pressed={(clip.captionTheme ?? 'classic') === th}
+                        onClick={() => change({ captionTheme: th === 'classic' ? undefined : th })}
+                      >
+                        {th === 'classic'
+                          ? t('Clásico', 'Classic')
+                          : th === 'pill'
+                            ? t('Píldora', 'Pill')
+                            : th === 'highlight'
+                              ? t('Resaltado', 'Highlight')
+                              : th === 'punch'
+                                ? t('Impacto', 'Punch')
+                                : 'Editorial'}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+                <div className="caption-theme-row">
+                  <small>{t('Tipografía', 'Font')}</small>
+                  <div
+                    className="choices theme-choices"
+                    role="group"
+                    aria-label={t('Tipografía', 'Font')}
+                  >
+                    {captionFonts.map((f: CaptionFont) => (
+                      <button
+                        key={f}
+                        className={(clip.captionFont ?? 'auto') === f ? 'chosen' : ''}
+                        aria-pressed={(clip.captionFont ?? 'auto') === f}
+                        onClick={() => change({ captionFont: f === 'auto' ? undefined : f })}
+                      >
+                        {f === 'auto'
+                          ? 'Auto'
+                          : f === 'modern'
+                            ? t('Moderna', 'Modern')
+                            : f === 'bold'
+                              ? t('Condensada', 'Condensed')
+                              : f === 'serif'
+                                ? 'Serif'
+                                : 'Mono'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {clip.style === 'karaoke' && (
+                  <div className="caption-theme-row">
+                    <small>{t('Color de palabras clave', 'Keyword color')}</small>
+                    <div
+                      className="swatches kw-swatches"
+                      role="group"
+                      aria-label={t('Color de palabras clave', 'Keyword color')}
+                    >
+                      <button
+                        className={'kw-auto' + (!clip.keywordColor ? ' chosen' : '')}
+                        aria-pressed={!clip.keywordColor}
+                        onClick={() => change({ keywordColor: undefined })}
+                      >
+                        Auto
+                      </button>
+                      {['#ff4d4d', '#4ade80', '#38bdf8', '#c084fc'].map((color) => (
+                        <button
+                          key={color}
+                          style={{ backgroundColor: color }}
+                          aria-label={color}
+                          aria-pressed={clip.keywordColor === color}
+                          onClick={() => change({ keywordColor: color })}
+                        />
+                      ))}
+                      <input
+                        type="color"
+                        aria-label={t('Color clave personalizado', 'Custom keyword color')}
+                        value={clip.keywordColor ?? '#ff4d4d'}
+                        onChange={(e) => change({ keywordColor: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                )}
+              </>
             )}
             <label className="progress-toggle">
               <input

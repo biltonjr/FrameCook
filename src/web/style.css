@@ -1275,6 +1275,23 @@ progress {
   flex: 1 0 calc(25% - 6px);
   min-width: 58px;
 }
+.kw-swatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kw-swatches .kw-auto {
+  width: auto;
+  height: auto;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  border: 1px solid var(--line);
+}
+.kw-swatches .kw-auto.chosen {
+  border-color: var(--mint);
+  color: var(--mint);
+}
 .progress-toggle {
   display: flex;
   align-items: center;

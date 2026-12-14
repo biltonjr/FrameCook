@@ -3,6 +3,7 @@ import {
   calloutMetrics,
   calloutPositions,
   calloutSubSize,
+  captionFontSpec,
   captionSize,
   clipCallouts,
 } from '../callouts.ts'
@@ -27,8 +28,8 @@ export function CaptionPreview({ clip, cues, outAt }: Props & { cues: Cue[] }) {
   const cue = cues.find(visible)
   if (!cue?.text.trim()) return null
   const theme = clip.captionTheme ?? 'classic'
+  const font = captionFontSpec(clip.captionFont, theme)
   const accent = captionColor(clip)
-  const boxInk = theme === 'highlight' ? readableOn(accent) : undefined
   const span = clip.style === 'karaoke' ? highlights(cue, clip.wordWindow).find(visible) : undefined
   const effect = span && wordEffect(clip, span)
   return (
@@ -36,7 +37,8 @@ export function CaptionPreview({ clip, cues, outAt }: Props & { cues: Cue[] }) {
       className={'caption ' + clip.style + ' theme-' + theme}
       style={{
         bottom: Math.round(clip.position * 19.2) / 19.2 + '%',
-        fontSize: fontSize(captionSize(clip), theme === 'editorial'),
+        fontSize: fontSize(captionSize(clip), font.serif),
+        fontFamily: font.css,
         color: clip.style === 'gold' ? accent : '#fff',
       }}
     >
@@ -44,6 +46,7 @@ export function CaptionPreview({ clip, cues, outAt }: Props & { cues: Cue[] }) {
         {span && effect
           ? span.words.map((word, i) => {
               const active = i === span.active
+              const wordAccent = effect.marked && clip.keywordColor ? clip.keywordColor : accent
               return (
                 <span key={i} className={active ? 'gold' : 'white'}>
                   {i ? ' ' : ''}
@@ -51,8 +54,8 @@ export function CaptionPreview({ clip, cues, outAt }: Props & { cues: Cue[] }) {
                     <span
                       className={theme === 'highlight' ? 'active-pill' : undefined}
                       style={{
-                        color: theme === 'highlight' ? boxInk : accent,
-                        background: theme === 'highlight' ? accent : undefined,
+                        color: theme === 'highlight' ? readableOn(wordAccent) : wordAccent,
+                        background: theme === 'highlight' ? wordAccent : undefined,
                         fontSize: effect.animate
                           ? wordScale(effect, outAt - centisecond(span.start)) + 'em'
                           : undefined,

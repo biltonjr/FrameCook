@@ -5,6 +5,56 @@ import { clipDuration, sourceToOutput } from './segments.ts'
 export const captionThemes = ['classic', 'pill', 'highlight', 'punch', 'editorial'] as const
 export type CaptionTheme = (typeof captionThemes)[number]
 
+export const captionFonts = ['auto', 'modern', 'bold', 'serif', 'mono'] as const
+export type CaptionFont = (typeof captionFonts)[number]
+
+export function captionFontSpec(font: CaptionFont | undefined, theme: CaptionTheme) {
+  switch (font) {
+    case 'modern':
+      return {
+        ass: 'Open Sans',
+        css: "'Open Sans', 'Manrope Variable', 'DejaVu Sans', sans-serif",
+        serif: false,
+      }
+    case 'bold':
+      return {
+        ass: 'Open Sans Condensed',
+        css: "'Open Sans Condensed', 'DejaVu Sans Condensed', 'DejaVu Sans', sans-serif",
+        serif: false,
+      }
+    case 'serif':
+      return {
+        ass: 'Noto Serif',
+        css: "'Noto Serif', 'DejaVu Serif', Georgia, serif",
+        serif: true,
+      }
+    case 'mono':
+      return {
+        ass: 'DejaVu Sans Mono',
+        css: "'IBM Plex Mono', 'DejaVu Sans Mono', monospace",
+        serif: false,
+      }
+    default:
+      if (theme === 'punch')
+        return {
+          ass: 'DejaVu Sans Condensed',
+          css: "'DejaVu Sans Condensed', 'DejaVu Sans', sans-serif",
+          serif: false,
+        }
+      if (theme === 'editorial')
+        return {
+          ass: 'DejaVu Serif',
+          css: "'DejaVu Serif', Georgia, serif",
+          serif: true,
+        }
+      return {
+        ass: 'DejaVu Sans',
+        css: "'DejaVu Sans', sans-serif",
+        serif: false,
+      }
+  }
+}
+
 export const calloutStyles = ['stat', 'quote', 'alert'] as const
 export type CalloutStyle = (typeof calloutStyles)[number]
 

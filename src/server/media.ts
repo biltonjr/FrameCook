@@ -3,6 +3,7 @@ import {
   calloutMarginV,
   calloutMetrics,
   calloutSubSize,
+  captionFontSpec,
   captionSize,
   clipCallouts,
 } from '../callouts.ts'
@@ -30,9 +31,9 @@ import { hookMotion, hookSpans, hookTop } from '../hooks.ts'
 import { createHash } from 'node:crypto'
 import { spawn, execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { open, mkdir, writeFile, rename, rm, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { highlights, srt, type Cue } from '../captions.ts'
 import { clock, SECOND } from '../time.ts'
@@ -96,23 +97,20 @@ function hookTags(clip: Edit, span: { start: number; end: number }) {
   return ''
 }
 
+function bgr(hex: string) {
+  return (hex.slice(5) + hex.slice(3, 5) + hex.slice(1, 3)).toUpperCase()
+}
+
 export function subtitles(clip: Edit, cues: Cue[]) {
   const rgb = captionColor(clip)
-  const accentBgr = (rgb.slice(5) + rgb.slice(3, 5) + rgb.slice(1, 3)).toUpperCase()
-  const boxInkRgb = readableOn(rgb)
-  const boxInkBgr = (
-    boxInkRgb.slice(5) +
-    boxInkRgb.slice(3, 5) +
-    boxInkRgb.slice(1, 3)
-  ).toUpperCase()
+  const accentBgr = bgr(rgb)
+  const boxInkBgr = bgr(readableOn(rgb))
+  const kwRgb = clip.keywordColor
+  const kwBgr = kwRgb ? bgr(kwRgb) : undefined
+  const kwInkBgr = kwRgb ? bgr(readableOn(kwRgb)) : undefined
   const ink = clip.style === 'gold' ? '&H00' + accentBgr : '&H00FFFFFF'
   const theme = clip.captionTheme ?? 'classic'
-  const capFont =
-    theme === 'punch'
-      ? 'DejaVu Sans Condensed'
-      : theme === 'editorial'
-        ? 'DejaVu Serif'
-        : 'DejaVu Sans'
+  const capFont = captionFontSpec(clip.captionFont, theme).ass
   const capBorder =
     theme === 'pill'
       ? '&H2015171C,&H2015171C,-1,0,0,0,100,100,0,0,3,14,0'
@@ -206,7 +204,12 @@ export function subtitles(clip: Edit, cues: Cue[]) {
     for (const c of cues) {
       if (clip.style === 'karaoke') {
         for (const span of highlights(c, clip.wordWindow)) {
-          const { animate, text, peak, rise, settle } = wordEffect(clip, span)
+          const { animate, text, peak, rise, settle, marked } = wordEffect(clip, span)
+          const wordBgr = marked && kwBgr ? kwBgr : accentBgr
+          const wordBoxTags =
+            marked && kwBgr && kwInkBgr
+              ? '\\1c&H' + kwInkBgr + '&\\3c&H' + kwBgr + '&\\4c&H' + kwBgr + '&'
+              : ''
           const scale = animate
             ? '\\fscx96\\fscy96\\t(0,' +
               rise +
@@ -226,6 +229,7 @@ export function subtitles(clip: Edit, cues: Cue[]) {
               .slice(span.active + 1)
               .map(fmt)
               .join(' ')
+            const activeTags = wordBoxTags + scale
             line(
               span.start,
               span.end,
@@ -243,7 +247,7 @@ export function subtitles(clip: Edit, cues: Cue[]) {
               span.start,
               span.end,
               (before ? '{\\alpha&HFF&}' + before + ' {\\r}' : '') +
-                (scale ? '{' + scale + '}' : '') +
+                (activeTags ? '{' + activeTags + '}' : '') +
                 fmt(text) +
                 (after ? '{\\alpha&HFF&} ' + after : ''),
               'CaptionBox',
@@ -256,7 +260,7 @@ export function subtitles(clip: Edit, cues: Cue[]) {
               span.words
                 .map((w, i) =>
                   i === span.active
-                    ? '{\\1c&H' + accentBgr + '&' + scale + '}' + fmt(text) + '{\\r}'
+                    ? '{\\1c&H' + wordBgr + '&' + scale + '}' + fmt(text) + '{\\r}'
                     : fmt(w),
                 )
                 .join(' '),
@@ -544,10 +548,16 @@ async function renderProject(
   const progressBar = clip.progressBar
     ? `[pbarbg];color=c=0x${barHex}:s=1080x10:d=${barDur + 0.5}:r=30[pbar];[pbarbg][pbar]overlay=x='round(-1080+1080*min(1\\,t/${barDur}))':y=0:eof_action=pass:shortest=0`
     : ''
+  const fontsDir = resolve(home, 'fonts')
+  const hasFonts =
+    existsSync(fontsDir) && readdirSync(fontsDir).some((f) => /\.(ttf|otf)$/i.test(f))
+  const assFilter = hasFonts
+    ? `,ass=clip.ass:fontsdir='${fontsDir.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll(':', '\\:')}'`
+    : ',ass=clip.ass'
   const finish =
     insertFilter(outItems, 0, picture) +
     (clip.captionBand ? ',pad=1080:1920:0:0:color=0x111419' : '') +
-    ',ass=clip.ass' +
+    assFilter +
     motion +
     (clip.overlay ? '[picture];movie=overlay.png[mark];[picture][mark]overlay=repeatlast=1' : '') +
     (clip.brandOverlay

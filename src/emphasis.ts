@@ -69,6 +69,7 @@ export function wordEffect(clip: import('./direction.ts').Playback, span: Span) 
     rise,
     settle,
     animate: enabled && duration >= 100,
+    marked,
   }
 }
 
