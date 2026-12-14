@@ -3,7 +3,13 @@ import { highlights, within, type Cue } from './captions.ts'
 import { insertLimit, insertModes, maxInserts } from './cutaways.ts'
 import type { Edit, Project } from './model.ts'
 import { maxBeats } from './zoom.ts'
-import { clipDuration, clipSegments, segmentAtSource, sourceToOutput } from './segments.ts'
+import {
+  clipDuration,
+  clipSegments,
+  segmentAtSource,
+  sourceEndToOutput,
+  sourceToOutput,
+} from './segments.ts'
 import { sfxKinds, hookSoundTimes, soundLeadUs, soundDurationUs, type SfxKind } from './sound.ts'
 
 const index = z.number().int().nonnegative()
@@ -221,12 +227,12 @@ export function direct(clip: Edit, cues: Cue[]): { edit: Playback; marks: Mark[]
 export function outputMarks(clip: Edit, marks: Mark[]) {
   return marks.map((mark) => {
     const { at, from, until } = mark
-    const end = until === undefined ? undefined : sourceToOutput(clip, until - 1)
+    const end = until === undefined ? undefined : sourceEndToOutput(clip, until)
     return {
       ...mark,
       outputUs: at === undefined ? undefined : sourceToOutput(clip, at),
       outputStart: from === undefined ? undefined : sourceToOutput(clip, from),
-      outputEnd: end === undefined ? undefined : end + 1,
+      outputEnd: end,
     }
   })
 }

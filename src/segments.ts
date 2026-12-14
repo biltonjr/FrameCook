@@ -39,9 +39,7 @@ export function segmentSpeed(s: Pick<Segment, 'speed'>): number {
 
 function cleanSpeed(v: number | undefined): number | undefined {
   if (v === undefined || !Number.isFinite(v)) return undefined
-  const rounded = Math.round(v * 100) / 100
-  if (Math.abs(rounded - 1) < 1e-4) return undefined
-  return rounded
+  return v === 1 ? undefined : v
 }
 
 export function segmentOutputDuration(s: Pick<Segment, 'start' | 'end' | 'speed'>): number {
@@ -183,6 +181,12 @@ export function sourceToOutput(clip: Timed, sourceUs: number) {
   if (last && sourceUs === last.end) return last.outEnd
 }
 
+// Resolve an exclusive boundary in the segment that ends there, even after a reorder.
+export function sourceEndToOutput(clip: Timed, end: number) {
+  const seg = segmentAtSource(clip, end - 1)
+  if (seg) return seg.outStart + Math.round((end - seg.start) / segmentSpeed(seg))
+}
+
 export function outputToSource(clip: Timed, outUs: number) {
   const segs = clipSegments(clip)
   const total = segs.at(-1)?.outEnd ?? 0
@@ -221,6 +225,7 @@ export function renderSpans(clip: Edit): RenderSpan[] {
     start: number
     end: number
     speed: number
+    outEnd: number
     layout: Layout
     splitX: number
     splitRatio: number
@@ -238,6 +243,7 @@ export function renderSpans(clip: Edit): RenderSpan[] {
       const layout = layoutAt(clip, start)
       const splitX = splitXAt(clip, start)
       const splitRatio = splitRatioAt(clip, start)
+      const outEnd = seg.outStart + Math.round((end - seg.start) / speed)
       const prev = raw.at(-1)
       if (
         prev &&
@@ -247,17 +253,13 @@ export function renderSpans(clip: Edit): RenderSpan[] {
         (layout !== 'split' || (prev.splitX === splitX && prev.splitRatio === splitRatio))
       ) {
         prev.end = end
+        prev.outEnd = outEnd
       } else {
-        raw.push({ start, end, speed, layout, splitX, splitRatio })
+        raw.push({ start, end, speed, outEnd, layout, splitX, splitRatio })
       }
     }
   }
-  let out = 0
-  return raw.map((s, index) => {
-    const outStart = out
-    out += segmentOutputDuration(s)
-    return { index, ...s, outStart, outEnd: out }
-  })
+  return raw.map((s, index) => ({ index, ...s, outStart: raw[index - 1]?.outEnd ?? 0 }))
 }
 
 export function segmentClip(
@@ -326,6 +328,35 @@ export function clipInserts(clip: Pick<Edit, 'start' | 'end' | 'segments' | 'ins
     }
   }
   return result.sort((a, b) => a.at - b.at)
+}
+
+// Carry each retained range's rate and outgoing join. Newly introduced footage plays at 1×.
+export function promoteRange(clip: Timed, range: Segment) {
+  const segments = clipSegments(clip).map(keepJoin)
+  const cuts = [
+    range.start,
+    ...segments.flatMap((s) => [s.start, s.end]).filter((t) => t > range.start && t < range.end),
+    range.end,
+  ]
+  const edges = [...new Set(cuts)].sort((a, b) => a - b)
+  const next: Segment[] = []
+  for (let i = 1; i < edges.length; i++) {
+    const start = edges[i - 1],
+      end = edges[i]
+    const original = segments.find((s) => s.start <= start && s.end >= end)
+    next.push(
+      keepJoin({ ...(original?.end === end ? original : { speed: original?.speed }), start, end }),
+    )
+  }
+  for (const seg of segments) {
+    if (seg.end <= range.start || seg.start >= range.end) next.push(seg)
+    else {
+      if (seg.start < range.start)
+        next.push(keepJoin({ start: seg.start, end: range.start, speed: seg.speed }))
+      if (seg.end > range.end) next.push({ ...seg, start: range.end })
+    }
+  }
+  return next
 }
 
 export function splitSegment(clip: Timed, at: number): Segment[] | undefined {
@@ -435,8 +466,8 @@ export function tightenPauses(
   const minPauseUs = Math.max(300000, Math.round(options?.minPauseUs ?? 650000))
   const padUs = Math.max(40000, Math.round(options?.padUs ?? 140000))
   const minCutUs = Math.max(120000, Math.round(options?.minCutUs ?? 220000))
-  const base = clipSegments(clip).map(({ start, end }) => ({ start, end }))
-  const originalDuration = base.reduce((sum, s) => sum + (s.end - s.start), 0)
+  const base = clipSegments(clip).map(keepJoin)
+  const originalDuration = clipDuration(clip)
 
   // Subtract active cue interiors from raw audio silences so spoken words are never sliced.
   const quietSpans: Segment[] = []
@@ -489,17 +520,21 @@ export function tightenPauses(
   const removed: { start: number; end: number; duration: number }[] = []
   for (const [segIndex, seg] of base.entries()) {
     const cuts = chosen.filter((c) => c.segIndex === segIndex).sort((a, b) => a.start - b.start)
-    let pieces: Segment[] = [{ start: seg.start, end: seg.end }]
+    const pieces: Segment[] = [seg]
     const applied: Cut[] = []
     for (const cut of cuts) {
       const idx = pieces.findIndex((p) => cut.start >= p.start && cut.end <= p.end)
       if (idx < 0) continue
       const p = pieces[idx]
-      const left = cut.start > p.start ? { start: p.start, end: cut.start } : null
-      const right = cut.end < p.end ? { start: cut.end, end: p.end } : null
+      const left =
+        cut.start > p.start ? keepJoin({ start: p.start, end: cut.start, speed: p.speed }) : null
+      const right =
+        cut.end < p.end ? keepJoin({ start: cut.end, end: p.end, speed: p.speed }) : null
       if (
-        (left && left.end - left.start < minSegment) ||
-        (right && right.end - right.start < minSegment)
+        (left &&
+          (left.end - left.start < minSegment || segmentOutputDuration(left) < minSegment)) ||
+        (right &&
+          (right.end - right.start < minSegment || segmentOutputDuration(right) < minSegment))
       )
         continue
       if (!left && !right) continue
@@ -507,12 +542,14 @@ export function tightenPauses(
       pieces.splice(idx, 1, ...replacement)
       applied.push(cut)
     }
+    const last = pieces.at(-1)!
+    pieces[pieces.length - 1] = keepJoin({ ...seg, start: last.start, end: last.end })
     result.push(...pieces)
     for (const cut of applied)
       removed.push({ start: cut.start, end: cut.end, duration: cut.end - cut.start })
   }
 
-  const tightenedDuration = result.reduce((sum, s) => sum + (s.end - s.start), 0)
+  const tightenedDuration = result.reduce((sum, s) => sum + segmentOutputDuration(s), 0)
   if (!result.length || result.length > maxSegments || tightenedDuration < minClipDuration) {
     return {
       segments: base,

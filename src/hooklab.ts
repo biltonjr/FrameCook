@@ -4,7 +4,7 @@ import { visualFields } from './looks.ts'
 import { diffVariants } from './compare.ts'
 import { hookMotions, hookStyles, hookSpans } from './hooks.ts'
 import type { Edit, Project } from './model.ts'
-import { clipBounds, clipSegments, minSegment, validSegments, type Segment } from './segments.ts'
+import { clipBounds, promoteRange, minSegment, validSegments, type Segment } from './segments.ts'
 import { hookSounds, hookSoundTimes, hookSoundTimings } from './sound.ts'
 
 export const hookVariantSpec = z
@@ -67,16 +67,7 @@ export function hookSettings(base: Edit, spec: HookVariantSpec): Edit {
 function prependTeaser(base: Edit, teaser: Segment, duration: number): Segment[] {
   if (teaser.start < 0 || teaser.end > duration || teaser.end - teaser.start < minSegment)
     throw Error('INVALID_RANGE')
-  const rest: Segment[] = []
-  for (const s of clipSegments(base)) {
-    if (teaser.end <= s.start || teaser.start >= s.end) {
-      rest.push({ start: s.start, end: s.end })
-      continue
-    }
-    if (teaser.start - s.start >= minSegment) rest.push({ start: s.start, end: teaser.start })
-    if (s.end - teaser.end >= minSegment) rest.push({ start: teaser.end, end: s.end })
-  }
-  const next: Segment[] = [{ start: teaser.start, end: teaser.end }, ...rest]
+  const next = promoteRange(base, teaser)
   if (!validSegments(next, duration)) throw Error('INVALID_RANGE')
   return next
 }

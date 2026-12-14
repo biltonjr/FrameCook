@@ -17,6 +17,9 @@ import {
   sourceToOutput,
   splitSegment,
   validSegments,
+  tightenPauses,
+  promoteRange,
+  sourceEndToOutput,
 } from '../src/segments.ts'
 import { probe, render } from '../src/server/media.ts'
 
@@ -228,4 +231,30 @@ test('render exports reordered speed-changed segments with synced audio and scal
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('precise rates, outgoing effects and playback durations survive cuts and teasers', () => {
+  const fast = {
+    ...baseClip(),
+    end: 10e6,
+    segments: [{ start: 0, end: 10e6, speed: 2, joinSound: 'tap' as const }],
+  }
+  const proposal = tightenPauses(fast, [], [{ start: 3e6, end: 4e6 }])
+  assert.equal(proposal.originalDuration, 5e6)
+  assert.equal(proposal.tightenedDuration, 4640000)
+  assert.equal(proposal.savedUs, 360000)
+  assert.deepEqual(
+    proposal.segments.map((s) => [s.speed, s.joinSound]),
+    [
+      [2, undefined],
+      [2, 'tap'],
+    ],
+  )
+  const moved = { ...fast, segments: promoteRange(fast, { start: 4e6, end: 5e6 }) }
+  assert.equal(clipDuration(moved), 5e6)
+  assert.equal(sourceEndToOutput(moved, 5e6), 500000)
+  assert.equal(sourceToOutput(moved, 5e6), 2500000)
+  const precise = { ...fast, end: 60e6, segments: [{ start: 0, end: 60e6, speed: 1.234 }] }
+  assert.equal(renderSpans(precise).at(-1)?.outEnd, clipDuration(precise))
+  assert.equal(clipSegments(precise)[0].speed, 1.234)
 })

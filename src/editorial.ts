@@ -13,7 +13,13 @@ import { stripHeight } from './graphics.ts'
 import { hookSpans, hookTop } from './hooks.ts'
 import { clipLayers, layerBounds } from './layers.ts'
 import { layoutAt } from './model.ts'
-import { clipInserts, clipSegments, outputToSource, sourceToOutput } from './segments.ts'
+import {
+  clipInserts,
+  clipSegments,
+  outputToSource,
+  sourceEndToOutput,
+  sourceToOutput,
+} from './segments.ts'
 import { hookSoundTimes, joinSoundEvents, wordSounds } from './sound.ts'
 import { zoomSpans } from './zoom.ts'
 
@@ -132,7 +138,7 @@ export function editorialPlan(
       warnings.push({ code: 'INACTIVE_ZOOM', outputUs: at, layers: ['zoom'] })
       continue
     }
-    const end = sourceToOutput(clip, zoom.end) ?? duration
+    const end = sourceEndToOutput(clip, zoom.end)!
     add('zoom', zoom.mode, at, end)
     for (const item of inserts) {
       if (item.mode !== 'card' && item.at < end && item.at + item.duration > at)
