@@ -1,4 +1,6 @@
 import { direct } from '../direction.ts'
+import { clipAudioClips } from '../audio.ts'
+import { writeAudioTrack } from './audio.ts'
 import {
   calloutMarginV,
   calloutMetrics,
@@ -407,6 +409,7 @@ export async function render(
     if (clip.graphics) await rm(join(dir, 'graphics.mov'), { force: true })
     if (clip.brandOverlay) await rm(join(dir, 'brand.png'), { force: true })
     if (clip.music?.enabled) await rm(join(dir, 'bed.pcm'), { force: true })
+    if (clip.audioClips?.length) await rm(join(dir, 'custom-audio.pcm'), { force: true })
   }
 }
 function panExpr(clip: Edit) {
@@ -655,10 +658,11 @@ async function renderProject(
     }
   }
   const music = clip.music?.enabled ? clip.music : undefined
+  const customAudio = clipAudioClips(clip)
   const extras: string[] = []
   const layers: string[] = []
   const filters: string[] = []
-  const channels = input.audio ? input.channels : music ? 2 : 1
+  const channels = input.audio ? input.channels : music || customAudio.length ? 2 : 1
   const baseInputs = multi ? spans.length : 1
   function addLayer(path: string, format: string, count: number) {
     const index = baseInputs + layers.length
@@ -683,6 +687,10 @@ async function renderProject(
     }
     await writeBed(home, dir, music, duration, windows)
     addLayer('bed.pcm', 's16le', 2)
+  }
+  if (customAudio.length) {
+    await writeAudioTrack(home, dir, customAudio, duration)
+    addLayer('custom-audio.pcm', 'f32le', 2)
   }
   if (accents.length) addLayer('accent.pcm', 'f32le', 1)
   const sourceInputs: string[] = []

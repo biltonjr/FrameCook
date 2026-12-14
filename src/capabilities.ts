@@ -1,3 +1,4 @@
+import { audioAnchors, maxAudioClips } from './audio.ts'
 import {
   captionFonts,
   captionThemes,
@@ -62,7 +63,16 @@ export const capabilities = {
     maxLayers,
   },
   inserts: { insertModes, insertLimit, maxInserts, import: 'cutaway FILE' },
-  audio: { hookSounds, hookSoundTimings, wordSoundModes, voicePresets, music: 'music [FILE]' },
+  audio: {
+    hookSounds,
+    hookSoundTimings,
+    wordSoundModes,
+    voicePresets,
+    music: 'music [FILE]',
+    customAudio: 'sound [FILE]',
+    audioAnchors,
+    maxAudioClips,
+  },
   inspection: [
     'frames ID INDEX',
     'analyze ID INDEX',

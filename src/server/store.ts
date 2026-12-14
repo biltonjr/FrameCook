@@ -1,3 +1,4 @@
+import { audioClipSchema, maxAudioClips } from '../audio.ts'
 import { calloutSchema, maxCallouts } from '../callouts.ts'
 import { layerSchema, maxLayers } from '../layers.ts'
 import { overlayRoles } from '../campaign.ts'
@@ -84,6 +85,11 @@ export const edit = z.object({
     .array(layerSchema)
     .max(maxLayers)
     .refine((items) => new Set(items.map((l) => l.id)).size === items.length)
+    .optional(),
+  audioClips: z
+    .array(audioClipSchema)
+    .max(maxAudioClips)
+    .refine((items) => new Set(items.map((a) => a.id)).size === items.length)
     .optional(),
   inserts: inserts.optional(),
   wordSound: z.enum(wordSoundModes).optional(),

@@ -58,6 +58,12 @@ async function main() {
     if (arg) data.append('mood', arg)
     return request('music', 'POST', data)
   }
+  if (op === 'sound') {
+    if (!id) return request('audio')
+    const data = new FormData()
+    data.append('audio', await openAsBlob(id), basename(id))
+    return request('audio', 'POST', data)
+  }
   if (op === 'profiles' || op === 'status') return request(op)
   if (op === 'projects' || op === 'jobs') return request(op)
   if (op === 'resume') return request('jobs/resume', 'POST', id ? { project: id } : {})
@@ -75,6 +81,7 @@ async function main() {
         'projects',
         'import FILE',
         'music [FILE [neutral|calm|focus|energy]]',
+        'sound [FILE]',
         'overlay PNG',
         'audio ID',
         'stitch ID DIRECTORY',

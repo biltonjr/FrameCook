@@ -1,3 +1,4 @@
+import { clipAudioClips } from './audio.ts'
 import {
   calloutMarginV,
   calloutMetrics,
@@ -154,6 +155,8 @@ export function editorialPlan(
   for (const { at, kind } of joinSoundEvents(clip)) add('sound', kind, at)
   for (const e of wordSounds(clip, sourceCues))
     add('sound', e.kind ?? (e.tap ? 'tap' : 'air'), e.at)
+  for (const item of clipAudioClips(clip))
+    add('sound', `audio:${item.id}`, item.outStart, item.outEnd)
   return {
     intent: clip.direction?.intent ?? null,
     check: clip.direction?.check ?? null,

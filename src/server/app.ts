@@ -1,4 +1,5 @@
 import { importInsert, insertFile } from './cutaways.ts'
+import { audioFile, importAudio, listAudio } from './audio.ts'
 import { motionReady } from './graphics.ts'
 import { brief, direct } from '../direction.ts'
 import { directDraft, produce, scout } from './production.ts'
@@ -141,6 +142,28 @@ export function application(home: string, port: number) {
   app.get('/api/music', async (_, res) => res.json(await listMusic(root)))
   app.get('/api/music/:id', (req, res) =>
     res.type('audio/wav').sendFile(trackFile(root, req.params.id), { dotfiles: 'allow' }),
+  )
+  app.get('/api/audio', async (_, res) => res.json(await listAudio(root)))
+  app.get('/api/audio/:id', (req, res) =>
+    res.type('audio/wav').sendFile(audioFile(root, req.params.id), { dotfiles: 'allow' }),
+  )
+  app.post(
+    '/api/audio',
+    multer({ dest: incoming, limits: { fileSize: 50 * 1024 * 1024, files: 1, fields: 0 } }).single(
+      'audio',
+    ),
+    async (req, res) => {
+      const file = req.file
+      if (!file) throw Error('INVALID_AUDIO')
+      try {
+        const name = Buffer.from(file.originalname, 'latin1')
+          .toString()
+          .replace(/\.[^.]*$/, '')
+        res.status(201).json(await importAudio(root, file.path, name))
+      } finally {
+        await rm(file.path, { force: true })
+      }
+    },
   )
   app.post(
     '/api/music',
