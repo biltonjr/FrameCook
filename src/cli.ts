@@ -88,6 +88,7 @@ async function main() {
         'analyze ID INDEX',
         'track ID INDEX X Y W H',
         'ocr ID INDEX [COUNT]',
+        'speakers ID INDEX [--with-vision]',
         'align ID INDEX',
         'review ID INDEX [PLAN]',
         'preview ID INDEX [PLAN]',
@@ -226,6 +227,12 @@ async function main() {
       version: p.version,
       clip: p.clips[Number(arg)],
       ...(extra ? { count: Number(extra) } : {}),
+    })
+  if (op === 'speakers')
+    return request(path + '/speakers', 'POST', {
+      version: p.version,
+      clip: p.clips[Number(arg)],
+      withVision: process.argv.slice(4).includes('--with-vision'),
     })
   if (op === 'audio') return audio(p)
   if (op === 'stitch' && arg) return stitch(p, arg)

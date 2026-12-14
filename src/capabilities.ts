@@ -41,6 +41,7 @@ export const capabilities = {
     'analyze ID INDEX',
     'track ID INDEX X Y W H',
     'ocr ID INDEX [COUNT]',
+    'speakers ID INDEX [--with-vision]',
     'review ID INDEX [PLAN]',
     'preview ID INDEX [PLAN]',
     'preview-frames ID INDEX [PLAN]',

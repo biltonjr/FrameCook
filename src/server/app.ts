@@ -11,6 +11,7 @@ import { assemble } from './lead.ts'
 import { loadOverlay } from './overlay.ts'
 import { inspect, trackObject } from './vision.ts'
 import { inspectOnScreenText } from './ocr.ts'
+import { analyzeSpeakers } from './speakers.ts'
 import { trackTargetSchema } from '../tracking.ts'
 import { edit, patch } from './store.ts'
 import express, { type ErrorRequestHandler, type Response } from 'express'
@@ -378,6 +379,18 @@ export function application(home: string, port: number) {
       .parse(req.body)
     if (p.version !== data.version) throw Error('CONFLICT')
     res.json(await inspectOnScreenText(source(p.id), p, data.clip, { count: data.count }))
+  })
+  app.post('/api/projects/:id/speakers', async (req, res) => {
+    const p = store.read(req.params.id)
+    const data = z
+      .object({
+        version: z.number().int(),
+        clip: edit,
+        withVision: z.boolean().optional(),
+      })
+      .parse(req.body)
+    if (p.version !== data.version) throw Error('CONFLICT')
+    res.json(await analyzeSpeakers(source(p.id), p, data.clip, { withVision: data.withVision }))
   })
   app.get('/api/projects/:id/waveform', async (req, res) => {
     const p = store.read(req.params.id)
