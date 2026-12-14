@@ -84,16 +84,23 @@
   padding: 4px;
 }
 .seg-join-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
   gap: 4px;
-  flex-wrap: wrap;
 }
 .seg-join {
   justify-content: flex-start;
   padding: 3px 6px;
   font-size: 11px;
   color: var(--mint);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .seg-select {
+  width: auto;
   background: #15171c;
   color: var(--ink);
   border: 1px solid var(--line);
