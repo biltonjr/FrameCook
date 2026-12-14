@@ -20,3 +20,7 @@ Use `review ID INDEX` to inspect suggestedZoom and active zoomSpans. Check the c
 ## Quote-based direction
 
 When asked to design an edit from the meaning of a transcript, follow [the direction contract](../../../docs/editorial-direction.md). Run `brief ID INDEX` through the FrameCook CLI, then compare the premise and payoff with the surrounding turns. Use `context` if either side is unclear. Decide what to preserve as well as what to highlight. Give a short viewer-facing purpose, a concrete check and a reason for each intervention. Quote the exact transcript and choose the focus word by its index. Avoid global keywords when only one occurrence deserves emphasis. Keep meaningful pauses and negations. Submit with `direct ID FILE`, review the new project, and identify any estimated timing or missing assets. Keep plans and campaign assets outside Git.
+
+## Layout and verification
+
+Inspect `speakerShots` as a motion-based suggestion. Use fill, fit or split according to the brief and the visible action. Review the outer source span before running analysis on discontinuous edits. Confirm each fixed overlay role against its exact hash. Check the separate brand overlay, subtitle contrast and safe-area guide. Describe any precomposed graphics that a future editor cannot change independently.

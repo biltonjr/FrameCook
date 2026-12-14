@@ -13,3 +13,7 @@ Run `npm run --silent fc -- audit JOB_ID` and `npm run --silent fc -- safe-sheet
 - Inspect the first and last frames, shot transitions and representative subtitle changes. Check speaker, faces, cropped gestures, high-contrast text, logo and platform margins. Check for clipped phonemes, audio peaks, black frames and captions crossing pauses. Compare timing with the actual soundtrack at questionable words.
 - Compare clips on the same criteria. Pick a lead and explain why the closest competitor teaches something different or should be held back. Describe reference patterns separately from observed audience metrics. Never infer retention from view counts.
 - Record each defect with clip time, evidence, proposed fix and whether a new render passed. Recheck the affected interval and both edges after a fix. Stop when verified or when further improvement needs missing evidence. Give a review disposition and any publisher checks still required. Do not publish or mark a submission approved.
+
+## Campaign evidence
+
+Check `batch ID` and `post ID INDEX shorts` or the relevant destination. Verify the original channel, permitted episode and the visible brief pages. A clean render, an empty flag list and a real campaign approval represent different evidence. Separate unverified drafts from the publication shortlist. Record actual outcomes only when known, following the [outcomes guide](../../../docs/campaigns.md#publication-outcomes).

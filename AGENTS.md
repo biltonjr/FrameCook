@@ -7,3 +7,9 @@
 - Share timing logic across UI, CLI and export. Preserve original sources and render immutable snapshots. Never approve or publish on the user's behalf.
 - Include relevant tests and documentation with behavior changes. Run npm run check before pushing. For UI changes, verify desktop and mobile in a browser.
 - Record attribution and license terms before incorporating third-party source or assets.
+
+## Starting and handing off
+
+- Read [the session guide](docs/handoff.md). On the owner's workstation, check for a private `.framecook/CONTINUAR.md` if the task involves local projects. Keep dates, IDs, paths and campaign details there. A fresh clone has no private note.
+- Run `git status --short --branch` and check `npm run --silent fc -- status` before starting a second service or changing an active library. See [CLI effects](docs/cli.md) and [storage and recovery](docs/architecture.md#storage-and-recovery).
+- For clipping, start with the [editor](.agents/skills/framecook-editor/SKILL.md). For development, use the [roadmap](docs/roadmap.md) and verify the relevant behavior in code. Refresh the handoff with verified results, unresolved issues and one concrete next action.

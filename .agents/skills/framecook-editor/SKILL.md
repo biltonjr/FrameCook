@@ -1,6 +1,6 @@
 ---
 name: framecook-editor
-description: Select and refine interview excerpts in a running FrameCook workspace when the user asks to edit, propose or review clips.
+description: Select and refine interview and action excerpts in a running FrameCook workspace when the user asks to edit, propose or review clips.
 ---
 
 # Edit with FrameCook
@@ -25,4 +25,8 @@ Use the local service. Start with `npm run --silent fc -- status` for a read-onl
 
 ## Specialist passes
 
-Use the matching local guides as needed. [Scout](../framecook-scout/SKILL.md) takes the complete transcript to a shortlist. [Storyteller](../framecook-storyteller/SKILL.md) checks boundaries and missing context. [Hook](../framecook-hook/SKILL.md) tests the opening promise. [Director](../framecook-director/SKILL.md) handles framing and export. [Critic](../framecook-critic/SKILL.md) reviews the actual renders. Keep a private record of chosen and rejected excerpts for the batch.
+Use the matching local guides as needed. [Scout](../framecook-scout/SKILL.md) shortlists dialogue and uncaptioned action. [Storyteller](../framecook-storyteller/SKILL.md) checks boundaries and missing context. [Hook](../framecook-hook/SKILL.md) tests the opening promise. [Director](../framecook-director/SKILL.md) handles framing and export. [Critic](../framecook-critic/SKILL.md) reviews the actual renders. Keep a private record of chosen and rejected excerpts for the batch.
+
+## Resume an existing library
+
+Read the [handoff](../../../docs/handoff.md) and [campaign workflow](../../../docs/campaigns.md). Prefer `context ID 0 100` for a first window on large recordings. For visual action use `scout ID --multimodal` with an empty topic. Keep new selections separate with `produce` or quote-based `direct`. Check the original brief and hold uncertain sources. Return the exact project, version, index, render job, output path and any remaining manual checks privately.

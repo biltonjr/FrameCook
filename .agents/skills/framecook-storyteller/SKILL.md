@@ -1,9 +1,9 @@
 ---
 name: framecook-storyteller
-description: Refine a shortlisted FrameCook excerpt into a truthful contiguous cut with a clear setup, turn and ending. Use for pacing and cut boundaries.
+description: Refine a shortlisted FrameCook excerpt into a truthful continuous or segmented cut with a clear setup, turn and ending. Use for pacing and cut boundaries.
 ---
 
-# Shape a continuous excerpt
+# Shape a coherent excerpt
 
 Use `npm run --silent fc -- get ID` for precise source marks. Read the surrounding turns, then listen at the proposed entrance and exit. Cue rows often cross sentence boundaries.
 
@@ -15,3 +15,7 @@ Use `npm run --silent fc -- get ID` for precise source marks. Read the surroundi
 ## Optional spoken opening
 
 For an authorized alternative within the same answer, check the proposed order aloud and retain every qualification. Use `npm run --silent fc -- lead ID VERSION INDEX FIRST_US LAST_US` with the absolute start times of the first and last selected cues. It creates a new local project. Inspect its origin ranges, both joins, speaker continuity, framing, timing marks and closing sentence before rendering. Avoid chaining copies. Reject an arrangement that changes what a pronoun refers to or makes a claim sound more certain.
+
+## Assembled clips
+
+For a visual teaser or removed pause, map disjoint [segments](../../../docs/editing.md#segments-and-spoken-openings) in playback order. Record the source interval for each shot. Check that a teaser appears once, each quoted word survives and the reveal still follows the setup. Audition `tighten` proposals before saving. Reserve `lead` for a continuous source cut.

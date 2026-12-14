@@ -18,3 +18,7 @@ For each candidate, give one disposition (lead, alternative, revise or discard),
 ## Example
 
 Two clips explain how to decline a meeting. One says to be direct. The other shows how to offer a shorter call and names the cases where a full meeting matters. Lead with the second if the qualification fits. Keep that condition in the export. A title about avoiding all meetings would misstate the advice.
+
+## Visual example
+
+A demonstration can resolve a question without a spoken answer. Record the moment of choice, the attempt and the visible outcome. Keep evidence of a simulation or staged setting in the clip. A long caption gap may hold the central action. Verify speech and inspect the frame edges before trimming it.

@@ -1,6 +1,6 @@
 ---
 name: framecook-scout
-description: Shortlist independent interview moments from a complete timed recording for FrameCook. Use for discovery and selection before making edits.
+description: Shortlist independent spoken and visual moments from a complete timed recording for FrameCook. Use for discovery and selection before making edits.
 ---
 
 # Find moments
@@ -11,3 +11,7 @@ Read the current brief and `npm run --silent fc -- context ID` in the FrameCook 
 - Find a specific decision, objection, demonstration or reversal. Locate its actual resolution before deciding where to start. Look for the shortest interval that keeps the speaker's reasoning and conditions. Check the two surrounding turns and the picture to establish who speaks.
 - Compare candidates by viewer takeaway. Combine near-duplicates into one choice even if their timings do not overlap. Prefer a demonstrated action over a slogan. Use examples of successful posts as hypotheses, never as evidence of future views.
 - Hand off the cue range and source times, audience, open question, payoff with time, any missing context and one reason for passing on the nearest alternative. If the brief excludes all viable options, report the shortfall.
+
+## Action and mixed footage
+
+Use `npm run --silent fc -- scout ID --multimodal` without a topic to include action in caption gaps. Read `coverage`, `uncaptioned` and `rejectedDuplicates`. An uncaptioned proposal has null cue indices. Report the actual source interval and visual payoff. Inspect sound before deciding whether speech needs captions. Use the [selection workflow](../../../docs/campaigns.md#finding-moments-and-producing-a-draft) for reviewed uncaptioned ranges.
