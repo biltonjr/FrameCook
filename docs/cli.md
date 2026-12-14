@@ -47,22 +47,24 @@ Use `frames` to inspect raw source evidence. Use `preview-frames` to check the e
 
 ## Import, edit and generate
 
-| Command                                  | Effect                                                                                                                                                             |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `cutaway FILE`                           | Import authorized B-roll (image or video up to 100 MiB). Store a silent copy locally and return its asset hash and duration in microseconds.                       |
-| `import FILE`                            | Copy one local source into a new project.                                                                                                                          |
-| `captions ID FILE [OFFSET_SECONDS]`      | Replace the transcript. Positive seconds move subtitles later.                                                                                                     |
-| `audio ID`                               | Write private MP3 blocks and a manifest in a new directory.                                                                                                        |
-| `stitch ID DIRECTORY`                    | Read the manifest and each matching SRT, then create `joined.srt`. Import it separately.                                                                           |
-| `music [FILE [MOOD]]`                    | List tracks, or import authorized audio. Moods are `neutral`, `calm`, `focus` and `energy`.                                                                        |
-| `sound [FILE]`                           | List custom timed audio assets, or import authorized SFX/voiceover audio (0.05–120 s, up to 50 MiB) stored as 48 kHz stereo WAV under `.framecook/audio`.          |
-| `overlay PNG`                            | Store a 1080 × 1920 RGBA PNG by hash. Attach and declare the artwork separately.                                                                                   |
-| `proxy ID`                               | Build or reuse a lower-resolution editing copy.                                                                                                                    |
-| `edit ID PLAN`                           | Update this project with the version read. Replace each supplied array in full. Omitted arrays stay intact.                                                        |
-| `produce ID PLAN`                        | Create an independent draft from [a selection plan](campaigns.md#finding-moments-and-producing-a-draft). Optional framing, zoom and queueing.                      |
-| `direct ID PLAN`                         | Create an independent [quote-directed draft](editorial-direction.md). Requires source, version, name and directed clips. No immediate render.                      |
-| `lead ID VERSION INDEX FIRST_US LAST_US` | Assemble a new source moving complete speech to the front. Both arguments are cue **start** times. See [spoken openings](editing.md#segments-and-spoken-openings). |
-| `hook-lab ID PLAN`                       | Append variants in one new revision of this project. Optionally enqueue those variants.                                                                            |
+| Command                                  | Effect                                                                                                                                                               |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cutaway FILE`                           | Import authorized B-roll (image or video up to 100 MiB). Store a silent copy locally and return its asset hash and duration in microseconds.                         |
+| `motion-asset [FILE [NAME]]`             | List transparent motion assets, or import a silent alpha `.mov`/`.webm`/`.png` (0.2–12 s, up to 100 MiB) normalized to lossless `qtrle` + transparent VP9 preview.   |
+| `motion-render ENTRY_JSX [FLAGS]`        | Render a local standalone React/Remotion component (`--width`, `--height`, `--duration`, `--name`, `--props`) to transparent RGBA and register it as a motion asset. |
+| `import FILE`                            | Copy one local source into a new project.                                                                                                                            |
+| `captions ID FILE [OFFSET_SECONDS]`      | Replace the transcript. Positive seconds move subtitles later.                                                                                                       |
+| `audio ID`                               | Write private MP3 blocks and a manifest in a new directory.                                                                                                          |
+| `stitch ID DIRECTORY`                    | Read the manifest and each matching SRT, then create `joined.srt`. Import it separately.                                                                             |
+| `music [FILE [MOOD]]`                    | List tracks, or import authorized audio. Moods are `neutral`, `calm`, `focus` and `energy`.                                                                          |
+| `sound [FILE]`                           | List custom timed audio assets, or import authorized SFX/voiceover audio (0.05–120 s, up to 50 MiB) stored as 48 kHz stereo WAV under `.framecook/audio`.            |
+| `overlay PNG`                            | Store a 1080 × 1920 RGBA PNG by hash. Attach and declare the artwork separately.                                                                                     |
+| `proxy ID`                               | Build or reuse a lower-resolution editing copy.                                                                                                                      |
+| `edit ID PLAN`                           | Update this project with the version read. Replace each supplied array in full. Omitted arrays stay intact.                                                          |
+| `produce ID PLAN`                        | Create an independent draft from [a selection plan](campaigns.md#finding-moments-and-producing-a-draft). Optional framing, zoom and queueing.                        |
+| `direct ID PLAN`                         | Create an independent [quote-directed draft](editorial-direction.md). Requires source, version, name and directed clips. No immediate render.                        |
+| `lead ID VERSION INDEX FIRST_US LAST_US` | Assemble a new source moving complete speech to the front. Both arguments are cue **start** times. See [spoken openings](editing.md#segments-and-spoken-openings).   |
+| `hook-lab ID PLAN`                       | Append variants in one new revision of this project. Optionally enqueue those variants.                                                                              |
 
 A stale write returns `CONFLICT`. Read the latest project, review intervening changes and reapply the intended change. Blindly bumping a version on an old array can discard work. For example, a patch containing only `{"version":2,"name":"Interview selects"}` renames revision 2 while preserving its clips.
 

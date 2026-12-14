@@ -31,7 +31,7 @@ Use the [single-clip JSON example](../../../docs/cli.md#inspect-and-plan) to pre
 
 ## Specialist passes
 
-Use the matching local guides as needed. [Scout](../framecook-scout/SKILL.md) shortlists dialogue and uncaptioned action. [Storyteller](../framecook-storyteller/SKILL.md) checks boundaries and missing context. [Hook](../framecook-hook/SKILL.md) tests the opening promise. [Director](../framecook-director/SKILL.md) handles framing and export. [Critic](../framecook-critic/SKILL.md) reviews the actual renders. Keep a private record of chosen and rejected excerpts for the batch.
+Use the matching local guides as needed. [Scout](../framecook-scout/SKILL.md) shortlists dialogue and uncaptioned action. [Storyteller](../framecook-storyteller/SKILL.md) checks boundaries and missing context. [Hook](../framecook-hook/SKILL.md) tests the opening promise. [Director](../framecook-director/SKILL.md) handles framing and export. [Motion](../framecook-motion/SKILL.md) authors bespoke transparent Remotion overlays for hero moments. [Critic](../framecook-critic/SKILL.md) reviews the actual renders. Keep a private record of chosen and rejected excerpts for the batch.
 
 ## Resume an existing library
 
