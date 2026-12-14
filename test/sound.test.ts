@@ -163,7 +163,7 @@ test('a short accent on a silent video pads only to the cut boundary', async () 
   }
 })
 
-import { mixAccents, sfxKinds, soundLeadUs, synth, voiceFilter, wordSounds } from '../src/sound.ts'
+import { mixAccents, soundLeadUs, synth, voiceFilter, wordSounds } from '../src/sound.ts'
 import { levels } from '../src/audit.ts'
 test('contextual audio follows keyword zooms and leaves room around the hook', () => {
   const cut: Edit = {
