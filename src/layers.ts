@@ -777,9 +777,11 @@ export function layerSampleAt(start: number, us: number) {
   return Math.max(start, sampleAt(Math.floor(((us + 1) * 30) / SECOND)))
 }
 
-export const captionLayer = 50 * (maxLayers + 1) - 4
+// Reserve four ASS slots for the caption, its highlight, the hook and callouts.
+const orderStride = maxLayers + 4
+export const captionLayer = 50 * orderStride - 4
 export function layerAssEvents(layer: PlacedLayer, clip: Pick<Edit, 'graphics'>) {
-  const order = layer.resolvedOrder * (maxLayers + 1) + layer.index
+  const order = layer.resolvedOrder * orderStride + layer.index
   const accent = captionColor(clip as Edit)
   const events: string[] = []
   const start = layerTime(layer.outStart),

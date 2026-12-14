@@ -922,14 +922,10 @@ export function Editor({
                       <span className="safe-bottom" style={{ height: safe.bottom + '%' }} />
                     </div>
                   )}
-                  {clip.graphics ? (
-                    <GraphicPreview clip={clip} elapsed={outAt} />
-                  ) : (
-                    opening && (
-                      <b className={'hook ' + opening.look} style={hookFrame(clip, opening, outAt)}>
-                        <span>{opening.text}</span>
-                      </b>
-                    )
+                  {!clip.graphics && opening && (
+                    <b className={'hook ' + opening.look} style={hookFrame(clip, opening, outAt)}>
+                      <span>{opening.text}</span>
+                    </b>
                   )}
                   {clip.progressBar && (
                     <div className="retention-bar" aria-hidden="true">
@@ -947,6 +943,7 @@ export function Editor({
                   <CalloutPreview clip={clip} outAt={outAt} />
                   <CaptionPreview clip={playback} cues={outCues} outAt={outAt} />
                   <LayerPreview clip={clip} outAt={outAt} pass="over" />
+                  {clip.graphics && <GraphicPreview clip={clip} elapsed={outAt} />}
                 </>
               )}
             </div>

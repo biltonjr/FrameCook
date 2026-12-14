@@ -7,6 +7,8 @@ import test from 'node:test'
 import { editorialPlan } from '../src/editorial.ts'
 import {
   clipLayers,
+  captionLayer,
+  maxLayers,
   counterSteps,
   counterValueAt,
   layerPositionAt,
@@ -380,4 +382,21 @@ test('trims interpolate paths and each entrance paints distinct geometry in SVG 
   }
   assert.equal(painted.size, 3)
   assert.equal(encoded.size, 3)
+})
+
+test('last layer below captions cannot overlap reserved ASS orders', () => {
+  const layers: Layer[] = Array.from({ length: maxLayers }, (_, i) => ({
+    kind: 'mask',
+    id: String(i),
+    order: 49,
+    start: 0,
+    end: 1e6,
+    x: 50,
+    y: 50,
+    motion: 'none',
+  }))
+  const last = clipLayers({ start: 0, end: 1e6, layers }).at(-1)!
+  const order = (l: typeof last) => Number(layerAssEvents(l, {})[0].split(',')[0].split(' ')[1])
+  assert.ok(order(last) < captionLayer)
+  assert.ok(order({ ...last, resolvedOrder: 50, index: 0 }) > captionLayer + 3)
 })
