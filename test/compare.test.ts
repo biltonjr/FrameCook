@@ -100,6 +100,25 @@ test('variants endpoint returns rendered revisions with their exact saved clip s
     assert.equal(list[0].clip.hook, 'Hook B')
     assert.equal(list[1].clip.hook, 'First hook')
 
+    for (const [variant, error] of [
+      [{ hook: 'Hook B' }, 'IDENTICAL_VARIANT'],
+      [{ hook: 'Test', hookSound: 'hit' }, 'MULTIPLE_VARIABLES'],
+    ] as const) {
+      const response = await fetch(base + 'projects/ab-demo/hook-lab', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          version: 2,
+          index: 0,
+          render: true,
+          variants: [{ hook: 'Valid' }, variant],
+        }),
+      })
+      assert.equal(response.status, 400)
+      assert.equal((await response.json()).error, error)
+      assert.equal(store.read('ab-demo').version, 2)
+      assert.equal(store.jobs().length, 2)
+    }
     // Hook Lab creates single-variable hook and cold-open teaser variants cleanly via API.
     const labRes = await fetch(base + 'projects/ab-demo/hook-lab', {
       method: 'POST',
@@ -151,4 +170,16 @@ test('matchedPlaybackVolumes attenuates the louder draft to equal LUFS without c
   const built = buildHookVariants(fakeProject, 0, [{ hook: 'Alt hook' }])
   assert.equal(built[0].clip.title, 'Take A · B')
   assert.equal(built[0].diff.singleVariable, true)
+})
+
+test('compare graphic controls as separate variables', () => {
+  const callouts: Edit['callouts'] = [
+    { at: 2e6, duration: 1e6, text: 'Demo', style: 'stat', position: 'middle' },
+  ]
+  assert.deepEqual(diffVariants(clipA, { ...clipA, progressBar: true }).changedVariables, [
+    'progressBar',
+  ])
+  assert.deepEqual(diffVariants(clipA, { ...clipA, callouts }).changedVariables, ['callouts'])
+  assert.equal(diffVariants(clipA, { ...clipA, callouts, progressBar: true }).singleVariable, false)
+  assert.ok(diffVariants(clipA, { ...clipA, callouts: [], progressBar: false }).identical)
 })

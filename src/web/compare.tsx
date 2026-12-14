@@ -3,6 +3,7 @@ import { Pause, Play, SlidersHorizontal, Sparkles, Volume2 } from 'lucide-react'
 import { diffVariants, matchedPlaybackVolumes, type VariantVariable } from '../compare.ts'
 import type { Edit, Project } from '../model.ts'
 import { clipDuration, outputToSource, sourceToOutput } from '../segments.ts'
+import { variantIssue } from '../hooklab.ts'
 import { hookSounds } from '../sound.ts'
 import { clock, SECOND } from '../time.ts'
 import type { Translate } from './timeline.tsx'
@@ -119,15 +120,33 @@ export function ComparePanel({
     }
   }
 
+  const base = p.clips[labIdx]
+  const variant = {
+    ...(labHook.trim() ? { hook: labHook.trim() } : {}),
+    ...(labSound ? { hookSound: labSound } : {}),
+  }
+  const issue =
+    base && (labHook.trim() || labSound) ? variantIssue(base, { ...base, ...variant }) : undefined
+  const problems = {
+    IDENTICAL_VARIANT: t(
+      'Estos ajustes son idénticos al original.',
+      'These settings match the original.',
+    ),
+    MULTIPLE_VARIABLES: t(
+      'Cambia solo el gancho o solo el sonido.',
+      'Change only the hook or only the sound.',
+    ),
+    INACTIVE_HOOK: t(
+      'Activa el cartel inicial para probar esta variante.',
+      'Enable the opening title to test this variant.',
+    ),
+  }
+
   async function createVariant() {
-    const cleanHook = labHook.trim()
-    if (!cleanHook && !labSound) return
+    if (issue || !base || !Object.keys(variant).length) return
     setLabBusy(true)
     setLabNote('')
     try {
-      const variant: Record<string, unknown> = {}
-      if (cleanHook) variant.hook = cleanHook
-      if (labSound) variant.hookSound = labSound
       const result = await api('projects/' + p.id + '/hook-lab', 'POST', {
         version: p.version,
         index: labIdx,
@@ -210,6 +229,8 @@ export function ComparePanel({
     audio: t('Sonido / voz', 'Sound / voice'),
     timing: t('Ritmo / tramos', 'Timing / segments'),
     overlays: t('Capas fijas', 'Overlays'),
+    callouts: t('Tarjetas', 'Callouts'),
+    progressBar: t('Barra de progreso', 'Progress bar'),
   }
 
   const hookLabBox = (
@@ -265,13 +286,18 @@ export function ComparePanel({
         <button
           type="button"
           className="primary lab-create"
-          disabled={labBusy || (!labHook.trim() && !labSound)}
+          disabled={labBusy || !!issue || !base || (!labHook.trim() && !labSound)}
           onClick={() => void createVariant()}
         >
           {labBusy ? t('Creando…', 'Creating…') : t('Crear variante A/B', 'Create A/B variant')}
         </button>
       </div>
-      {labNote && (
+      {issue && (
+        <small className="compare-warn" role="alert">
+          {problems[issue]}
+        </small>
+      )}
+      {!issue && labNote && (
         <small className="lab-note" role="status">
           {labNote}
         </small>

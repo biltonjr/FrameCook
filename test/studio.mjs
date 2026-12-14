@@ -557,6 +557,10 @@ try {
   await overlayBatch
     .locator('.hook-lab input[type=text], .hook-lab input:not([type])')
     .fill('Alternative hook B?')
+  await overlayBatch.getByLabel('Hook sound').selectOption('ding')
+  await overlayBatch.getByText('Change only the hook or only the sound.').waitFor()
+  assert.ok(await overlayBatch.locator('.lab-create').isDisabled())
+  await overlayBatch.getByLabel('Hook sound').selectOption('')
   await overlayBatch.locator('.lab-create').click()
   await overlayBatch.locator('.cut').nth(1).waitFor()
   assert.ok(await overlayBatch.evaluate((el) => el.scrollWidth <= el.clientWidth))

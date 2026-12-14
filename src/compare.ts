@@ -8,7 +8,15 @@ import {
 } from './segments.ts'
 
 export type VariantVariable =
-  'hook' | 'framing' | 'music' | 'captions' | 'audio' | 'timing' | 'overlays'
+  | 'hook'
+  | 'framing'
+  | 'music'
+  | 'captions'
+  | 'audio'
+  | 'timing'
+  | 'overlays'
+  | 'callouts'
+  | 'progressBar'
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 
@@ -95,6 +103,9 @@ export function diffVariants(a: Edit, b: Edit) {
     changed.push('audio')
   if (!same(clipSegments(a), clipSegments(b))) changed.push('timing')
   if (!same([a.overlay, a.brandOverlay], [b.overlay, b.brandOverlay])) changed.push('overlays')
+
+  if (!same(a.callouts ?? [], b.callouts ?? [])) changed.push('callouts')
+  if (!!a.progressBar !== !!b.progressBar) changed.push('progressBar')
 
   const { total, sharedSource } = overlapUs(a, b)
   const shorter = Math.min(clipDuration(a), clipDuration(b))

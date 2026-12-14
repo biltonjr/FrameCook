@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { diffVariants } from './compare.ts'
-import { hookMotions, hookStyles } from './hooks.ts'
+import { hookMotions, hookStyles, hookSpans } from './hooks.ts'
 import type { Edit, Project } from './model.ts'
 import { clipBounds, clipSegments, minSegment, validSegments, type Segment } from './segments.ts'
 import { hookSounds } from './sound.ts'
@@ -52,6 +52,18 @@ function prependTeaser(base: Edit, teaser: Segment, duration: number): Segment[]
   return next
 }
 
+// Check before saving or enqueueing the batch, with the same feedback in Studio.
+export function variantIssue(base: Edit, variant: Edit, diff = diffVariants(base, variant)) {
+  if (diff.identical) return 'IDENTICAL_VARIANT'
+  if (!diff.singleVariable) return 'MULTIPLE_VARIABLES'
+  if (
+    (diff.changedVariables[0] === 'audio' || diff.changedVariables[0] === 'hook') &&
+    !hookSpans(base).length &&
+    !hookSpans(variant).length
+  )
+    return 'INACTIVE_HOOK'
+}
+
 export function buildHookVariants(p: Project, index: number, specs: HookVariantSpec[]) {
   const base = p.clips[index]
   if (!base) throw Error('INVALID_CLIP')
@@ -75,6 +87,9 @@ export function buildHookVariants(p: Project, index: number, specs: HookVariantS
       variant.segments = segments.length > 1 ? segments : undefined
       variant.holdAt = undefined
     }
-    return { clip: variant, diff: diffVariants(base, variant) }
+    const diff = diffVariants(base, variant)
+    const issue = variantIssue(base, variant, diff)
+    if (issue) throw Error(issue)
+    return { clip: variant, diff }
   })
 }
