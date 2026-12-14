@@ -584,12 +584,29 @@ textarea {
   justify-content: center;
   flex-shrink: 0;
 }
+.preview-mode,
 .proxy-toggle {
   border: 1px solid var(--line);
   padding: 5px 8px;
   font-size: 11px;
   color: var(--ink);
   white-space: nowrap;
+}
+.preview-mode[aria-pressed='true'] {
+  background: #73d9ce17;
+  color: var(--mint);
+}
+.preview-status {
+  position: absolute;
+  bottom: 10px;
+  max-width: calc(100% - 20px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 12px;
+  border-radius: 8px;
+  background: #111419f5;
+  font-size: 12px;
 }
 .clipbar > svg {
   color: var(--dim);
@@ -640,6 +657,9 @@ select option {
   border-radius: 8px;
   background: #090a0c;
   box-shadow: 0 8px 26px #0006;
+}
+.preview.composed video {
+  object-fit: contain;
 }
 .preview.original {
   height: auto;

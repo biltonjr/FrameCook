@@ -20,13 +20,14 @@ import { MusicPanel } from './music.tsx'
 import { useHookAudio } from './sound.ts'
 import { SpokenOpening } from './lead.tsx'
 import { ZoomControls } from './zoom.tsx'
+import { usePreview } from './preview.ts'
 import { pictureFrame, SecondView } from './picture.tsx'
 import { Opening } from './opening.tsx'
 import { hookSpans, hookFrame, hookDefault } from '../hooks.ts'
 import { ShotReview } from './assistant.tsx'
 import { direct } from '../direction.ts'
 import { DirectionPanel } from './direction.tsx'
-import { useMemo, useEffect, useRef, useState } from 'react'
+import { useMemo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   Captions,
   Search,
@@ -133,11 +134,15 @@ export function Editor({
       setProxy((old) => ({ ...old, busy: false }))
     }
   }
-  const videoSrc = '/api/projects/' + p.id + (proxy.active ? '/proxy/video' : '/video')
+  const preview = usePreview(p, idx, dirty, t)
+  const composed = !!preview.url
+  const playOnLoad = useRef<'source' | 'preview' | null>(null)
+  const videoSrc =
+    preview.url ?? '/api/projects/' + p.id + (proxy.active ? '/proxy/video' : '/video')
   const vid = useRef<HTMLVideoElement>(null)
   const holdVid = useRef<HTMLVideoElement>(null)
   const { edit: playback, marks } = useMemo(() => direct(clip, p.cues), [clip, p.cues])
-  const enableAudio = useHookAudio(vid, playback, p.cues, muted || original)
+  const enableAudio = useHookAudio(vid, playback, p.cues, muted || original || composed)
   const stopAt = useRef<number | undefined>(undefined)
   const stopOut = useRef<number | undefined>(undefined)
   const segIdx = useRef(0)
@@ -156,7 +161,10 @@ export function Editor({
     us = Math.max(0, Math.min(us, p.duration))
     const hit = segs.findIndex((s) => us >= s.start && us < s.end)
     if (hit >= 0) segIdx.current = hit
-    if (vid.current) vid.current.currentTime = us / SECOND
+    if (preview.loading) preview.clear()
+    const mediaTime = composed ? sourceToOutput(clip, us) : us
+    if (mediaTime === undefined) preview.clear()
+    else if (vid.current) vid.current.currentTime = mediaTime / SECOND
     setAt(us)
   }
   function seekOutput(outUs: number) {
@@ -166,27 +174,35 @@ export function Editor({
       seek(mapped.source)
     }
   }
-  function replayOpening() {
-    if (segs.length > 1) {
-      replayOutput(0, Math.min(totalDuration, 5 * SECOND))
-    } else {
-      replay(clip.start, clip.start + 5 * SECOND)
+  function startVideo() {
+    const video = vid.current!
+    video.play().catch((error) => {
+      if (error.name !== 'AbortError' && error.name !== 'NotAllowedError') fail(true)
+    })
+  }
+  function startPreview() {
+    if (composed) {
+      startVideo()
+      return
     }
+    vid.current?.pause()
+    void preview.prepare()
+  }
+  function replayOpening() {
+    replayOutput(0, Math.min(totalDuration, 5 * SECOND))
   }
   function replayOutput(fromOut: number, untilOut: number) {
     const video = vid.current!
-    const mapped = outputToSource(clip, fromOut)
-    if (!mapped) return
     source(false)
-    if (!muted) enableAudio()
-    seek(mapped.source)
-    segIdx.current = mapped.segment.index
+    setLoopRange(undefined)
+    seekOutput(fromOut)
     stopOut.current = Math.min(totalDuration, untilOut)
     if (window.matchMedia('(max-width: 840px)').matches)
       video.closest('.monitor')?.scrollIntoView({ block: 'center' })
-    video.play().catch((error) => {
-      if (error.name !== 'AbortError') fail(true)
-    })
+    if (preview.enabled) return startPreview()
+    if (!muted) enableAudio()
+    if (segs.length === 1) stopAt.current = segs[0].start + stopOut.current
+    startVideo()
   }
   function playJoin(index: number) {
     const joinOut = segs[index]?.outEnd
@@ -194,16 +210,23 @@ export function Editor({
     replayOutput(Math.max(0, joinOut - 900000), Math.min(totalDuration, joinOut + 1100000))
   }
   function replay(start: number, stop: number) {
-    const video = vid.current!
-    source(false)
-    if (!muted) enableAudio()
-    seek(Math.max(start, clip.start))
+    const from = Math.max(start, clip.start)
+    const segment = segs.find((s) => s.start <= from && from < s.end)
+    if (segment) {
+      replayOutput(
+        segment.outStart + from - segment.start,
+        segment.outStart + Math.min(stop, segment.end) - segment.start,
+      )
+      return
+    }
+    // A transcript gap in discarded footage can only be auditioned on the source.
+    seek(from)
     stopAt.current = stop
-    if (window.matchMedia('(max-width: 840px)').matches)
-      video.closest('.monitor')?.scrollIntoView({ block: 'center' })
-    video.play().catch((error) => {
-      if (error.name !== 'AbortError') fail(true)
-    })
+    source(true)
+    if (composed) {
+      preview.clear()
+      playOnLoad.current = 'source'
+    } else startVideo()
   }
   function changeOpening(patch: Partial<Edit>) {
     const elapsed = sourceToOutput(clip, at) ?? -1
@@ -233,6 +256,7 @@ export function Editor({
     change(patch)
   }
   function reset() {
+    playOnLoad.current = null
     vid.current?.pause()
     seek(segs[0].start)
     search('')
@@ -243,20 +267,42 @@ export function Editor({
     const video = vid.current!
     stopAt.current = undefined
     stopOut.current = undefined
+    if (preview.loading) {
+      playOnLoad.current = null
+      preview.clear()
+      return
+    }
     if (!video.paused) {
       video.pause()
       return
     }
+    if (video.ended || !inClip(clip, at)) seek(segs[0].start)
+    if (!original && !loopRange && preview.enabled) return startPreview()
     if (!muted && !original) enableAudio()
-    if (!inClip(clip, at)) seek(segs[0].start)
-    video.play().catch(() => fail(true))
+    startVideo()
   }
+  useLayoutEffect(() => {
+    if (composed) playOnLoad.current = 'preview'
+    play(false)
+    fail(false)
+  }, [videoSrc, composed])
   useEffect(() => {
     if (!playing) return
     let frame = 0
     function tick() {
       const video = vid.current
       const now = Math.round((video?.currentTime ?? 0) * SECOND)
+      if (composed) {
+        // The media is already cut. Only project the playhead back onto the source UI.
+        if (stopOut.current !== undefined && now >= stopOut.current) {
+          video?.pause()
+          seekOutput(stopOut.current)
+          return
+        }
+        setAt(outputToSource(clip, now)!.source)
+        frame = requestAnimationFrame(tick)
+        return
+      }
       if (loopRange) {
         if (now >= loopRange.end) {
           if (video) video.currentTime = loopRange.start / SECOND
@@ -304,7 +350,7 @@ export function Editor({
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [playing, clip.end, original, segs, loopRange])
+  }, [playing, clip, original, segs, loopRange, composed])
   useEffect(() => {
     if (editing < 0 && !query && current >= 0) {
       const el = list.current?.querySelector<HTMLElement>('[data-active=true]')
@@ -359,8 +405,8 @@ export function Editor({
   const freezeAt = holdOut === undefined ? undefined : outputToSource(clip, holdOut - 1000)?.source
   const holding = !original && holdOut !== undefined && outAt >= holdOut
   const picture = pictureFrame(p, playback, spans, holding ? freezeAt! : at)
-  const view = original ? 'fill' : picture.layout
-  const videoStyle = original ? undefined : picture.style
+  const view = original || composed ? 'fill' : picture.layout
+  const videoStyle = original || composed ? undefined : picture.style
   const safe = clip.safePlatform ? safeZone(clip.safePlatform) : undefined
   const safeWarnings = safeAreaWarnings(clip)
   const title = t('Transcripción', 'Transcript')
@@ -544,7 +590,10 @@ export function Editor({
                                 } else {
                                   setLoopRange({ start: c.start, end: c.end })
                                   seek(c.start)
-                                  void vid.current?.play().catch(() => fail(true))
+                                  if (composed) {
+                                    preview.clear()
+                                    playOnLoad.current = 'source'
+                                  } else startVideo()
                                 }
                               }}
                             >
@@ -642,10 +691,28 @@ export function Editor({
               </select>
               <ChevronDown />
             </div>
+            {!original && (
+              <button
+                className="preview-mode"
+                aria-pressed={preview.enabled}
+                title={t(
+                  'Vista final con el render de exportación o edición rápida',
+                  'Final preview with the export renderer or quick editing',
+                )}
+                onClick={() => {
+                  vid.current?.pause()
+                  playOnLoad.current = null
+                  preview.clear()
+                  preview.choose(!preview.enabled)
+                }}
+              >
+                {preview.enabled ? 'Final' : t('Rápida', 'Quick')}
+              </button>
+            )}
             <button
               className={'proxy-toggle' + (proxy.active ? ' chosen' : '')}
               aria-pressed={proxy.active}
-              disabled={proxy.busy}
+              disabled={proxy.busy || preview.loading || composed}
               title={t(
                 'Proxy 480p solo para editar rápido en portátil (la exportación usa el original)',
                 '480p edit proxy for smooth laptop playback (export always uses the original)',
@@ -690,7 +757,10 @@ export function Editor({
           </div>
           <div className="stage">
             <div
-              className={'preview ' + (original ? 'original' : clip.captionBand ? 'band' : '')}
+              className={
+                'preview ' +
+                (original ? 'original' : composed ? 'composed' : clip.captionBand ? 'band' : '')
+              }
               style={original ? { aspectRatio: p.width + '/' + p.height } : undefined}
             >
               <div className={'picture ' + view + '-view'} onClick={toggle}>
@@ -700,13 +770,25 @@ export function Editor({
                   src={videoSrc}
                   playsInline
                   muted={muted}
-                  onError={() => fail(true)}
-                  onLoadedMetadata={() => seek(inClip(clip, at) ? at : segs[0].start)}
+                  onError={() => {
+                    if (composed) preview.clear()
+                    fail(true)
+                  }}
+                  onLoadedMetadata={(event) => {
+                    event.currentTarget.currentTime = (composed ? outAt : at) / SECOND
+                    if (playOnLoad.current === (composed ? 'preview' : 'source')) {
+                      playOnLoad.current = null
+                      startVideo()
+                    }
+                  }}
                   onPlay={() => play(true)}
                   onPause={() => play(false)}
+                  onEnded={() => {
+                    if (composed) setAt(segs.at(-1)!.end)
+                  }}
                   style={videoStyle}
                 />
-                {freezeAt !== undefined && (
+                {!composed && freezeAt !== undefined && (
                   <video
                     ref={holdVid}
                     className="hold"
@@ -728,7 +810,7 @@ export function Editor({
                     band={clip.captionBand}
                   />
                 )}
-                {!original && inside && insert && (
+                {!original && !composed && inside && insert && (
                   <InsertPreview key={insert.at} item={insert} at={at} playing={playing} />
                 )}
               </div>
@@ -740,7 +822,7 @@ export function Editor({
                   )}
                 </p>
               )}
-              {!original && inside && (
+              {!original && !composed && inside && (
                 <>
                   {clip.overlay && (
                     <img
@@ -810,10 +892,31 @@ export function Editor({
                 </>
               )}
             </div>
+            {(preview.loading || preview.error) && (
+              <div className="preview-status" role="status">
+                {preview.loading
+                  ? t('Preparando vista final…', 'Preparing final preview…')
+                  : preview.error}
+                <button
+                  title={t('Cancelar', 'Cancel')}
+                  onClick={() => {
+                    playOnLoad.current = null
+                    preview.clear()
+                  }}
+                >
+                  <X />
+                </button>
+              </div>
+            )}
             <button
               className="mode"
               title={t('Alternar original y recorte', 'Switch source and crop')}
-              onClick={() => source(!original)}
+              onClick={() => {
+                vid.current?.pause()
+                playOnLoad.current = null
+                preview.clear()
+                source(!original)
+              }}
             >
               {original ? <Scan /> : <Smartphone />}
               {original ? t('Original', 'Source') : '9:16'}
@@ -825,10 +928,16 @@ export function Editor({
             </button>
             <button
               className="play"
-              title={playing ? t('Pausa', 'Pause') : t('Reproducir', 'Play')}
+              title={
+                preview.loading
+                  ? t('Cancelar', 'Cancel')
+                  : playing
+                    ? t('Pausa', 'Pause')
+                    : t('Reproducir', 'Play')
+              }
               onClick={toggle}
             >
-              {playing ? <Pause /> : <Play />}
+              {preview.loading ? <X /> : playing ? <Pause /> : <Play />}
             </button>
             <time>
               {clock(inside ? outAt : 0, true)} <em>/ {clock(totalDuration, true)}</em>
@@ -1457,7 +1566,7 @@ export function Editor({
             change={change}
             video={vid}
             at={at}
-            muted={muted || original}
+            muted={muted || original || composed}
             replay={replayOpening}
           />
         </aside>

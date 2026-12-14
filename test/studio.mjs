@@ -523,9 +523,20 @@ try {
   await overlayPage.locator('.seg-row').nth(1).waitFor()
   await overlayPage.getByRole('button', { name: 'Move segment up 2' }).click()
   assert.equal(await overlayPage.locator('.seg-order').count(), 2)
+  assert.equal(await overlayPage.locator('.preview-mode').getAttribute('aria-pressed'), 'true')
   await overlayPage.locator('.seg-join').first().click()
-  await overlayPage.waitForFunction(() => !document.querySelector('video').paused)
+  await overlayPage.waitForFunction(
+    () => document.querySelector('.preview.composed video')?.paused === false,
+  )
+  assert.equal(
+    await overlayPage
+      .locator('.preview img, .preview .caption, .preview .hook, .preview canvas')
+      .count(),
+    0,
+  )
   await overlayPage.locator('.play').click()
+  await overlayPage.locator('.preview-mode').click()
+  await overlayPage.locator('.preview.composed').waitFor({ state: 'detached' })
   await overlayPage.setViewportSize({ width: 390, height: 820 })
   assert.ok(
     await overlayPage.locator('.segments-panel').evaluate((el) => el.scrollWidth <= el.clientWidth),

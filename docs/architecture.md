@@ -34,6 +34,8 @@ A segmented clip stores disjoint source ranges in playback order. Outer bounds m
 
 `POST /api/projects/:id/preview` validates the current version, clip index, draft edit and cues without saving or creating a job. It returns a matching finished video or composes a temporary 540×960 MP4. The renderer scales only after compositing all layers at export size. The server keeps up to four previews in `cache/previews/` and serves them with byte-range support.
 
+Studio defaults to **Final** playback for clips with segments, shots, direction, animated graphics, overlays, cards, holds or inserts. Play and join review use one composed video on the output clock. Changes discard the active preview, including pending requests. The **Quick** toggle keeps the live browser layers available for immediate adjustments. Source inspection and transcript looping use the original clock.
+
 The [live picture](../src/web/picture.tsx) uses the same render spans as FFmpeg for shot changes, framing and zoom. Studio draws the blurred background or second split-screen pane from the displayed video frame, including after a seek. The browser approximates the blur with a CSS filter.
 
 Studio uses the export caption sizes and centisecond timing for [captions and callouts](../src/web/subtitles.tsx). The preview uses local DejaVu fonts when available. Browser font substitution and line wrapping can still differ from libass. Platform guides appear while paused and clear during playback.
