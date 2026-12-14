@@ -1,4 +1,5 @@
 import { eventFrames } from './server/event-frames.ts'
+import { renderCustomMotion } from './server/graphics.ts'
 import { z } from 'zod'
 import { edit, patch, validate } from './server/store.ts'
 import { capabilities } from './capabilities.ts'
@@ -51,6 +52,44 @@ async function main() {
     data.append('media', await openAsBlob(id), basename(id))
     return request('cutaways', 'POST', data)
   }
+  if (op === 'motion-asset') {
+    if (!id) return request('motion-assets')
+    const data = new FormData()
+    data.append('media', await openAsBlob(id), basename(id))
+    if (arg) data.append('name', arg)
+    return request('motion-assets', 'POST', data)
+  }
+  if (op === 'motion-render' && id) {
+    let width = 1080
+    let height = 1920
+    let durationSec = 3
+    let name = basename(id).replace(/\.[^.]+$/, '')
+    let propsFile: string | undefined
+    for (const token of process.argv.slice(4)) {
+      const m = /^--(width|height|duration|name|props)=(.+)$/.exec(token)
+      if (!m) throw Error('INVALID_MOTION_FLAG')
+      if (m[1] === 'width') width = Number(m[2])
+      else if (m[1] === 'height') height = Number(m[2])
+      else if (m[1] === 'duration') durationSec = Number(m[2])
+      else if (m[1] === 'name') name = m[2]
+      else if (m[1] === 'props') propsFile = m[2]
+    }
+    const props = propsFile ? JSON.parse(await readFile(propsFile, 'utf8')) : undefined
+    const rendered = await renderCustomMotion(id, {
+      width,
+      height,
+      durationUs: Math.round(durationSec * 1e6),
+      props,
+    })
+    try {
+      const data = new FormData()
+      data.append('media', await openAsBlob(rendered.movPath), name + '.mov')
+      data.append('name', name)
+      return await request('motion-assets', 'POST', data)
+    } finally {
+      await rendered.cleanup()
+    }
+  }
   if (op === 'music') {
     if (!id) return request('music')
     const data = new FormData()
@@ -88,6 +127,8 @@ async function main() {
       commands: [
         'capabilities',
         'cutaway FILE',
+        'motion-asset [FILE [NAME]]',
+        'motion-render ENTRY_JSX [--width=W] [--height=H] [--duration=S] [--name=NAME] [--props=JSON]',
         'projects',
         'import FILE',
         'music [FILE [neutral|calm|focus|energy]]',

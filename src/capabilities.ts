@@ -20,6 +20,7 @@ import {
   pointerDirections,
 } from './layers.ts'
 import { layouts, platforms } from './layout.ts'
+import { motionAssetLimit } from './motion-assets.ts'
 import { visualFields } from './looks.ts'
 import { outcomeNiches, outcomePlatforms, outcomeTestedVariables } from './outcomes.ts'
 import {
@@ -62,6 +63,10 @@ export const capabilities = {
     pointerDirections,
     counterEasings,
     maxLayers,
+    motionAssets: 'motion-asset [FILE [NAME]]',
+    customMotionRender:
+      'motion-render ENTRY_JSX [--width=W] [--height=H] [--duration=S] [--name=NAME] [--props=JSON]',
+    motionAssetLimit,
   },
   inserts: { insertModes, insertLimit, maxInserts, import: 'cutaway FILE' },
   audio: {
