@@ -1,3 +1,4 @@
+import { eventFrames } from './server/event-frames.ts'
 import { z } from 'zod'
 import { edit, patch, validate } from './server/store.ts'
 import { capabilities } from './capabilities.ts'
@@ -88,6 +89,7 @@ async function main() {
         'align ID INDEX',
         'review ID INDEX [PLAN]',
         'preview ID INDEX [PLAN]',
+        'preview-frames ID INDEX [PLAN]',
         'frames ID INDEX [COUNT]',
         'tighten ID INDEX [MIN_PAUSE_MS]',
         'hook-lab ID FILE_OR_STDIN_DASH',
@@ -161,7 +163,7 @@ async function main() {
     )
   const p: Project = await request(path)
   if (op === 'align') return alignClip(p, Number(arg))
-  if (op === 'preview' || op === 'review') {
+  if (op === 'preview' || op === 'preview-frames' || op === 'review') {
     const index = Number(arg)
     if (!p.clips[index]) throw Error('INVALID_CLIP')
     if (extra) {
@@ -181,7 +183,9 @@ async function main() {
       clip: p.clips[index],
       cues: p.cues,
     })
-    return { url: new URL(url, base).href, review: report }
+    const samples =
+      op === 'preview-frames' ? await eventFrames(url, p.clips[index], report) : undefined
+    return { url: new URL(url, base).href, review: report, ...samples }
   }
   if (op === 'frames')
     return sampleClipFrames(p, Number(arg), { count: extra ? Number(extra) : undefined })

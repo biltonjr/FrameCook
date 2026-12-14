@@ -76,10 +76,41 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
     await writeFile(file, JSON.stringify(draft))
     const report = await fc('review', p.id, '0', file)
     assert.equal(report.duration, 2000000)
+    assert.ok(report.plan.warnings.some((w: { code: string }) => w.code === 'POSSIBLE_OVERLAP'))
     clip.hook = ''
     await writeFile(file, JSON.stringify(draft))
-    const preview = await fc('preview', p.id, '0', file)
+    const preview = await fc('preview-frames', p.id, '0', file)
     assert.equal(preview.review.hook, '')
+    assert.deepEqual(preview.review.plan.warnings, [])
+    assert.equal(preview.omitted, 0)
+    async function color(reason: string, y: number) {
+      const frame = preview.frames.find((f: { reasons: string[] }) => f.reasons.includes(reason))
+      assert.ok(frame, reason)
+      const { stdout } = await run(
+        'ffmpeg',
+        [
+          '-v',
+          'error',
+          '-i',
+          frame.file,
+          '-vf',
+          'crop=2:2:216:' + y,
+          '-frames:v',
+          '1',
+          '-pix_fmt',
+          'rgb24',
+          '-f',
+          'rawvideo',
+          '-',
+        ],
+        { encoding: 'buffer' },
+      )
+      return stdout[0] > stdout[2] ? 'red' : 'blue'
+    }
+    assert.equal(await color('insert active', 180), 'red')
+    assert.equal(await color('before cut', 450), 'blue')
+    assert.equal(await color('cut', 450), 'red')
+    assert.equal(await color('after cut', 450), 'red')
     const result = await fetch(preview.url)
     assert.equal(result.status, 200)
     assert.ok((await result.arrayBuffer()).byteLength)

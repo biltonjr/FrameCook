@@ -23,6 +23,7 @@ These commands leave project revisions unchanged. Media inspection can use CPU a
 | `context ID [FIRST_CUE [COUNT]]` | Rows of absolute cue index, start, end and text. With a start only, reads up to 200 cues. With neither argument, reads the entire track. |
 | `scout ID [LIMIT [FOCUS]] [--multimodal]` | Up to 20 proposals, default 8. Omit the topic for uncaptioned action. Use `scout ID 8 "objection"` for a text query. |
 | `brief ID INDEX` | Edit and nearby transcript context for direction. This reads the project snapshot. Look up external rules separately. |
+| `preview-frames ID INDEX [PLAN]` | Same composite and report as preview, plus up to 64 JPEGs under `cache/frames` with output and source timestamps, reasons and a count of omitted targets. |
 | `preview ID INDEX [PLAN]` | Compose the saved cut or a temporary draft. Returns a local MP4 URL and the review. Creates no revision or export job. |
 | `review ID INDEX [PLAN]` | Saved or temporary cut, editorial marks, timing, overlaps, campaign checks, post checks and platform drafts. |
 | `analyze ID INDEX` | Optional Python shot, face and pause analysis. Outer source span must be 0.5–120 s. |
@@ -36,8 +37,10 @@ For a temporary review or preview, pass a JSON object with the current `version`
 ```sh
 npm run --silent fc -- get "$ID" | node -e 'const p=JSON.parse(require("fs").readFileSync(0,"utf8")); console.log(JSON.stringify({version:p.version,clip:p.clips[0]}))' > .framecook/draft.json
 npm run --silent fc -- review "$ID" 0 .framecook/draft.json
-npm run --silent fc -- preview "$ID" 0 .framecook/draft.json
+npm run --silent fc -- preview-frames "$ID" 0 .framecook/draft.json
 ```
+
+Use `frames` to inspect raw source evidence. Use `preview-frames` to check the edited opening, ending, joins, warnings, story beats and visual changes. The sampler groups requests that land on the same displayed frame and prioritizes the opening, ending and joins. `sourceUs` describes the underlying cut even when an insert covers the picture. Play the returned URL for sound, motion and any omitted events. A new preview usually uses a 540 × 960 render. Check fine details on the full export.
 
 ## Import, edit and generate
 

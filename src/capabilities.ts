@@ -36,5 +36,11 @@ export const capabilities = {
   callouts: { calloutPositions, calloutStyles, maxCallouts },
   inserts: { insertModes, insertLimit, maxInserts, import: 'cutaway FILE' },
   audio: { hookSounds, hookSoundTimings, wordSoundModes, voicePresets, music: 'music [FILE]' },
-  inspection: ['frames ID INDEX', 'analyze ID INDEX', 'review ID INDEX', 'preview ID INDEX [PLAN]'],
+  inspection: [
+    'frames ID INDEX',
+    'analyze ID INDEX',
+    'review ID INDEX [PLAN]',
+    'preview ID INDEX [PLAN]',
+    'preview-frames ID INDEX [PLAN]',
+  ],
 }
