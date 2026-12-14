@@ -784,54 +784,65 @@ export async function scanMediaSignals(
   source: string,
   duration: number,
 ): Promise<import('../moments.ts').MediaSignals> {
-  const cap = Math.min(duration, 1800 * SECOND)
-  const { stderr } = await run(
-    'ffmpeg',
-    [
-      '-v',
-      'info',
-      '-nostdin',
-      '-hide_banner',
-      '-nostats',
-      '-threads',
-      '2',
-      ...restrict,
-      '-t',
-      String(cap / SECOND),
-      '-i',
-      source,
-      '-vf',
-      'fps=2,scale=160:-2,scdet=threshold=10,tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG',
-      '-f',
-      'null',
-      '-',
-    ],
-    { timeout: 120000, maxBuffer: 8_000_000 },
-  )
-  const cuts = Array.from(stderr.matchAll(/lavfi\.scd\.time:\s*([\d.]+)/g), (m) =>
-    Math.round(Number(m[1]) * SECOND),
-  ).filter((t) => Number.isSafeInteger(t) && t > 0 && t < cap)
+  const cuts: number[] = []
   const visual: { start: number; end: number; score: number }[] = []
-  let idx = 0
-  for (const m of stderr.matchAll(/YAVG=([\d.]+)/g)) {
-    const score = Number(m[1])
-    const start = idx * 500000
-    idx++
-    if (Number.isFinite(score) && score >= 8 && start < cap) {
-      visual.push({ start, end: Math.min(cap, start + 500000), score })
-    }
-  }
-  const peaks = await waveform(source, 0, Math.min(cap, 300 * SECOND)).catch(() => [])
   const audio: { start: number; end: number; peak: number }[] = []
-  // Aggregate ~25 ms waveform bins into 1 s windows for lightweight scoring.
-  for (let i = 0; i < peaks.length; i += 40) {
-    const peak = Math.max(0, ...peaks.slice(i, i + 40))
-    if (peak >= 60) {
-      const start = Math.round(i * 25000)
-      audio.push({ start, end: Math.min(cap, start + SECOND), peak })
+  const hasAudio = (await probe(source)).audio
+  let audioUs = 0
+  // Bound each decoder process and its stdout, not the duration of the recording.
+  for (let from = 0; from < duration; from += 120 * SECOND) {
+    const until = Math.min(duration, from + 120 * SECOND)
+    // Include one preceding sample so the first transition in each block is retained.
+    const seek = Math.max(0, from - 500000)
+    const { stderr } = await run(
+      'ffmpeg',
+      [
+        '-v',
+        'info',
+        '-nostdin',
+        '-hide_banner',
+        '-nostats',
+        '-threads',
+        '2',
+        ...restrict,
+        '-ss',
+        String(seek / SECOND),
+        '-t',
+        String((until - seek) / SECOND),
+        '-i',
+        source,
+        '-an',
+        '-vf',
+        'fps=2,scale=160:-2,scdet=threshold=10,tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG',
+        '-f',
+        'null',
+        '-',
+      ],
+      { timeout: 120000, maxBuffer: 8_000_000 },
+    )
+    for (const m of stderr.matchAll(/lavfi\.scd\.time:\s*([\d.]+)/g)) {
+      const at = seek + Math.round(Number(m[1]) * SECOND)
+      if (at > 0 && at >= from && at < until) cuts.push(at)
+    }
+    let at = seek
+    for (const line of stderr.split('\n')) {
+      const stamp = line.match(/pts_time:\s*([\d.]+)/)
+      if (stamp) at = seek + Math.round(Number(stamp[1]) * SECOND)
+      const score = Number(line.match(/YAVG=([\d.]+)/)?.[1])
+      if (score >= 8 && at >= from && at < until)
+        visual.push({ start: at, end: Math.min(until, at + 500000), score })
+    }
+    if (!hasAudio) continue
+    const peaks = await waveform(source, from, until)
+    audioUs += Math.min(until - from, peaks.length * 25000)
+    for (let i = 0; i < peaks.length; i += 40) {
+      const peak = Math.max(...peaks.slice(i, i + 40))
+      const start = from + i * 25000
+      if (peak >= 60 && start < until)
+        audio.push({ start, end: Math.min(until, start + SECOND), peak })
     }
   }
-  return { cuts, visual, audio }
+  return { cuts, visual, audio, coverage: { videoUs: duration, audioUs } }
 }
 
 // Detect source-clock audio silence spans over a bounded interval using FFmpeg silencedetect.

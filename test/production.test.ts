@@ -117,6 +117,13 @@ test('scanMediaSignals extracts scene cuts, motion and audio energy from synthet
     assert.ok(signals.cuts.length >= 1)
     assert.ok(signals.visual.length >= 1)
     assert.ok(signals.audio.length >= 1)
+    const result = await scout(
+      { ...p, campaign: null, cues: [], duration: 4e6 },
+      { version: 1, multimodal: true },
+      file,
+    )
+    assert.ok(result.moments.some((m) => m.uncaptioned))
+    assert.equal(result.coverage?.videoUs, 4e6)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -198,5 +205,69 @@ test('review and production use retained segments, including interleaved cuts', 
   } finally {
     store.db.close()
     await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('action in a long cue gap is independently selectable without manufacturing dialogue', async () => {
+  const project = { ...p, duration: 24e6, cues: [p.cues[0], p.cues[3]] }
+  const media = { cuts: [10e6, 12e6], visual: [{ start: 9e6, end: 10e6, score: 42 }], audio: [] }
+  const picks = moments(project, 8, '', false, media)
+  const action = picks.find((m) => m.uncaptioned)!
+  assert.deepEqual(
+    [action.start, action.end, action.text, action.first, action.last],
+    [6e6, 18e6, '', null, null],
+  )
+  assert.ok(!moments(project, 8, 'preguntas', false, media).some((m) => m.uncaptioned))
+  assert.ok(!moments(project, 8, '', true, media).some((m) => m.uncaptioned))
+  assert.deepEqual(
+    moments({ ...project, cues: [] }, 8, '', false, { cuts: [], visual: [], audio: [] }),
+    [],
+  )
+  const store = new Store(':memory:')
+  const root = await mkdtemp(join(tmpdir(), 'fc-action-'))
+  try {
+    store.create(project)
+    await writeFile(join(root, p.id + '.video'), 'fixture')
+    const result = await produce(store, root, p.id, {
+      version: 1,
+      name: 'Action',
+      allowUncaptioned: true,
+      clips: [{ start: action.start, end: action.end, title: 'Action' }],
+    })
+    assert.ok(result.flags[0].includes('CAPTIONS'))
+  } finally {
+    store.db.close()
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('scan preserves absolute timestamps beyond the old audio and video limits', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'fc-long-signals-'))
+  try {
+    const file = join(dir, 'long.mp4')
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      "color=black:s=32x24:r=2:d=1803,drawbox=color=white:t=fill:enable='gte(t,1801)'",
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=sample_rate=8000:duration=304',
+      '-c:v',
+      'libx264',
+      '-c:a',
+      'aac',
+      file,
+    ])
+    const evidence = await scanMediaSignals(file, 1803e6)
+    assert.ok(evidence.audio.some((w) => w.start >= 300e6))
+    assert.ok(evidence.visual.some((w) => w.start === 1801e6))
+    assert.ok(evidence.cuts.includes(1801e6))
+    assert.ok(evidence.coverage!.audioUs < 305e6)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
   }
 })

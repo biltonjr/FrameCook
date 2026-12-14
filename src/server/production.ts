@@ -33,6 +33,7 @@ const plan = z
     campaign: profile.nullable().optional(),
     autoFrame: z.boolean().default(false),
     autoZoom: z.boolean().default(false),
+    allowUncaptioned: z.boolean().default(false),
     render: z.boolean().default(false),
     clips: z
       .array(
@@ -66,7 +67,7 @@ export async function directDraft(store: Store, home: string, source: string, ra
 export async function scout(p: Project, raw: unknown, sourcePath?: string) {
   const data = options.parse(raw)
   if (data.version !== p.version) throw Error('CONFLICT')
-  if (!p.cues.length) throw Error('EMPTY_TRANSCRIPT')
+  if (!p.cues.length && !(data.multimodal && sourcePath)) throw Error('EMPTY_TRANSCRIPT')
   const media =
     data.multimodal && sourcePath ? await scanMediaSignals(sourcePath, p.duration) : undefined
   const report = scoutReport(p, data.limit, data.focus, data.exclude, media)
@@ -76,11 +77,12 @@ export async function scout(p: Project, raw: unknown, sourcePath?: string) {
     timebase: 'source microseconds',
     campaign: p.campaign,
     multimodal: !!media,
+    coverage: media?.coverage,
     moments: report.moments,
     rejectedDuplicates: report.rejectedDuplicates,
   }
 }
-function validateRanges(p: Project, clips: Edit[]) {
+function validateRanges(p: Project, clips: Edit[], allowUncaptioned: boolean) {
   const seen = new Set<string>()
   for (const [i, c] of clips.entries()) {
     if (c.start + 500000 > c.end || c.end > p.duration) throw Error('INVALID_RANGE')
@@ -91,6 +93,7 @@ function validateRanges(p: Project, clips: Edit[]) {
       .toLowerCase()
       .replace(/[^\p{L}\p{N}]+/gu, ' ')
       .trim()
+    if (!text && allowUncaptioned) continue
     if (!text) throw Error('EMPTY_TRANSCRIPT')
     if (seen.has(text)) throw Error('REPEATED_CUT')
     seen.add(text)
@@ -100,7 +103,7 @@ export async function produce(store: Store, home: string, source: string, raw: u
   const data = plan.parse(raw)
   const p = store.read(source)
   if (data.version !== p.version) throw Error('CONFLICT')
-  validateRanges(p, data.clips)
+  validateRanges(p, data.clips, data.allowUncaptioned)
   const campaign = data.campaign === undefined ? p.campaign : data.campaign
   const id = randomUUID(),
     original = join(home, p.id + '.video'),

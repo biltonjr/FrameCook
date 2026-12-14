@@ -56,7 +56,7 @@ async function main() {
         'get ID [VERSION]',
         'captions ID FILE [OFFSET_SECONDS]',
         'context ID [FIRST_CUE [COUNT]]',
-        'scout ID [LIMIT [FOCUS]]',
+        'scout ID [LIMIT [FOCUS]] [--multimodal]',
         'brief ID INDEX',
         'direct ID FILE_OR_STDIN_DASH',
         'produce ID FILE_OR_STDIN_DASH',
@@ -167,9 +167,9 @@ async function main() {
   if (op === 'scout')
     return request(path + '/scout', 'POST', {
       version: p.version,
-      limit: arg ? Number(arg) : undefined,
+      limit: arg && arg !== '--multimodal' ? Number(arg) : undefined,
       focus: extra === '--multimodal' ? undefined : extra,
-      multimodal: extra === '--multimodal' || process.argv[6] === '--multimodal',
+      multimodal: process.argv.slice(4).includes('--multimodal'),
     })
   if (op === 'context') {
     const first = Number(arg ?? 0),

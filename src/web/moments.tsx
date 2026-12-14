@@ -25,7 +25,9 @@ export function Moments({
   const [focus, filter] = useState('')
   const [limit, count] = useState(8)
   const [skip, exclude] = useState(false)
-  const [multimodal, setMultimodal] = useState(false)
+  const [combine, setMultimodal] = useState(false)
+  const multimodal = combine || !p.cues.length
+  const [coverage, setCoverage] = useState<{ videoUs: number; audioUs: number }>()
   const [list, set] = useState<Draft[]>()
   const [duplicates, setDuplicates] = useState<RejectedDuplicate[]>([])
   const [index, select] = useState(0)
@@ -70,7 +72,9 @@ export function Moments({
         ? frame
           ? t('Analizando planos…', 'Analyzing shots…')
           : t('Creando proyecto…', 'Creating project…')
-        : t('Buscando en la transcripción…', 'Searching the transcript…'),
+        : multimodal
+          ? t('Analizando imagen y audio…', 'Scanning video and audio…')
+          : t('Buscando en la transcripción…', 'Searching the transcript…'),
     )
     lock(true)
     try {
@@ -80,6 +84,7 @@ export function Moments({
           name,
           render,
           autoFrame: frame,
+          allowUncaptioned: selected.some((v) => v.uncaptioned),
           autoZoom: zoom,
           clips: selected.map(({ start, end, title, hook }) => ({
             start,
@@ -93,16 +98,19 @@ export function Moments({
       } else {
         const res = await api(path + '/scout', 'POST', {
           version: p.version,
-          focus,
+          focus: p.cues.length ? focus : '',
           limit,
           exclude: skip,
           multimodal,
         })
         select(0)
+        setCoverage(res.coverage)
         setDuplicates(res.rejectedDuplicates ?? [])
         set(
           res.moments.map((v: Moment) => {
-            const opening = v.text.split(/(?<=[.!?])\s+/)[0]
+            const opening = v.uncaptioned
+              ? t('Acción sin subtítulos', 'Uncaptioned action') + ' · ' + clock(v.start)
+              : v.text.split(/(?<=[.!?])\s+/)[0]
             const title =
               opening.length > 72 ? opening.slice(0, 69).replace(/\s+\S*$/, '') + '…' : opening
             return { ...v, selected: false, title, hook: '' }
@@ -139,15 +147,6 @@ export function Moments({
       message('')
     }
   }
-  if (!p.cues.length)
-    return (
-      <p>
-        {t(
-          'Importa un SRT o VTT en Transcripción para buscar momentos.',
-          'Import SRT or VTT in Transcript to search for moments.',
-        )}
-      </p>
-    )
   return (
     <div className="moments">
       <form
@@ -171,6 +170,7 @@ export function Moments({
           {t('Tema o frase', 'Topic or phrase')}
           <input
             type="search"
+            disabled={!p.cues.length}
             placeholder={t('Toda la entrevista', 'Entire interview')}
             maxLength={100}
             value={focus}
@@ -201,6 +201,7 @@ export function Moments({
         <input
           type="checkbox"
           checked={multimodal}
+          disabled={!p.cues.length}
           onChange={(e) => setMultimodal(e.target.checked)}
         />
         {t(
@@ -208,6 +209,12 @@ export function Moments({
           'Combine scene cuts, visual motion and audio energy',
         )}
       </label>
+      {coverage && (
+        <small>
+          {t('Analizado', 'Scanned')} · {t('Vídeo', 'Video')} {clock(coverage.videoUs)} · Audio{' '}
+          {clock(coverage.audioUs)}
+        </small>
+      )}
       {error && <p role="alert">{error}</p>}
       {status && (
         <div role="status" className="row">
@@ -222,8 +229,8 @@ export function Moments({
           </h3>
           <p>
             {t(
-              'Busca preguntas, ejemplos y contrastes en los subtítulos. Escucha cada tramo y comprueba quién habla antes de elegir.',
-              'Find questions, examples and contrasts in captions. Listen to each passage and check the speaker before choosing.',
+              'Busca frases en los subtítulos o deja el tema vacío para encontrar también escenas de acción sin transcripción con el análisis de imagen y audio.',
+              'Search captions for a phrase or leave the topic blank to also find uncaptioned action with video and audio analysis.',
             )}
           </p>
           {p.campaign && (
@@ -327,7 +334,14 @@ export function Moments({
                   <summary>{t('Antes del corte', 'Before the cut')}</summary>
                   <p>{current.before || '—'}</p>
                 </details>
-                <p>{current.text}</p>
+                <p>
+                  {current.uncaptioned
+                    ? t(
+                        'Tramo sin subtítulos. Revisa la acción y comprueba si falta diálogo antes de publicarlo.',
+                        'Uncaptioned passage. Review the action and check for missing dialogue before publishing.',
+                      )
+                    : current.text}
+                </p>
                 {current.payoff && (
                   <p className="payoff">
                     <b>{t('Remate', 'Payoff')}:</b> {current.payoff}

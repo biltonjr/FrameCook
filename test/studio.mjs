@@ -56,6 +56,17 @@ try {
   await page.locator('.landing').waitFor()
   await page.locator('input[type=file]').first().setInputFiles(file)
   await page.locator('.monitor').waitFor()
+  // Uncaptioned media can be scouted before importing the transcript.
+  await page.locator('.batch-open').click()
+  const silentBatch = page.locator('.batch')
+  await silentBatch.getByRole('button', { name: 'Buscar momentos' }).click()
+  await silentBatch.locator('.finder button').click()
+  await silentBatch.getByText(/Tramo sin subtítulos/).waitFor()
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    assert.ok(await silentBatch.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  }
+  await page.keyboard.press('Escape')
   await page.locator('input[accept=".vtt,.srt"]').setInputFiles(srt)
   await page.locator('.importer .new').click()
   await page.getByText('Hola mundo', { exact: true }).first().waitFor()

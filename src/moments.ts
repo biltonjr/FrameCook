@@ -1,5 +1,6 @@
 import type { Project } from './model.ts'
 import { overlapUs } from './segments.ts'
+import { cueGaps } from './captions.ts'
 import { SECOND } from './time.ts'
 
 export type Signal =
@@ -14,6 +15,7 @@ export type Signal =
   | 'audio_peak'
 
 export interface MediaSignals {
+  coverage?: { videoUs: number; audioUs: number }
   cuts: number[]
   visual: { start: number; end: number; score: number }[]
   audio: { start: number; end: number; peak: number }[]
@@ -22,8 +24,9 @@ export interface MediaSignals {
 export type Moment = {
   start: number
   end: number
-  first: number
-  last: number
+  first: number | null
+  last: number | null
+  uncaptioned?: boolean
   text: string
   payoff: string
   takeaway: string
@@ -111,6 +114,51 @@ function extractPayoff(parts: Unit[]) {
   return sentences.at(-1) ?? last
 }
 
+// The scanner emits sorted, non-overlapping samples. Skip earlier samples on long sources.
+function lowerBound<T>(items: T[], matches: (x: T) => boolean) {
+  let lo = 0,
+    hi = items.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if (matches(items[mid])) hi = mid
+    else lo = mid + 1
+  }
+  return lo
+}
+function measure(media: MediaSignals, start: number, end: number, signals: Signal[]) {
+  const cuts = lowerBound(media.cuts, (t) => t >= end) - lowerBound(media.cuts, (t) => t > start)
+  let visualPeak = 0,
+    audioPeak = 0,
+    active = 0
+  for (
+    let i = lowerBound(media.visual, (w) => w.end > start);
+    i < media.visual.length && media.visual[i].start < end;
+    i++
+  ) {
+    visualPeak = Math.max(visualPeak, media.visual[i].score)
+    if (media.visual[i].score >= 12) active++
+  }
+  for (
+    let i = lowerBound(media.audio, (w) => w.end > start);
+    i < media.audio.length && media.audio[i].start < end;
+    i++
+  ) {
+    audioPeak = Math.max(audioPeak, media.audio[i].peak)
+  }
+  if (cuts) signals.push('scene_cut')
+  if (visualPeak >= 12) signals.push('visual_activity')
+  if (audioPeak >= 70) signals.push('audio_peak')
+  return {
+    score: Math.min(1.5, cuts * 0.5) + (visualPeak >= 12 ? 1.2 : 0) + (audioPeak >= 70 ? 1 : 0),
+    active,
+    summary: {
+      cuts,
+      visualPeak: Number(visualPeak.toFixed(1)),
+      audioPeak: Number(audioPeak.toFixed(1)),
+    },
+  }
+}
+
 // Rank audition points using observable language, timing and optional media activity, never predicted views.
 export function scoutReport(
   p: Project,
@@ -128,6 +176,7 @@ export function scoutReport(
   const ad =
     /\b(suscribete|patrocinador|sponsor|subscribe|codigo de descuento|en la descripcion|hasta el proximo|gracias por venir|thank you for watching|nos vemos en el siguiente)\b/
   const pool: {
+    action?: Moment
     score: number
     a: number
     b: number
@@ -179,36 +228,9 @@ export function scoutReport(
       }
       let mediaSummary: { cuts: number; visualPeak: number; audioPeak: number } | undefined
       if (media) {
-        const cuts = media.cuts.filter((t) => t > u.start && t < v.end).length
-        const visualPeak = Math.max(
-          0,
-          ...media.visual
-            .filter((w) => intersects({ start: u.start, end: v.end }, w))
-            .map((w) => w.score),
-        )
-        const audioPeak = Math.max(
-          0,
-          ...media.audio
-            .filter((w) => intersects({ start: u.start, end: v.end }, w))
-            .map((w) => w.peak),
-        )
-        mediaSummary = {
-          cuts,
-          visualPeak: Number(visualPeak.toFixed(1)),
-          audioPeak: Number(audioPeak.toFixed(1)),
-        }
-        if (cuts > 0) {
-          signals.push('scene_cut')
-          score += Math.min(1.5, cuts * 0.5)
-        }
-        if (visualPeak >= 12) {
-          signals.push('visual_activity')
-          score += 1.2
-        }
-        if (audioPeak >= 70) {
-          signals.push('audio_peak')
-          score += 1
-        }
+        const evidence = measure(media, u.start, v.end, signals)
+        mediaSummary = evidence.summary
+        score += evidence.score
       }
       if (soft || !v.closed) signals.push('estimate')
       if (soft) score -= 3
@@ -229,12 +251,65 @@ export function scoutReport(
     }
     if (choice) pool.push(choice)
   }
+  // Independently audition gaps, including entirely uncaptioned recordings. A topic
+  // filter has no textual evidence here and must not return unrelated action.
+  if (media && !query) {
+    const minAction = Math.max(2 * SECOND, (p.campaign?.minSeconds ?? 0) * SECOND)
+    const size = Math.min(max, Math.max(minAction, 24 * SECOND))
+    if (size >= minAction)
+      for (const gap of cueGaps(p.cues, 0, p.duration, minAction)) {
+        for (let pos = gap.start; ; pos += Math.floor(size / 2)) {
+          const end = Math.min(pos + size, gap.end)
+          const start = Math.max(gap.start, end - size)
+          const signals: Signal[] = []
+          const evidence = measure(media, start, end, signals)
+          const overlaps = p.clips.flatMap((c, i) =>
+            overlapUs({ start, end }, c).total ? [i] : [],
+          )
+          const { cuts, audioPeak, visualPeak } = evidence.summary
+          if (
+            !(exclude && overlaps.length) &&
+            (evidence.active >= 2 || cuts >= 2 || visualPeak >= 22 || audioPeak >= 80)
+          ) {
+            const next = lowerBound(p.cues, (c) => c.start >= end)
+            const action: Moment = {
+              start,
+              end,
+              first: null,
+              last: null,
+              uncaptioned: true,
+              text: '',
+              payoff: '',
+              takeaway: '',
+              signals,
+              overlaps,
+              media: evidence.summary,
+              before: p.cues[next - 1]?.text ?? '',
+              after: p.cues[next]?.text ?? '',
+            }
+            pool.push({
+              score: 3 + evidence.score + Math.min(3, evidence.active / 4),
+              a: next,
+              b: next,
+              signals,
+              action,
+            })
+          }
+          if (end === gap.end) break
+        }
+      }
+  }
   const results: Moment[] = [],
-    seen: { words: Set<string>; payoff: string }[] = [],
+    seen: { words: Set<string>; payoff: string; index: number }[] = [],
     rejectedDuplicates: RejectedDuplicate[] = []
-  for (const { a, b, signals, mediaSummary } of pool.sort(
+  for (const { a, b, signals, mediaSummary, action } of pool.sort(
     (x, y) => y.score - x.score || x.a - y.a,
   )) {
+    if (action) {
+      if (!results.some((m) => intersects(action, m))) results.push(action)
+      if (results.length >= limit) break
+      continue
+    }
     const { first, start } = units[a],
       { last, end } = units[b]
     if (results.some((m) => intersects({ start, end }, m))) continue
@@ -244,10 +319,10 @@ export function scoutReport(
     const words = keywords(text)
     const cleanPayoff = clean(payoff)
     const dupIndex = seen.findIndex(
-      (s, i) =>
+      (s) =>
         repeated(words, s.words) ||
         (cleanPayoff.length >= 16 && s.payoff === cleanPayoff) ||
-        clean(results[i].text) === clean(text),
+        clean(results[s.index].text) === clean(text),
     )
     if (dupIndex >= 0) {
       rejectedDuplicates.push({
@@ -255,7 +330,7 @@ export function scoutReport(
         end,
         payoff,
         reason: 'DUPLICATE_IDEA',
-        duplicateOf: dupIndex,
+        duplicateOf: seen[dupIndex].index,
       })
       continue
     }
@@ -275,7 +350,7 @@ export function scoutReport(
       overlaps: p.clips.flatMap((c, i) => (overlapUs({ start, end }, c).total > 0 ? [i] : [])),
       ...(mediaSummary ? { media: mediaSummary } : {}),
     })
-    seen.push({ words, payoff: cleanPayoff })
+    seen.push({ words, payoff: cleanPayoff, index: results.length - 1 })
     if (results.length >= limit) break
   }
   return { moments: results, rejectedDuplicates }
