@@ -155,12 +155,12 @@ test('safe-area warnings, independent brand overlays and layout recommendations 
   assert.deepEqual(rep.safeAreaWarnings, ['SAFE_BOTTOM_CAPTIONS'])
 })
 
-function pixelAt(file: string, x: number, y: number) {
+function pixelAt(file: string, x: number, y: number, time = '0.3') {
   const buf = execFileSync('ffmpeg', [
     '-v',
     'error',
     '-ss',
-    '0.3',
+    time,
     '-i',
     file,
     '-frames:v',
@@ -363,7 +363,7 @@ test('render split-screen for two-person shots and blur-fit for wide full-width 
       '-f',
       'lavfi',
       '-i',
-      'color=red:s=320x280:r=25:d=1',
+      'color=red:s=320x280:r=25:d=1,drawbox=x=0:y=0:w=16:h=ih:c=white:t=fill',
       '-filter_complex',
       '[0:v][1:v]overlay=0:440[v]',
       '-map',
@@ -385,6 +385,7 @@ test('render split-screen for two-person shots and blur-fit for wide full-width 
       y: 25,
       splitX: 50,
       splitRatio: 32,
+      zoomBeats: [{ at: 0, duration: 800000, amount: 15, mode: 'snap' }],
       camRect: { x: 0, y: 0.62, w: 0.25, h: 0.38 },
     }
     assert.equal(edit.safeParse(gameClip).success, true)
@@ -397,6 +398,9 @@ test('render split-screen for two-person shots and blur-fit for wide full-width 
     const gameOut = join(dir, 'gaming')
     await render(gameSource, gameOut, gameClip, [], () => {}, dir)
     const gameMp4 = join(gameOut, 'clip.mp4')
+    assert.ok(pixelAt(gameMp4, 8, 300, '0')[1] > 175, 'white edge before zoom')
+    assert.ok(pixelAt(gameMp4, 8, 300)[1] < 75, 'zoom crops the facecam edge')
+    assert.ok(pixelAt(gameMp4, 8, 300, '0.9')[1] > 175, 'white edge restored')
     const camBand = pixelAt(gameMp4, 530, 300) // inside top 32% (0..614px)
     const playBand = pixelAt(gameMp4, 530, 760) // inside bottom 68% (614..1920px)
     assert.ok(

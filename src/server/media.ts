@@ -471,6 +471,10 @@ function cropChain(
     const topH = Math.max(2, Math.floor((picture * ratio) / 2) * 2)
     const botH = picture - topH
     const splitX = (clip.splitX ?? 75) / 100
+    // Emphasize the speaker without moving the gameplay or the panel boundary.
+    const topScale = emphasis
+      ? `scale=w='2*round(1080*(100+${emphasis})/200)':h='2*round(${topH}*(100+${emphasis})/200)':eval=frame${cropArgs(1080, topH)}`
+      : `scale=1080:${topH}`
     const r = clip.camRect
     const camCrop = r
       ? `crop=w=max(2\\,trunc(iw*${r.w}/2)*2):h=max(2\\,trunc(ih*${r.h}/2)*2):x=trunc(iw*${r.x}):y=trunc(ih*${r.y}),`
@@ -479,7 +483,7 @@ function cropChain(
     const topPanY = r ? '0.5' : panY
     return (
       `split[topS${tag}][botS${tag}];` +
-      `[topS${tag}]${camCrop}crop=w=trunc(min(iw\\,ih*1080/${topH})/2)*2:h=trunc(min(ih\\,iw*${topH}/1080)/2)*2:x=(iw-ow)*${topPanX}:y=(ih-oh)*${topPanY},scale=1080:${topH},setsar=1[top${tag}];` +
+      `[topS${tag}]${camCrop}crop=w=trunc(min(iw\\,ih*1080/${topH})/2)*2:h=trunc(min(ih\\,iw*${topH}/1080)/2)*2:x=(iw-ow)*${topPanX}:y=(ih-oh)*${topPanY},${topScale},setsar=1[top${tag}];` +
       `[botS${tag}]crop=w=trunc(min(iw\\,ih*1080/${botH})/2)*2:h=trunc(min(ih\\,iw*${botH}/1080)/2)*2:x=(iw-ow)*${splitX}:y=(ih-oh)*${panY},scale=1080:${botH},setsar=1[bot${tag}];` +
       `[top${tag}][bot${tag}]vstack=inputs=2${hold},setsar=1`
     )

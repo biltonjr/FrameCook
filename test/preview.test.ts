@@ -18,6 +18,7 @@ test('live framing follows render spans through reordered cuts and changing layo
     layout: 'fit',
     x: 50,
     zoom: 110,
+    zoomBeats: [{ at: 1e6, duration: 1e6, amount: 10, mode: 'snap' }],
     segments: [
       { start: 6e6, end: 9e6 },
       { start: 0, end: 3e6 },
@@ -37,6 +38,7 @@ test('live framing follows render spans through reordered cuts and changing layo
   assert.equal(frame(1e6).layout, 'split')
   assert.equal(frame(1e6).splitX, 80)
   assert.equal(frame(1e6).style.transform, undefined)
+  assert.match(frame(1.4e6).style.transform!, /scale\(1\.1\)/)
 })
 
 test('preview shows simultaneous cards and timed karaoke on the output clock', () => {

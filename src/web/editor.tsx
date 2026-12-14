@@ -832,6 +832,7 @@ export function Editor({
                     splitRatio={picture.splitRatio}
                     panY={picture.panY}
                     camRect={clip.camRect}
+                    topTransform={picture.style.transform}
                     band={clip.captionBand}
                   />
                 )}

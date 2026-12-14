@@ -42,6 +42,26 @@ export function pictureFrame(
     fx.dxPx || fx.dyPx
       ? ` translate(${((fx.dxPx / 1080) * 100).toFixed(3)}%, ${((fx.dyPx / 1920) * 100).toFixed(3)}%)`
       : ''
+  if (layout === 'split') {
+    const height = Math.floor(((clip.captionBand ? 1296 : 1920) * splitRatio) / 200) * 2
+    const scale = 1 + fx.boost / 100
+    const shift = (px: number, size: number) =>
+      Math.sign(px) * Math.min(Math.abs(px / size), (scale - 1) / 2) * 100
+    const transform = fx.boost
+      ? `translate(${shift(fx.dxPx, 1080)}%, ${shift(fx.dyPx, height)}%) scale(${scale})`
+      : undefined
+    return {
+      layout,
+      splitX,
+      splitRatio,
+      panY,
+      style: {
+        height: splitRatio + '%',
+        objectPosition: panAt(edit, at) + '% ' + panY + '%',
+        transform,
+      },
+    }
+  }
   if (layout === 'fit') {
     const picture = clip.captionBand ? 1296 : 1920
     const height = fitHeight(source.width, source.height, picture)
@@ -67,9 +87,7 @@ export function pictureFrame(
     panY,
     style: {
       objectPosition: panAt(edit, at) + '% ' + (panY === 50 ? 'center' : panY + '%'),
-      ...(layout === 'split' ? { height: splitRatio + '%' } : {}),
-      transform:
-        layout === 'fill' ? 'scale(' + zoomAt(edit, at) / 100 + ')' + shakeShift : undefined,
+      transform: 'scale(' + zoomAt(edit, at) / 100 + ')' + shakeShift,
     },
   }
 }
@@ -82,6 +100,7 @@ export function SecondView({
   splitRatio = 50,
   panY = 50,
   camRect,
+  topTransform,
   band,
 }: {
   video: RefObject<HTMLVideoElement | null>
@@ -90,6 +109,7 @@ export function SecondView({
   splitRatio?: number
   panY?: number
   camRect?: CamRect
+  topTransform?: string
   band?: boolean
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -171,7 +191,7 @@ export function SecondView({
           width={1080}
           height={topH}
           className="split-top"
-          style={{ height: splitRatio + '%' }}
+          style={{ height: splitRatio + '%', transform: topTransform }}
           aria-hidden="true"
         />
       )}

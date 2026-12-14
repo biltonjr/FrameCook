@@ -545,6 +545,7 @@ button.chosen {
   z-index: 2;
 }
 .picture .split-bottom {
+  z-index: 2;
   top: 50%;
 }
 .safe-guide {
