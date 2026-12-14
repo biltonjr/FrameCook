@@ -8,6 +8,8 @@ Six editorial skills cover selection, story, hooks, direction and critique acros
 
 ## Block 4 · Connect editorial decisions to the renderer
 
+The following gaps describe the baseline. See [progress](#progress-and-next-action) before changing code.
+
 1. Check [framing](../src/server/media.ts), [Hook Lab](../src/hooklab.ts) and [joins](../src/segments.ts). Split accepts zoom beats that disappear in the render. Hook Lab cannot vary a badge or template. Join sounds accept fewer choices than the guide lists. Align the contracts, including the browser, or explicitly report limitations.
 2. Give agents a capability list and CLI access to B-roll import and final draft preview using the existing [service](../src/server/app.ts). A draft review must leave revisions and export jobs untouched.
 3. Extend [review](../src/review.ts) with a structured plan linking intent, evidence, source and output times, effects and checks. Cover visible action without inventing dialogue. Detect simultaneous graphics, collisions and incompatible effects. A clean warning list cannot certify visual quality.
@@ -29,4 +31,12 @@ Acceptance requires an agent to plan, preview, inspect and revise a synthetic re
 
 ## Progress and next action
 
-- Baseline recorded. Blocks 4–7 pending. Start with the split zoom mismatch in Block 4.
+**Block 4 is implemented and verified on synthetic footage. The two real pilots are pending.** The original handoff is `db5efcb`. Blocks 5–7 remain open.
+
+- `9ed9a34` and `d839b3a` apply timed zooms to the upper split pane and prevent reuse of incompatible previews. `b0386af` enables all eleven join sounds. `4627a04` adds template and badge variants.
+- `985912d`, `3eb0cda`, `565c8a5` and `8f4199b` connect capabilities, B-roll, spoken and visual evidence, time mapping, layer warnings and event sampling. `04971cf` updates the skills.
+- Targeted tests covered split framing, all join sounds, Hook Lab, spoken and silent direction, warning boundaries and a reordered CLI draft. The CLI test checked pixel colors across the join and card, version conflicts and unchanged revision and job history after preview. TypeScript, the web build and desktop/mobile smoke passed.
+
+**Resume here.** With authorized gaming and interview footage, follow the [draft example](cli.md#inspect-and-plan). Run `capabilities`, `review` and `preview-frames`. For gaming, check the reaction against the HUD and the first frame after the cut. For the interview, check the speaker, quotation and subtitle timing through a reorder. Play the MP4 with sound and compare one controlled opening variant. Record evidence privately. Review warnings are estimates and a new preview normally renders at 540 × 960.
+
+**Next development task.** Start Block 5 with one object moving behind an obstruction in a synthetic video. Return its source timestamps, bounds and confidence, stop tracking at a cut and preserve manual framing when uncertain. Keep existing face analysis available when the optional tracker is absent.
