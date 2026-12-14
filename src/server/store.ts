@@ -102,8 +102,20 @@ export const edit = z.object({
     .max(maxSegments)
     .optional(),
   x: z.number().min(0).max(100),
+  y: z.number().min(0).max(100).optional(),
   layout: z.enum(layouts).optional(),
   splitX: z.number().min(0).max(100).optional(),
+  splitRatio: z.number().int().min(20).max(70).optional(),
+  camRect: z
+    .object({
+      x: z.number().min(0).max(0.92),
+      y: z.number().min(0).max(0.92),
+      w: z.number().min(0.08).max(1),
+      h: z.number().min(0.08).max(1),
+    })
+    .strict()
+    .refine((r) => r.x + r.w <= 1.001 && r.y + r.h <= 1.001)
+    .optional(),
   safePlatform: z.enum(platforms).optional(),
   overlay: overlayId.optional(),
   overlayDeclaration: overlayDeclaration.optional(),
@@ -127,9 +139,11 @@ export const edit = z.object({
       z.object({
         at: us,
         x: z.number().min(0).max(100),
+        y: z.number().min(0).max(100).optional(),
         smooth: z.boolean().optional(),
         layout: z.enum(layouts).optional(),
         splitX: z.number().min(0).max(100).optional(),
+        splitRatio: z.number().int().min(20).max(70).optional(),
       }),
     )
     .max(60)

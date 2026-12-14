@@ -58,7 +58,17 @@ import { overlayRoles, overlayStatus } from '../campaign.ts'
 import { layouts, platforms, safeAreaWarnings, safeZone } from '../layout.ts'
 import { cueGaps, cueSource, highlights, nudgeWordStart, type TimingSource } from '../captions.ts'
 import { clock, SECOND } from '../time.ts'
-import { layoutAt, panAt, shotAt, splitXAt, type Edit, type Project } from '../model.ts'
+import {
+  layoutAt,
+  panAt,
+  panYAt,
+  shotAt,
+  splitRatioAt,
+  splitXAt,
+  type CamRect,
+  type Edit,
+  type Project,
+} from '../model.ts'
 import { Timeline, type Translate } from './timeline.tsx'
 
 interface Props {
@@ -401,6 +411,8 @@ export function Editor({
   const [preset, setPreset] = useState(() => localStorage.getItem('caption-look'))
   const layout = layoutAt(clip, at)
   const currentSplitX = splitXAt(clip, at)
+  const currentSplitRatio = splitRatioAt(clip, at)
+  const panY = Math.round(panYAt(clip, at))
   const spans = useMemo(() => renderSpans(playback), [playback])
   const holdOut = clip.holdAt === undefined ? undefined : sourceToOutput(clip, clip.holdAt)
   const freezeAt = holdOut === undefined ? undefined : outputToSource(clip, holdOut - 1000)?.source
@@ -817,6 +829,9 @@ export function Editor({
                     video={holding ? holdVid : vid}
                     layout={view}
                     splitX={picture.splitX}
+                    splitRatio={picture.splitRatio}
+                    panY={picture.panY}
+                    camRect={clip.camRect}
                     band={clip.captionBand}
                   />
                 )}
@@ -1117,23 +1132,125 @@ export function Editor({
                 )
               }}
             />
-            {layout === 'split' && (
+            {layout !== 'fit' && (
               <label>
-                {t('Plano inferior', 'Bottom pane')} · {currentSplitX}%
+                {t('Encuadre vertical (Y)', 'Vertical pan (Y)')} · {panY}%
                 <input
                   type="range"
-                  aria-label={t('Plano inferior', 'Bottom pane')}
-                  value={currentSplitX}
+                  aria-label={t('Encuadre vertical (Y)', 'Vertical pan (Y)')}
+                  value={panY}
                   onChange={(e) => {
-                    const splitX = +e.target.value
+                    const y = +e.target.value
                     change(
                       shot
-                        ? { shots: clip.shots!.map((s) => (s === shot ? { ...s, splitX } : s)) }
-                        : { splitX },
+                        ? { shots: clip.shots!.map((s) => (s === shot ? { ...s, y } : s)) }
+                        : { y: y === 50 ? undefined : y },
                     )
                   }}
                 />
               </label>
+            )}
+            {layout === 'split' && (
+              <>
+                <label>
+                  {t('Plano inferior', 'Bottom pane')} · {currentSplitX}%
+                  <input
+                    type="range"
+                    aria-label={t('Plano inferior', 'Bottom pane')}
+                    value={currentSplitX}
+                    onChange={(e) => {
+                      const splitX = +e.target.value
+                      change(
+                        shot
+                          ? { shots: clip.shots!.map((s) => (s === shot ? { ...s, splitX } : s)) }
+                          : { splitX },
+                      )
+                    }}
+                  />
+                </label>
+                <label>
+                  {t('Proporción superior', 'Top height ratio')} · {currentSplitRatio}%
+                  <input
+                    type="range"
+                    min={20}
+                    max={70}
+                    aria-label={t('Proporción superior', 'Top height ratio')}
+                    value={currentSplitRatio}
+                    onChange={(e) => {
+                      const splitRatio = +e.target.value
+                      change(
+                        shot
+                          ? {
+                              shots: clip.shots!.map((s) =>
+                                s === shot ? { ...s, splitRatio } : s,
+                              ),
+                            }
+                          : { splitRatio: splitRatio === 50 ? undefined : splitRatio },
+                      )
+                    }}
+                  />
+                </label>
+                <div className="caption-theme-row">
+                  <small>{t('Recorte facecam (Gaming)', 'Facecam crop (Gaming)')}</small>
+                  <div
+                    className="choices theme-choices"
+                    role="group"
+                    aria-label={t('Recorte facecam (Gaming)', 'Facecam crop (Gaming)')}
+                  >
+                    {(
+                      [
+                        { id: 'off', label: t('Libre', 'Full'), rect: undefined, ratio: 50 },
+                        {
+                          id: 'tl',
+                          label: t('Arr. izq', 'Top-L'),
+                          rect: { x: 0.01, y: 0.02, w: 0.28, h: 0.36 } as CamRect,
+                          ratio: 32,
+                        },
+                        {
+                          id: 'tr',
+                          label: t('Arr. der', 'Top-R'),
+                          rect: { x: 0.71, y: 0.02, w: 0.28, h: 0.36 } as CamRect,
+                          ratio: 32,
+                        },
+                        {
+                          id: 'bl',
+                          label: t('Abj. izq', 'Bot-L'),
+                          rect: { x: 0.01, y: 0.62, w: 0.28, h: 0.36 } as CamRect,
+                          ratio: 32,
+                        },
+                        {
+                          id: 'br',
+                          label: t('Abj. der', 'Bot-R'),
+                          rect: { x: 0.71, y: 0.62, w: 0.28, h: 0.36 } as CamRect,
+                          ratio: 32,
+                        },
+                      ] as const
+                    ).map((preset) => {
+                      const active = preset.rect
+                        ? clip.camRect?.x === preset.rect.x && clip.camRect?.y === preset.rect.y
+                        : !clip.camRect
+                      return (
+                        <button
+                          key={preset.id}
+                          className={active ? 'chosen' : ''}
+                          aria-pressed={active}
+                          onClick={() =>
+                            change({
+                              camRect: preset.rect,
+                              splitRatio: preset.rect
+                                ? (clip.splitRatio ?? preset.ratio)
+                                : undefined,
+                              ...(preset.rect && clip.splitX === undefined ? { splitX: 50 } : {}),
+                            })
+                          }
+                        >
+                          {preset.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              </>
             )}
             <div className="safe-block">
               <small>{t('Márgenes de plataforma', 'Platform safe area')}</small>

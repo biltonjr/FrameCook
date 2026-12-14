@@ -105,14 +105,45 @@ function median(values: number[]) {
 }
 
 // Approximate a continuous path with as few keyframes as possible.
-// Reject gaps, jumps and tight crops where one bad detection would move the camera.
+// Bridge brief 1-3 frame face dropouts smoothly while rejecting long gaps, sudden jumps and tight crops.
 function follow(frames: Box[][], at: number, step: number, crop: number, limit: number) {
   if (crop >= 1 || frames.length < 5 || limit < 1) return
+  const raw: (number | null)[] = []
+  let valid = 0
+  let gap = 0
+  for (const faces of frames) {
+    if (faces.length === 1 && faces[0][1] <= 0.7 * crop) {
+      raw.push(faces[0][0])
+      valid++
+      gap = 0
+    } else if (faces.length === 0) {
+      raw.push(null)
+      gap++
+      if (gap > 3) return
+    } else {
+      return
+    }
+  }
+  if (valid < Math.max(4, Math.ceil(frames.length * 0.75))) return
+  const firstValid = raw.findIndex((v) => v !== null)
+  const lastValid = raw.findLastIndex((v) => v !== null)
+  if (firstValid < 0 || firstValid > 3 || frames.length - 1 - lastValid > 3) return
+  for (let i = 0; i < firstValid; i++) raw[i] = raw[firstValid]
+  for (let i = lastValid + 1; i < raw.length; i++) raw[i] = raw[lastValid]
+  for (let i = firstValid; i <= lastValid; i++) {
+    if (raw[i] !== null) continue
+    let j = i + 1
+    while (j <= lastValid && raw[j] === null) j++
+    const prev = raw[i - 1]!,
+      next = raw[j]!
+    if (Math.abs(next - prev) > crop * 0.21 * (j - (i - 1))) return
+    for (let k = i; k < j; k++) raw[k] = prev + ((next - prev) * (k - (i - 1))) / (j - (i - 1))
+    i = j - 1
+  }
   const points = []
-  for (const [i, faces] of frames.entries()) {
-    if (faces.length !== 1 || faces[0][1] > 0.7 * crop) return
-    const center = faces[0][0]
-    if (i && Math.abs(center - frames[i - 1][0][0]) > crop * 0.21) return
+  for (let i = 0; i < raw.length; i++) {
+    const center = raw[i]!
+    if (i && Math.abs(center - raw[i - 1]!) > crop * 0.21) return
     const x = Math.round(100 * Math.max(0, Math.min(1, (center - crop / 2) / (1 - crop))))
     points.push({ at: at + step * i, x, smooth: true })
   }

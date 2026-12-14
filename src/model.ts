@@ -13,12 +13,20 @@ export interface Publication {
   hashtags: string
   platforms?: Partial<Record<import('./layout.ts').Platform, PlatformPostOverride>>
 }
+export interface CamRect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
 export interface Shot {
   at: number
   x: number
+  y?: number
   smooth?: boolean
   layout?: import('./layout.ts').Layout
   splitX?: number
+  splitRatio?: number
 }
 export interface Edit {
   direction?: import('./direction.ts').Direction
@@ -41,8 +49,11 @@ export interface Edit {
   end: number
   segments?: import('./segments.ts').Segment[]
   x: number
+  y?: number
   layout?: import('./layout.ts').Layout
   splitX?: number
+  splitRatio?: number
+  camRect?: CamRect
   safePlatform?: import('./layout.ts').Platform
   wordWindow?: 1 | 2 | 4
   overlay?: string
@@ -119,6 +130,11 @@ export function splitXAt(clip: Edit, time: number): number {
   return shot?.splitX ?? clip.splitX ?? 75
 }
 
+export function splitRatioAt(clip: Edit, time: number): number {
+  const shot = clip.shots?.findLast((s) => s.at <= time && s.splitRatio !== undefined)
+  return shot?.splitRatio ?? clip.splitRatio ?? 50
+}
+
 // A smooth keyframe interpolates from the preceding anchor. Camera cuts snap.
 export function panSegments(clip: Edit) {
   const points = [
@@ -134,4 +150,26 @@ export function panAt(clip: Edit, time: number) {
   if (time < clip.start) return shotAt(clip, time)?.x ?? clip.x
   const s = panSegments(clip).findLast((s) => s.at <= time)!
   return s.x + (s.to - s.x) * Math.min(1, (time - s.at) / (s.until - s.at))
+}
+
+export function panYSegments(clip: Edit) {
+  const fallback = clip.y ?? 50
+  const startY = shotAt(clip, clip.start)?.y ?? fallback
+  const points = [{ at: clip.start, y: startY, smooth: false }]
+  let lastY = startY
+  for (const s of clip.shots ?? []) {
+    if (s.at <= clip.start || s.at >= clip.end) continue
+    const y = s.y ?? lastY
+    points.push({ at: s.at, y, smooth: !!s.smooth })
+    lastY = y
+  }
+  return points.map((point, i) => {
+    const next = points[i + 1]
+    return { ...point, until: next?.at ?? clip.end, to: next?.smooth ? next.y : point.y }
+  })
+}
+export function panYAt(clip: Edit, time: number) {
+  if (time < clip.start) return shotAt(clip, time)?.y ?? clip.y ?? 50
+  const s = panYSegments(clip).findLast((s) => s.at <= time)!
+  return s.y + (s.to - s.y) * Math.min(1, (time - s.at) / (s.until - s.at))
 }

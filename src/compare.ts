@@ -49,8 +49,11 @@ export function diffVariants(a: Edit, b: Edit) {
     !same(
       [
         a.x,
+        a.y ?? 50,
         a.layout ?? 'fill',
         a.splitX,
+        a.splitRatio ?? 50,
+        a.camRect,
         a.zoom ?? 100,
         a.zoomBeats ?? [],
         a.shots ?? [],
@@ -60,8 +63,11 @@ export function diffVariants(a: Edit, b: Edit) {
       ],
       [
         b.x,
+        b.y ?? 50,
         b.layout ?? 'fill',
         b.splitX,
+        b.splitRatio ?? 50,
+        b.camRect,
         b.zoom ?? 100,
         b.zoomBeats ?? [],
         b.shots ?? [],

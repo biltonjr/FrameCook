@@ -536,8 +536,13 @@ button.chosen {
 }
 .picture.split-view .source-video,
 .picture.split-view .hold,
+.picture .split-top,
 .picture .split-bottom {
   height: 50%;
+}
+.picture .split-top {
+  top: 0;
+  z-index: 2;
 }
 .picture .split-bottom {
   top: 50%;

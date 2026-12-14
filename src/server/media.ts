@@ -38,7 +38,7 @@ import { createInterface } from 'node:readline'
 import { highlights, srt, type Cue } from '../captions.ts'
 import { clock, SECOND } from '../time.ts'
 import { loadOverlay } from './overlay.ts'
-import { panSegments, type Edit } from '../model.ts'
+import { panSegments, panYSegments, type Edit } from '../model.ts'
 
 const run = promisify(execFile)
 const restrict = ['-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,webm']
@@ -402,6 +402,26 @@ function panExpr(clip: Edit) {
   }
   return pan
 }
+function panYExpr(clip: Edit) {
+  let pan = ''
+  for (const s of panYSegments(clip)) {
+    const at = (s.at - clip.start) / SECOND
+    const target =
+      s.y === s.to
+        ? String(s.y / 100)
+        : '(' +
+          s.y / 100 +
+          '+(' +
+          (s.to - s.y) / 100 +
+          ')*(t-' +
+          at +
+          ')/' +
+          (s.until - s.at) / SECOND +
+          ')'
+    pan = pan ? 'if(gte(t\\,' + at + ')\\,' + target + '\\,' + pan + ')' : target
+  }
+  return pan
+}
 function cropChain(
   clip: Edit,
   picture: number,
@@ -412,6 +432,7 @@ function cropChain(
 ) {
   const layout = clip.layout ?? 'fill'
   const pan = panExpr(clip)
+  const panY = panYExpr(clip)
   if (layout === 'fit') {
     const fgH = fitHeight(srcW, srcH, picture)
     const y = Math.floor((picture - fgH) / 2)
@@ -423,13 +444,20 @@ function cropChain(
     )
   }
   if (layout === 'split') {
-    const topH = Math.floor(picture / 4) * 2
+    const ratio = (clip.splitRatio ?? 50) / 100
+    const topH = Math.max(2, Math.floor((picture * ratio) / 2) * 2)
     const botH = picture - topH
     const splitX = (clip.splitX ?? 75) / 100
+    const r = clip.camRect
+    const camCrop = r
+      ? `crop=w=max(2\\,trunc(iw*${r.w}/2)*2):h=max(2\\,trunc(ih*${r.h}/2)*2):x=trunc(iw*${r.x}):y=trunc(ih*${r.y}),`
+      : ''
+    const topPanX = r ? '0.5' : pan
+    const topPanY = r ? '0.5' : panY
     return (
       `split[topS${tag}][botS${tag}];` +
-      `[topS${tag}]crop=w=trunc(min(iw\\,ih*1080/${topH})/2)*2:h=trunc(min(ih\\,iw*${topH}/1080)/2)*2:x=(iw-ow)*${pan}:y=(ih-oh)/2,scale=1080:${topH},setsar=1[top${tag}];` +
-      `[botS${tag}]crop=w=trunc(min(iw\\,ih*1080/${botH})/2)*2:h=trunc(min(ih\\,iw*${botH}/1080)/2)*2:x=(iw-ow)*${splitX}:y=(ih-oh)/2,scale=1080:${botH},setsar=1[bot${tag}];` +
+      `[topS${tag}]${camCrop}crop=w=trunc(min(iw\\,ih*1080/${topH})/2)*2:h=trunc(min(ih\\,iw*${topH}/1080)/2)*2:x=(iw-ow)*${topPanX}:y=(ih-oh)*${topPanY},scale=1080:${topH},setsar=1[top${tag}];` +
+      `[botS${tag}]crop=w=trunc(min(iw\\,ih*1080/${botH})/2)*2:h=trunc(min(ih\\,iw*${botH}/1080)/2)*2:x=(iw-ow)*${splitX}:y=(ih-oh)*${panY},scale=1080:${botH},setsar=1[bot${tag}];` +
       `[top${tag}][bot${tag}]vstack=inputs=2${hold},setsar=1`
     )
   }
@@ -450,7 +478,8 @@ function cropChain(
     picture +
     '/1080)/2)*2:x=(iw-ow)*' +
     pan +
-    ':y=(ih-oh)/2' +
+    ':y=(ih-oh)*' +
+    panY +
     magnify +
     (emphasis ? resize + hold : hold + resize) +
     ',setsar=1'

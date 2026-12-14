@@ -74,6 +74,21 @@ test('follow a continuous single face with smooth anchors but reject a sudden sw
   assert.equal(panAt(clip, 3e6), 94)
   moving.samples[7][0][0] = 0.86
   assert.equal(analyze(moving, clip, 1280, 720).views[0].reason, 'motion')
+  // Brief 2-frame face dropout (blink/profile turn) still tracks smoothly, while a 4-frame dropout rejects.
+  const briefGap: Scan = {
+    ...scan,
+    samples: scan.samples.map((_, i) =>
+      i === 5 || i === 6 ? [] : [[0.25 + 0.035 * i, 0.08, 0.25, 0.18]],
+    ),
+  }
+  assert.equal(analyze(briefGap, clip, 1280, 720).views[0].reason, 'tracking')
+  const longGap: Scan = {
+    ...scan,
+    samples: scan.samples.map((_, i) =>
+      i >= 5 && i <= 8 ? [] : [[0.25 + 0.035 * i, 0.08, 0.25, 0.18]],
+    ),
+  }
+  assert.equal(analyze(longGap, clip, 1280, 720).views[0].reason, 'motion')
 })
 
 test('activeSpeakerPlan follows dominant speakers with hysteresis and uses split for overlap', () => {

@@ -10,7 +10,8 @@ import { fitHeight, safeAreaWarnings, safeZone } from '../src/layout.ts'
 import { review } from '../src/review.ts'
 import { probe, render } from '../src/server/media.ts'
 import { registerOverlay } from '../src/server/overlay.ts'
-import { layoutAt, splitXAt, type Edit, type Project } from '../src/model.ts'
+import { layoutAt, panYAt, splitRatioAt, splitXAt, type Edit, type Project } from '../src/model.ts'
+import { edit } from '../src/server/store.ts'
 import { renderSpans } from '../src/segments.ts'
 
 const clip: Edit = {
@@ -349,6 +350,63 @@ test('render split-screen for two-person shots and blur-fit for wide full-width 
     const fillBot = pixelAtTime(1.5, 530, 1420)
     assert.ok(fillTop[2] > 180 && fillTop[0] < 80, 'expected fill top blue at 1.5s')
     assert.ok(fillBot[2] > 180 && fillBot[0] < 80, 'expected fill bottom blue at 1.5s')
+
+    // 4. Asymmetric Gaming split (32/68) with corner camRect + vertical pan y.
+    const gameSource = join(dir, 'gaming.mp4')
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=blue:s=1280x720:r=25:d=1',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=red:s=320x280:r=25:d=1',
+      '-filter_complex',
+      '[0:v][1:v]overlay=0:440[v]',
+      '-map',
+      '[v]',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      gameSource,
+    ])
+    const gameClip: Edit = {
+      ...clip,
+      start: 0,
+      end: 1e6,
+      hook: '',
+      style: 'off',
+      layout: 'split',
+      x: 50,
+      y: 25,
+      splitX: 50,
+      splitRatio: 32,
+      camRect: { x: 0, y: 0.62, w: 0.25, h: 0.38 },
+    }
+    assert.equal(edit.safeParse(gameClip).success, true)
+    assert.equal(
+      edit.safeParse({ ...gameClip, camRect: { x: 0.8, y: 0.2, w: 0.3, h: 0.3 } }).success,
+      false,
+    )
+    assert.equal(splitRatioAt(gameClip, 0), 32)
+    assert.equal(panYAt(gameClip, 0), 25)
+    const gameOut = join(dir, 'gaming')
+    await render(gameSource, gameOut, gameClip, [], () => {}, dir)
+    const gameMp4 = join(gameOut, 'clip.mp4')
+    const camBand = pixelAt(gameMp4, 530, 300) // inside top 32% (0..614px)
+    const playBand = pixelAt(gameMp4, 530, 760) // inside bottom 68% (614..1920px)
+    assert.ok(
+      camBand[0] > 180 && camBand[2] < 80,
+      `expected red facecam in top 32%, got ${camBand}`,
+    )
+    assert.ok(
+      playBand[2] > 180 && playBand[0] < 80,
+      `expected blue gameplay at y=760, got ${playBand}`,
+    )
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

@@ -1,7 +1,7 @@
 import { within, type Cue } from './captions.ts'
 import { trimInserts, type Cutaway } from './cutaways.ts'
 import type { Layout } from './layout.ts'
-import { layoutAt, splitXAt, type Edit } from './model.ts'
+import { layoutAt, splitRatioAt, splitXAt, type Edit } from './model.ts'
 
 export const joinTransitions = ['none', 'flash', 'zoom', 'whip'] as const
 export type JoinTransition = (typeof joinTransitions)[number]
@@ -167,13 +167,17 @@ export function clipBounds(segments: Segment[]) {
 export interface RenderSpan extends PlacedSegment {
   layout: Layout
   splitX: number
+  splitRatio: number
 }
 
 // Split clip segments at any shot boundary that switches framing layout or split-screen subject.
 export function renderSpans(clip: Edit): RenderSpan[] {
   const base = clipSegments(clip)
-  const shots = (clip.shots ?? []).filter((s) => s.layout !== undefined || s.splitX !== undefined)
-  const raw: { start: number; end: number; layout: Layout; splitX: number }[] = []
+  const shots = (clip.shots ?? []).filter(
+    (s) => s.layout !== undefined || s.splitX !== undefined || s.splitRatio !== undefined,
+  )
+  const raw: { start: number; end: number; layout: Layout; splitX: number; splitRatio: number }[] =
+    []
   for (const seg of base) {
     const cuts = [
       seg.start,
@@ -185,16 +189,17 @@ export function renderSpans(clip: Edit): RenderSpan[] {
         end = cuts[i + 1]
       const layout = layoutAt(clip, start)
       const splitX = splitXAt(clip, start)
+      const splitRatio = splitRatioAt(clip, start)
       const prev = raw.at(-1)
       if (
         prev &&
         prev.end === start &&
         prev.layout === layout &&
-        (layout !== 'split' || prev.splitX === splitX)
+        (layout !== 'split' || (prev.splitX === splitX && prev.splitRatio === splitRatio))
       ) {
         prev.end = end
       } else {
-        raw.push({ start, end, layout, splitX })
+        raw.push({ start, end, layout, splitX, splitRatio })
       }
     }
   }
@@ -206,7 +211,10 @@ export function renderSpans(clip: Edit): RenderSpan[] {
   })
 }
 
-export function segmentClip(clip: Edit, seg: Segment & { layout?: Layout; splitX?: number }): Edit {
+export function segmentClip(
+  clip: Edit,
+  seg: Segment & { layout?: Layout; splitX?: number; splitRatio?: number },
+): Edit {
   return {
     ...clip,
     start: seg.start,
@@ -214,6 +222,7 @@ export function segmentClip(clip: Edit, seg: Segment & { layout?: Layout; splitX
     segments: undefined,
     ...(seg.layout !== undefined ? { layout: seg.layout } : {}),
     ...(seg.splitX !== undefined ? { splitX: seg.splitX } : {}),
+    ...(seg.splitRatio !== undefined ? { splitRatio: seg.splitRatio } : {}),
   }
 }
 
