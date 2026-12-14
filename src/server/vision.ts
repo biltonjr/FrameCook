@@ -42,7 +42,7 @@ export async function inspect(path: string, p: Project, clip: Edit) {
     ).catch(() => {
       throw Error('SCAN_FAILED')
     })
-    return analyze(JSON.parse(stdout), clip, p.width, p.height)
+    return analyze(JSON.parse(stdout), clip, p.width, p.height, p.cues)
   } finally {
     scanning = false
   }

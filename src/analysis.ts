@@ -1,7 +1,31 @@
+import type { Cue } from './captions.ts'
 import { shotAt, type Edit } from './model.ts'
 
-type Box = [center: number, width: number, top: number, height: number, motion?: number]
-export type Scan = { samples: Box[][]; step: number; cuts: number[]; pauses: [number, number][] }
+type Box = [
+  center: number,
+  width: number,
+  top: number,
+  height: number,
+  motion?: number,
+  expr?: number,
+]
+export type Scan = {
+  samples: Box[][]
+  frameMotion?: number[]
+  step: number
+  cuts: number[]
+  pauses: [number, number][]
+}
+export interface ActivityCue {
+  at: number
+  end: number
+  kind: 'action' | 'reaction'
+  silent: boolean
+  score: number
+  confidence: number
+  uncertain: boolean
+  reason: 'visual_burst' | 'silent_action' | 'facial_reaction' | 'group_reaction'
+}
 export interface SpeakerShot {
   at: number
   x: number
@@ -101,7 +125,122 @@ function activeSpeakerPlan(
 }
 
 function median(values: number[]) {
-  return values.sort((a, b) => a - b)[Math.floor(values.length / 2)]
+  if (!values.length) return 0
+  return [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]
+}
+
+// Surface timestamped visual action bursts (including silent action) and localized facial reactions
+// while ignoring camera-cut spikes and uniform pans.
+export function activityCues(scan: Scan, clip: Edit, transcript: Cue[] = []): ActivityCue[] {
+  const step = Math.max(1, scan.step)
+  const n = Math.max(scan.samples.length, scan.frameMotion?.length ?? 0)
+  if (!n) return []
+  const cuts = scan.cuts.filter((c) => c > clip.start && c < clip.end)
+  const nearCut = (at: number) => cuts.some((c) => Math.abs(at - c) <= step)
+  const isSilent = (start: number, end: number) => {
+    const coveredByPause = scan.pauses.some(([a, b]) => a <= start + step && b >= end - step)
+    if (coveredByPause) return true
+    const hasSpokenCue = transcript.some((c) => c.end > start && c.start < end)
+    return !hasSpokenCue
+  }
+
+  const found: ActivityCue[] = []
+
+  // 1. Visual action bursts from global frame-to-frame motion outside camera cuts.
+  const fm = scan.frameMotion ?? []
+  if (fm.length >= 3) {
+    const cleanMotion = fm.filter((_, i) => i > 0 && !nearCut(clip.start + i * step))
+    const base = median(cleanMotion)
+    const threshold = Math.max(8, base * 2.2 + 4)
+    let i = 1
+    while (i < fm.length) {
+      const at = clip.start + i * step
+      if (nearCut(at) || fm[i] < threshold) {
+        i++
+        continue
+      }
+      let j = i
+      let peak = fm[i]
+      while (j + 1 < fm.length) {
+        const nextAt = clip.start + (j + 1) * step
+        if (nearCut(nextAt)) break
+        if (fm[j + 1] >= threshold * 0.78) {
+          j++
+          peak = Math.max(peak, fm[j])
+        } else break
+      }
+      const end = Math.min(clip.end, clip.start + (j + 1) * step)
+      const silent = isSilent(at, end)
+      const margin = (peak - threshold) / Math.max(4, threshold)
+      const confidence = Number(Math.min(0.95, 0.56 + Math.min(0.39, margin * 0.35)).toFixed(3))
+      found.push({
+        at,
+        end,
+        kind: 'action',
+        silent,
+        score: Number(peak.toFixed(2)),
+        confidence,
+        uncertain: confidence < 0.65,
+        reason: silent ? 'silent_action' : 'visual_burst',
+      })
+      i = j + 1
+    }
+  }
+
+  // 2. Facial reaction spikes localized to upper-face/expression delta (not global camera pans).
+  const exprVals: number[] = []
+  for (let i = 1; i < scan.samples.length; i++) {
+    const at = clip.start + i * step
+    if (nearCut(at)) continue
+    for (const box of scan.samples[i]) {
+      if (typeof box[5] === 'number') exprVals.push(box[5])
+    }
+  }
+  if (exprVals.length >= 3) {
+    const baseExpr = median(exprVals)
+    const exprThreshold = Math.max(6.5, baseExpr * 2.1 + 3)
+    let i = 1
+    while (i < scan.samples.length) {
+      const at = clip.start + i * step
+      const faces = scan.samples[i]
+      const gMotion = fm[i] ?? 0
+      const peakExpr = faces.reduce((m, b) => Math.max(m, b[5] ?? 0), 0)
+      const localized = peakExpr >= exprThreshold && peakExpr > gMotion * 1.15
+      if (nearCut(at) || !faces.length || !localized) {
+        i++
+        continue
+      }
+      let j = i
+      let peak = peakExpr
+      let maxFaces = faces.length
+      while (j + 1 < scan.samples.length) {
+        const nextAt = clip.start + (j + 1) * step
+        const nextFaces = scan.samples[j + 1]
+        const nextExpr = nextFaces.reduce((m, b) => Math.max(m, b[5] ?? 0), 0)
+        if (nearCut(nextAt) || nextExpr < exprThreshold * 0.78) break
+        j++
+        peak = Math.max(peak, nextExpr)
+        maxFaces = Math.max(maxFaces, nextFaces.length)
+      }
+      const end = Math.min(clip.end, clip.start + (j + 1) * step)
+      const silent = isSilent(at, end)
+      const margin = (peak - exprThreshold) / Math.max(3, exprThreshold)
+      const confidence = Number(Math.min(0.92, 0.54 + Math.min(0.38, margin * 0.35)).toFixed(3))
+      found.push({
+        at,
+        end,
+        kind: 'reaction',
+        silent,
+        score: Number(peak.toFixed(2)),
+        confidence,
+        uncertain: confidence < 0.65,
+        reason: maxFaces > 1 ? 'group_reaction' : 'facial_reaction',
+      })
+      i = j + 1
+    }
+  }
+
+  return found.sort((a, b) => a.at - b.at).slice(0, 12)
 }
 
 // Approximate a continuous path with as few keyframes as possible.
@@ -171,7 +310,13 @@ function follow(frames: Box[][], at: number, step: number, crop: number, limit: 
   return points.filter((_, i) => keep.has(i))
 }
 
-export function analyze(scan: Scan, clip: Edit, width: number, height: number) {
+export function analyze(
+  scan: Scan,
+  clip: Edit,
+  width: number,
+  height: number,
+  transcript: Cue[] = [],
+) {
   const { start, end } = clip
   const crop = Math.min(1, (height * 1080) / ((clip.captionBand ? 1296 : 1920) * width))
   const cuts = scan.cuts.filter((c) => c > start && c < end)
@@ -257,6 +402,7 @@ export function analyze(scan: Scan, clip: Edit, width: number, height: number) {
   if (views.some((v) => v.reason === 'group' || v.reason === 'missing')) reviewChecks.push('faces')
   if (recommendedLayout === 'fit' || views.some((v) => v.reason === 'motion'))
     reviewChecks.push('wide_action')
+  const cues = activityCues(scan, clip, transcript)
   return {
     views,
     framing: { x: views[0].x, shots },
@@ -266,6 +412,7 @@ export function analyze(scan: Scan, clip: Edit, width: number, height: number) {
     recommendedLayout,
     ...(split ? { split } : {}),
     ...(speakerShots ? { speakerShots } : {}),
+    activityCues: cues,
     reviewChecks,
   }
 }

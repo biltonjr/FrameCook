@@ -1,7 +1,12 @@
-import { panAt } from '../src/model.ts'
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { panAt, type Project } from '../src/model.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { analyze, type Scan } from '../src/analysis.ts'
+import { activityCues, analyze, type Scan } from '../src/analysis.ts'
+import { inspect, visionReady } from '../src/server/vision.ts'
 
 const clip = {
   start: 1e6,
@@ -132,4 +137,103 @@ test('activeSpeakerPlan follows dominant speakers with hysteresis and uses split
   assert(result.speakerShots[0].x < 25)
   assert(result.speakerShots[1].x > 75)
   assert(result.speakerShots[2].splitX !== undefined && result.speakerShots[2].splitX > 75)
+})
+
+test('activityCues detects silent visual action and localized facial reactions while ignoring cuts and pans', () => {
+  const cut = { ...clip, start: 0, end: 4e6, shots: undefined }
+  const syntheticScan: Scan = {
+    step: 200000,
+    cuts: [2400000],
+    pauses: [[0, 1400000]],
+    // Low steady motion, silent action burst at 0.6s-1.0s (indices 3..5), cut spike at 2.4s (idx 12), global pan at 3.2s (idx 16).
+    frameMotion: [
+      0, 1.2, 1.1, 18.5, 22.0, 16.0, 1.3, 1.0, 1.4, 1.1, 1.2, 1.0, 62.0, 1.5, 1.2, 1.0, 14.0, 1.1,
+      1.0, 1.0,
+    ],
+    samples: Array.from({ length: 20 }, (_, i) => {
+      // Localized facial reaction at 1.6s-2.0s (indices 8..9) where global motion stays flat (~1.2).
+      if (i === 8 || i === 9) return [[0.5, 0.14, 0.2, 0.25, 4.0, 16.5]]
+      // Global pan at index 16 has high frameMotion (14) and matching face delta (12) -> NOT a localized reaction.
+      if (i === 16) return [[0.5, 0.14, 0.2, 0.25, 3.0, 12.0]]
+      return [[0.5, 0.14, 0.2, 0.25, 1.0, 1.2]]
+    }),
+  }
+  const transcript = [{ start: 1500000, end: 3600000, text: 'Watch his face right there' }]
+  const cues = activityCues(syntheticScan, cut, transcript)
+  const action = cues.find((c) => c.kind === 'action' && c.at === 600000)
+  assert.ok(action, `expected silent action at 0.6s, got ${JSON.stringify(cues)}`)
+  assert.equal(action.silent, true)
+  assert.equal(action.reason, 'silent_action')
+  // Cut spike at 2.4s must NOT trigger an action cue.
+  assert.ok(!cues.some((c) => Math.abs(c.at - 2400000) <= 200000))
+  // Localized facial reaction at 1.6s IS detected (spoken), while global pan at 3.2s is NOT flagged as reaction.
+  const reaction = cues.find((c) => c.kind === 'reaction')
+  assert.ok(reaction && reaction.at === 1600000 && reaction.reason === 'facial_reaction')
+  assert.equal(reaction.silent, false)
+  assert.ok(!cues.some((c) => c.kind === 'reaction' && c.at === 3200000))
+})
+
+test('inspect detects a silent visual action burst in a synthetic video without mistaking a hard cut', async (t) => {
+  if (!visionReady()) {
+    t.skip('Optional local vision helper (.framecook-tools) is not installed')
+    return
+  }
+  const dir = await mkdtemp(join(tmpdir(), 'fc-action-'))
+  try {
+    const video = join(dir, 'silent-action.mp4')
+    // 0-0.8s static dark navy, 0.8-1.6s rapid moving white bar (silent action!), 1.6-2.4s static navy, 2.4-3.2s hard cut to bright green.
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=#101820:s=320x180:r=25:d=0.8',
+      '-f',
+      'lavfi',
+      '-i',
+      "color=c=#101820:s=320x180:r=25:d=0.8,geq=r='if(lt(mod(X+T*280,80),40),240,16)':g='if(lt(mod(X+T*280,80),40),240,24)':b='if(lt(mod(X+T*280,80),40),240,32)'",
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=#101820:s=320x180:r=25:d=0.8',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=#20c960:s=320x180:r=25:d=0.8',
+      '-filter_complex',
+      '[0:v][1:v][2:v][3:v]concat=n=4:v=1:a=0[v]',
+      '-map',
+      '[v]',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      video,
+    ])
+    const cut = { ...clip, start: 0, end: 3200000, shots: undefined }
+    const project: Project = {
+      id: 'act-proj',
+      version: 1,
+      name: 'Silent Action',
+      duration: 3200000,
+      width: 320,
+      height: 180,
+      cues: [],
+      clips: [cut],
+    }
+    const report = await inspect(video, project, cut)
+    assert.ok(
+      report.activityCues.some(
+        (c) => c.kind === 'action' && c.silent && c.at >= 600000 && c.at <= 1600000,
+      ),
+      `expected silent action burst in 0.8-1.6s, got ${JSON.stringify(report.activityCues)}`,
+    )
+    assert.ok(
+      !report.activityCues.some((c) => Math.abs(c.at - 2400000) <= 200000),
+      'expected camera cut at 2.4s not to fire as an action cue',
+    )
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
