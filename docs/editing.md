@@ -35,7 +35,7 @@ Agent edits accept `captionMotion` values `still`, `keys` and `all`, and a `keyw
 
 ### Caption themes and mid-clip graphics
 
-Choose `classic`, `pill`, `punch` or `editorial` in `captionTheme`. Use `classic` for a simple outlined style. Inspect the rendered colors against the brief when matching a title accent. `progressBar` toggles the built-in indicator. A custom animated track in imported footage is part of that recording.
+Choose `classic`, `pill`, `highlight`, `punch` or `editorial` in `captionTheme`. Use `classic` for a simple outlined style, `pill` for a full-line dark pill, or `highlight` for an accent box tracking only the active karaoke word. Inspect the rendered colors against the brief when matching a title accent. `progressBar` toggles the built-in indicator. A custom animated track in imported footage is part of that recording.
 
 **Mid-clip callouts** accepts up to eight timed cards. Each uses a source timestamp `at`, a duration of 400000–6000000 µs, text up to 48 characters and optional subtext up to 72. Choose `stat`, `quote` or `alert` and place at `top` or `middle`. Check for collisions with subtitles, faces and persistent campaign graphics after rearranging segments.
 
@@ -89,9 +89,9 @@ Name the current clip's look to reuse it across projects in this browser. The li
 
 For independent word reveals and custom colors, install the [optional Remotion renderer](../motion/README.md) and review its license. Run `npm run motion:setup` from the checkout after installing the main packages. The lightweight title path remains the default. Preview and export use the same 30 fps title clock.
 
-In Studio, open **Hook → Remotion** and choose Marker for a hand-drawn underline, Impact for bold angled lettering or Editorial for line reveals. Choose the emphasis word, accent, caption matching and entrance speed. Use the frame controls to inspect an entrance or replay the opening with sound. Two beats splits the animation at a line break. Choose Basic to return to the lightweight renderer. The export queue indicates when it reuses a cached animation.
+In Studio, open **Hook → Remotion** and choose Marker for a hand-drawn underline, Impact for bold angled lettering, Editorial for line reveals, Headline for a high-contrast card with a top accent bar, or Kinetic for springy word pops with a tilted focus sticker. Optionally set a short top `badge` (up to 32 characters) for instant context, choose the emphasis word, accent, caption matching and entrance speed. Use the frame controls to inspect an entrance or replay the opening with sound. Two beats splits the animation at a line break. Choose Basic to return to the lightweight renderer. The export queue indicates when it reuses a cached animation.
 
-On a clip, set `graphics` to an object such as `{"template":"marker","color":"#ffd364","pace":1,"matchCaptions":true,"focus":1}`. Choose `marker`, `impact` or `editorial`. The optional focus is a zero-based word index across the full title. Each phrase without the specified word emphasizes its last word. Pace accepts 0.6–1.6 and controls entrance speed within the existing title duration. Matching uses the accent for gold subtitles or active karaoke words. Omit `graphics` for the original renderer.
+On a clip, set `graphics` to an object such as `{"template":"headline","color":"#ff5c5c","pace":1.1,"matchCaptions":true,"badge":"TIBET · 4,600M","focus":1}`. Choose `marker`, `impact`, `editorial`, `headline` or `kinetic`. The optional `badge` stays clip-specific when applying saved looks. The optional focus is a zero-based word index across the full title. Each phrase without the specified word emphasizes its last word. Pace accepts 0.6–1.6 and controls entrance speed within the existing title duration. Matching uses the accent for gold subtitles or active karaoke words. Omit `graphics` for the original renderer.
 
 ### Basic controls
 
@@ -103,7 +103,7 @@ Set a clip's `hook` text and optional `hookStyle` via `edit`. Choose `classic` (
 
 Use **Text entrance** to animate each phrase independently. The optional `hookMotion` is `still` (default), `fade`, `rise` or `pop`. The effect runs for up to 210 ms and at most one third of each phrase. Scrubbing, pausing and replaying use the clip clock.
 
-**Hook sound** optionally adds one synthesized accent. Most effects start 40 ms after the last title phrase appears. A riser starts up to 400 ms before it. Hidden or empty titles stay silent. Use **Replay opening** with sound enabled. Set `hookSound` to `off` (default) or a [supported sound](#voice-and-keyword-sounds), with optional `hookLevel` from -36 to -18 dBFS peak (default -27). Level controls the effect alone. Check the final mix on headphones.
+**Hook sound** optionally adds a synthesized accent. Set `hookSound` to `off` (default) or a [supported sound](#voice-and-keyword-sounds), with optional `hookLevel` from -36 to -18 dBFS peak (default -27) and `hookSoundAt` set to `auto` (default, 40 ms after the last phrase or up to 400 ms before it for a riser), `open` (fires right at `0.0 s`, including on textless cold opens), `turn` (fires on the second phrase) or `both` (fires on `0.0 s` and on the second beat of a `split` hook). Hidden or empty titles stay silent in `auto` mode. Use **Replay opening** with sound enabled and check the final mix on headphones.
 
 ## Segments and spoken openings
 
@@ -111,9 +111,9 @@ For non-linear edits keep `start` and `end` equal to the outer source bounds. Th
 
 `tighten ID INDEX` proposes removals using measured silence and cue boundaries. Default pause threshold is 650 ms with 140 ms of padding. Audition every join, especially interruptions, breaths and meaningful pauses. Save selected ranges through Studio or an explicit edit. Use the original continuous recording for `lead` and check the outer source span before analysis. [Timing details](editorial-direction.md#timing-and-safeguards) cover direction marks across cuts.
 
-In **Clip settings → Trim**, use **Split here** or **Add segment** to build a non-linear clip directly in Studio without creating a separate copy. Review, scouting exclusions and batch validation compare only retained footage. Segments are ordered non-overlapping source ranges (`segments: [{"start": ..., "end": ...}]`, up to 12 per clip, at least 200 ms each, 500 ms total).
+In **Clip settings → Trim**, use **Split here** or **Add segment** to build a non-linear clip directly in Studio without creating a separate copy. Review, scouting exclusions and batch validation compare only retained footage. Segments are ordered non-overlapping source ranges (`segments: [{"start": ..., "end": ...}]`, up to 12 per clip, at least 200 ms each, 500 ms total). Any segment before a cut can also set `joinTransition` (`none`, `flash`, `zoom` or `whip`) and `joinSound` (`off`, `whoosh`, `hit`, `air`, `pop` or `riser`) without shifting total clip duration or subtitle sync.
 
-Reorder segments with the arrows to move a teaser or payoff to the start, remove filler ranges, and click **Play join** to audition each transition. Studio preview, subtitles, karaoke highlights, music ducking, accents and FFmpeg export all map source intervals onto the same output clock.
+Reorder segments with the arrows to move a teaser or payoff to the start, remove filler ranges, choose per-join transitions or sounds, and click **Join** to audition each transition. Studio preview, subtitles, karaoke highlights, music ducking, accents and FFmpeg export all map source intervals onto the same output clock.
 
 In **Hook → Spoken opening**, select the first and last transcript phrases to move. **Create version B** saves the current edit and creates a separate local project with an editable H.264/AAC source at 30 fps. The order becomes selected speech, preceding material, then the rest of the clip. The selected audio only plays once. The title starts hidden, with the draft retained. Review both joins, subtitle timing and any change in meaning before export. The copy requires additional disk space and a transcode. Prefer creating alternatives from the original project to avoid repeated encoding.
 
