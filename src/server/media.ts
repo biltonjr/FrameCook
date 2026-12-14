@@ -12,7 +12,7 @@ import {
 import { insertFilter, verifiedInsert } from './cutaways.ts'
 import { wordEffect } from '../emphasis.ts'
 import { captionColor, fps, graphicPlan, readableOn, stripInset } from '../graphics.ts'
-import { clipLayers, layerAssEvents, layerAssStyleLine } from '../layers.ts'
+import { captionLayer, clipLayers, layerAssEvents, layerAssStyleLine } from '../layers.ts'
 import { layer } from './graphics.ts'
 import { fitHeight } from '../layout.ts'
 import { activity, writeBed } from './music.ts'
@@ -126,7 +126,7 @@ export function subtitles(clip: Edit, cues: Cue[]) {
             : '&H00131010,&H60000000,-1,0,0,0,100,100,0,0,1,5,2'
   const placedCallouts = clipCallouts(clip)
   const placedLayers = clipLayers(clip)
-  const baseLayer = placedLayers.length ? 200 : 0
+  const baseLayer = placedLayers.length ? captionLayer : 0
   const capSize = captionSize(clip)
   const capMarginV = Math.round(19.2 * clip.position)
   const lines = [

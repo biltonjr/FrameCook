@@ -194,14 +194,8 @@ export function clipLayers(
       if (outEnd - outStart < 100_000) continue
       let outPath: LayerPoint[] | undefined
       if (layer.path?.length) {
-        const mapped = layer.path
-          .filter((p) => p.at >= seg.start && p.at <= seg.end)
-          .map((p) => ({
-            at: seg.outStart + Math.round((p.at - seg.start) / speed),
-            x: p.x,
-            y: p.y,
-          }))
-        if (mapped.length >= 2) outPath = mapped
+        // Preserve the interpolated positions even if both keys fall outside the trim.
+        outPath = slicePath(layer.path, a, b, outStart, speed)
       }
       placed.push({
         ...layer,
@@ -218,31 +212,35 @@ export function clipLayers(
   )
 }
 
-export function layerPositionAt(layer: PlacedLayer, outUs: number): { x: number; y: number } {
-  const path = layer.outPath
-  if (!path?.length) {
-    return { x: layer.x * 10.8, y: layer.y * 19.2 }
-  }
-  if (outUs <= path[0].at) {
-    return { x: path[0].x * 10.8, y: path[0].y * 19.2 }
-  }
-  const last = path[path.length - 1]
-  if (outUs >= last.at) {
-    return { x: last.x * 10.8, y: last.y * 19.2 }
-  }
-  for (let i = 0; i < path.length - 1; i++) {
-    const a = path[i]
-    const b = path[i + 1]
-    if (outUs >= a.at && outUs <= b.at) {
-      const span = Math.max(1, b.at - a.at)
-      const u = (outUs - a.at) / span
-      return {
-        x: (a.x + (b.x - a.x) * u) * 10.8,
-        y: (a.y + (b.y - a.y) * u) * 19.2,
-      }
-    }
-  }
-  return { x: layer.x * 10.8, y: layer.y * 19.2 }
+function pointAt(path: LayerPoint[], at: number) {
+  const next = path.findIndex((p) => p.at >= at)
+  if (next <= 0) return { ...(next < 0 ? path.at(-1)! : path[0]), at }
+  const a = path[next - 1],
+    b = path[next]
+  const u = (at - a.at) / (b.at - a.at)
+  return { at, x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }
+}
+
+export function slicePath(
+  path: LayerPoint[],
+  start: number,
+  end: number,
+  outStart: number,
+  speed = 1,
+) {
+  const points = [
+    pointAt(path, start),
+    ...path.filter((p) => p.at > start && p.at < end),
+    pointAt(path, end),
+  ]
+  return points
+    .map((p) => ({ ...p, at: outStart + Math.round((p.at - start) / speed) }))
+    .filter((p, i, all) => i === all.length - 1 || p.at < all[i + 1].at)
+}
+
+export function layerPositionAt(layer: PlacedLayer, outUs: number) {
+  const { x, y } = layer.outPath?.length ? pointAt(layer.outPath, outUs) : layer
+  return { x: x * 10.8, y: y * 19.2 }
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
@@ -593,253 +591,223 @@ function plainAss(s: string) {
   return s.replaceAll('\\', '＼').replaceAll('{', '｛').replaceAll('}', '｝').replace(/\s+/g, ' ')
 }
 
-function rectDraw(b: RectBox) {
-  return `m ${b.left} ${b.top} l ${b.right} ${b.top} ${b.right} ${b.bottom} ${b.left} ${b.bottom}`
-}
+type Point = [number, number]
+type Paint = { color: string; opacity: number }
+type Drawing = Paint &
+  (
+    | { kind: 'shape'; points: Point[]; stroke: number }
+    | {
+        kind: 'text'
+        x: number
+        y: number
+        size: number
+        bold: boolean
+        center: boolean
+        text: string
+      }
+  )
 
-function polyDraw(pts: [number, number][]) {
-  const [first, ...rest] = pts
-  return `m ${first[0]} ${first[1]} l ${rest.map(([x, y]) => `${x} ${y}`).join(' ')}`
+// SVG and ASS consume the same transformed primitives, in the same paint order.
+export function layerFrame(layer: PlacedLayer, at: number, accent: string) {
+  const motion = layerMotionAt(layer, at)
+  const drawings: Drawing[] = []
+  const scale = motion.scaleMul
+  let cx = 0,
+    cy = 0
+  function center(b: RectBox) {
+    cx = (b.left + b.right) / 2
+    cy = (b.top + b.bottom) / 2
+  }
+  function point(x: number, y: number): Point {
+    return [
+      Math.round(cx + (x - cx) * scale + motion.offsetX),
+      Math.round(cy + (y - cy) * scale + motion.offsetY),
+    ]
+  }
+  function rect(x: number, y: number, w: number, h: number, color: string, alpha = 1) {
+    drawings.push({
+      kind: 'shape',
+      color,
+      opacity: motion.alpha * alpha,
+      stroke: 0,
+      points: [point(x, y), point(x + w, y), point(x + w, y + h), point(x, y + h)],
+    })
+  }
+  function fill(b: RectBox, color: string, alpha = 1) {
+    rect(b.left, b.top, b.width, b.height, color, alpha)
+  }
+  function text(
+    value: string,
+    x: number,
+    y: number,
+    size: number,
+    color: string,
+    center = true,
+    bold = true,
+  ) {
+    const [px, py] = point(x, y)
+    drawings.push({
+      kind: 'text',
+      text: value,
+      x: px,
+      y: py,
+      size: Math.round(size * scale),
+      color,
+      opacity: motion.alpha,
+      center,
+      bold,
+    })
+  }
+  const color = layer.color ?? accent
+  switch (layer.kind) {
+    case 'mask': {
+      const { box: b, mode, strips, border: w } = maskGeometry(layer, at)
+      center(b)
+      if (mode === 'obscure') fill(b, layer.color ?? '#10141a')
+      else {
+        if (mode === 'spotlight') for (const strip of strips) fill(strip, '#000000')
+        else fill(b, color, 0.2)
+        rect(b.left, b.top, b.width, w, color)
+        rect(b.left, b.bottom - w, b.width, w, color)
+        rect(b.left, b.top + w, w, b.height - 2 * w, color)
+        rect(b.right - w, b.top + w, w, b.height - 2 * w, color)
+      }
+      break
+    }
+    case 'pointer': {
+      const g = pointerGeometry(layer, at)
+      cx = g.tip.x
+      cy = g.tip.y
+      drawings.push({
+        kind: 'shape',
+        points: g.polygon.map(([x, y]) => point(x, y)),
+        color,
+        opacity: motion.alpha,
+        stroke: Math.round(4 * scale),
+      })
+      const b = g.labelBox
+      if (b && layer.label) {
+        fill(b, color)
+        text(
+          layer.label,
+          (b.left + b.right) / 2,
+          (b.top + b.bottom) / 2,
+          g.labelSize,
+          readableOn(color),
+        )
+      }
+      break
+    }
+    case 'explanation': {
+      const g = explanationGeometry(layer, at)
+      center(g.box)
+      fill(g.box, '#10141a', 0.92)
+      rect(g.box.left, g.box.top, g.accentWidth, g.box.height, color)
+      const x = g.box.left + g.accentWidth + g.padX
+      let y = g.box.top + g.padY
+      function lines(values: string[], size: number, leading: number, ink: string, bold = true) {
+        for (const value of values) {
+          text(value, x, y, size, ink, false, bold)
+          y += size * leading
+        }
+      }
+      lines(g.tagLines, g.tagSize, 1.45, color)
+      lines(g.titleLines, g.titleSize, 1.24, '#ffffff')
+      y += 10 * layer.resolvedScale
+      lines(g.bodyLines, g.bodySize, 1.28, '#d6dae4', false)
+      break
+    }
+    case 'counter': {
+      const g = counterGeometry(layer, at)
+      center(g.box)
+      fill(g.box, '#10141a', 0.92)
+      rect(g.box.left, g.box.top, g.box.width, g.barHeight, color)
+      text(counterValueAt(layer, at), cx, g.numCenterY, g.numSize, color)
+      if (layer.label && g.labelCenterY !== undefined)
+        text(layer.label, cx, g.labelCenterY, g.labelSize, '#ffffff')
+    }
+  }
+  return drawings
 }
 
 export function layerAssStyleLine() {
   return 'Style: LayerFx,DejaVu Sans,44,&H00FFFFFF,&H00FFFFFF,&H0010141A,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1'
 }
 
-function motionAssFade(layer: PlacedLayer) {
-  if (layer.resolvedMotion === 'none') return ''
-  const durMs = Math.round((layer.outEnd - layer.outStart) / 1000)
-  const inMs = Math.min(180, Math.floor(durMs * 0.35))
-  const outMs = Math.min(140, Math.floor(durMs * 0.25))
-  return `\\fad(${inMs},${outMs})`
+function assDrawing(d: Drawing) {
+  const paint = '\\shad0\\1c&H' + bgr(d.color) + '&\\1a&H' + assAlpha(d.opacity) + '&'
+  if (d.kind === 'text') {
+    return (
+      '{\\an' +
+      (d.center ? 5 : 7) +
+      '\\q2\\pos(' +
+      d.x +
+      ',' +
+      d.y +
+      ')\\fs' +
+      d.size +
+      '\\b' +
+      Number(d.bold) +
+      '\\bord0' +
+      paint +
+      '}' +
+      plainAss(d.text)
+    )
+  }
+  const [first, ...rest] = d.points
+  return (
+    '{\\an7\\pos(0,0)\\bord' +
+    d.stroke +
+    '\\3c&H1A1410&\\3a&H' +
+    assAlpha(d.opacity) +
+    '&' +
+    paint +
+    '\\p1}m ' +
+    first.join(' ') +
+    ' l ' +
+    rest.flat().join(' ') +
+    '{\\p0}'
+  )
 }
 
-function pathSlices(layer: PlacedLayer): { start: number; end: number; mid: number }[] {
-  if (!layer.outPath?.length) {
-    return [{ start: layer.outStart, end: layer.outEnd, mid: layer.outStart }]
-  }
-  const dur = layer.outEnd - layer.outStart
-  const step = Math.max(66_667, Math.ceil(dur / 120))
-  const slices: { start: number; end: number; mid: number }[] = []
-  for (let t = layer.outStart; t < layer.outEnd; t += step) {
-    const end = Math.min(layer.outEnd, t + step)
-    slices.push({ start: t, end, mid: Math.round((t + end) / 2) })
-  }
-  return slices
+// Use the presentation clock, including ASS's centisecond precision.
+export const layerTime = (us: number) => Math.round(us / 10000) * 10000
+const sampleAt = (frame: number) => Math.round((frame * SECOND) / 30)
+export function layerSampleAt(start: number, us: number) {
+  return Math.max(start, sampleAt(Math.floor(((us + 1) * 30) / SECOND)))
 }
 
-export function layerAssEvents(layer: PlacedLayer, clip: Pick<Edit, 'graphics'>): string[] {
+export const captionLayer = 50 * (maxLayers + 1) - 4
+export function layerAssEvents(layer: PlacedLayer, clip: Pick<Edit, 'graphics'>) {
+  const order = layer.resolvedOrder * (maxLayers + 1) + layer.index
+  const accent = captionColor(clip as Edit)
   const events: string[] = []
-  const layerNum = layer.resolvedOrder
-  const accentHex = layer.color ?? captionColor(clip as Edit)
-  const accentBgr = bgr(accentHex)
-  const accentInkBgr = bgr(readableOn(accentHex))
-  const fade = layer.outPath?.length ? '' : motionAssFade(layer)
-
-  const emit = (start: number, end: number, text: string, subOrder = 0) => {
-    const s = assTime(start)
-    const e = assTime(end)
-    if (s === e) return
-    // Preserve strict layer stacking across layers while keeping fill/text ordered inside one layer.
-    const effectiveLayer = layerNum * 4 + subOrder
-    events.push(['Dialogue: ' + effectiveLayer, s, e, 'LayerFx', '', 0, 0, 0, '', text].join(','))
-  }
-
-  if (layer.kind === 'mask') {
-    for (const sl of pathSlices(layer)) {
-      const g = maskGeometry(layer, sl.mid)
-      const alpha = assAlpha(layer.resolvedOpacity)
-      if (g.mode === 'spotlight') {
-        const shape = g.strips.map(rectDraw).join(' ')
-        if (shape) {
-          emit(
-            sl.start,
-            sl.end,
-            `{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H000000&\\1a&H${alpha}&${fade}\\p1}${shape}{\\p0}`,
-            0,
-          )
-        }
-        const { left: l, top: t, right: r, bottom: b } = g.box
-        const w = g.border
-        const frame = [
-          { left: l, top: t, right: r, bottom: Math.min(b, t + w), width: r - l, height: w },
-          { left: l, top: Math.max(t, b - w), right: r, bottom: b, width: r - l, height: w },
-          { left: l, top: t, right: Math.min(r, l + w), bottom: b, width: w, height: b - t },
-          { left: Math.max(l, r - w), top: t, right: r, bottom: b, width: w, height: b - t },
-        ]
-          .map(rectDraw)
-          .join(' ')
-        emit(
-          sl.start,
-          sl.end,
-          `{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H${accentBgr}&\\1a&H00&${fade}\\p1}${frame}{\\p0}`,
-          1,
-        )
-      } else if (g.mode === 'highlight') {
-        const tintAlpha = assAlpha(Math.min(0.24, layer.resolvedOpacity * 0.22))
-        emit(
-          sl.start,
-          sl.end,
-          `{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H${accentBgr}&\\1a&H${tintAlpha}&${fade}\\p1}${rectDraw(g.box)}{\\p0}`,
-          0,
-        )
-        const { left: l, top: t, right: r, bottom: b } = g.box
-        const w = g.border
-        const frame = [
-          { left: l, top: t, right: r, bottom: Math.min(b, t + w), width: r - l, height: w },
-          { left: l, top: Math.max(t, b - w), right: r, bottom: b, width: r - l, height: w },
-          { left: l, top: t, right: Math.min(r, l + w), bottom: b, width: w, height: b - t },
-          { left: Math.max(l, r - w), top: t, right: r, bottom: b, width: w, height: b - t },
-        ]
-          .map(rectDraw)
-          .join(' ')
-        emit(
-          sl.start,
-          sl.end,
-          `{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H${accentBgr}&\\1a&H${assAlpha(layer.resolvedOpacity)}&${fade}\\p1}${frame}{\\p0}`,
-          1,
-        )
-      } else {
-        // obscure
-        const fillBgr = layer.color ? accentBgr : bgr('#10141a')
-        emit(
-          sl.start,
-          sl.end,
-          `{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H${fillBgr}&\\1a&H${alpha}&${fade}\\p1}${rectDraw(g.box)}{\\p0}`,
-          0,
-        )
-      }
-    }
-    return events
-  }
-
-  if (layer.kind === 'explanation') {
-    for (const sl of pathSlices(layer)) {
-      const g = explanationGeometry(layer, sl.mid)
-      const bgAlpha = assAlpha(layer.resolvedOpacity * 0.92)
-      const fgAlpha = assAlpha(layer.resolvedOpacity)
-      emit(
-        sl.start,
-        sl.end,
-        `{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H1A1410&\\1a&H${bgAlpha}&${fade}\\p1}${rectDraw(g.box)}{\\p0}`,
-        0,
-      )
-      const stripe: RectBox = {
-        left: g.box.left,
-        top: g.box.top,
-        right: g.box.left + g.accentWidth,
-        bottom: g.box.bottom,
-        width: g.accentWidth,
-        height: g.box.height,
-      }
-      emit(
-        sl.start,
-        sl.end,
-        `{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H${accentBgr}&\\1a&H${fgAlpha}&${fade}\\p1}${rectDraw(stripe)}{\\p0}`,
-        1,
-      )
-      const textX = g.box.left + g.accentWidth + g.padX
-      let y = g.box.top + g.padY
-      if (g.tagLines.length) {
-        emit(
-          sl.start,
-          sl.end,
-          `{\\an7\\q2\\pos(${textX},${Math.round(y)})\\fs${g.tagSize}\\b1\\bord0\\shad0\\1c&H${accentBgr}&\\1a&H${fgAlpha}&${fade}}${plainAss(g.tagLines[0])}`,
-          2,
-        )
-        y += g.tagSize * 1.45
-      }
-      if (g.titleLines.length) {
-        emit(
-          sl.start,
-          sl.end,
-          `{\\an7\\q2\\pos(${textX},${Math.round(y)})\\fs${g.titleSize}\\b1\\bord0\\shad0\\1c&HFFFFFF&\\1a&H${fgAlpha}&${fade}}${g.titleLines.map(plainAss).join('\\N')}`,
-          2,
-        )
-        y += g.titleLines.length * g.titleSize * 1.24 + 10 * layer.resolvedScale
-      }
-      if (g.bodyLines.length) {
-        emit(
-          sl.start,
-          sl.end,
-          `{\\an7\\q2\\pos(${textX},${Math.round(y)})\\fs${g.bodySize}\\b0\\bord0\\shad0\\1c&HE4DAD6&\\1a&H${fgAlpha}&${fade}}${g.bodyLines.map(plainAss).join('\\N')}`,
-          2,
-        )
-      }
-    }
-    return events
-  }
-
-  if (layer.kind === 'pointer') {
-    for (const sl of pathSlices(layer)) {
-      const g = pointerGeometry(layer, sl.mid)
-      const fgAlpha = assAlpha(layer.resolvedOpacity)
-      emit(
-        sl.start,
-        sl.end,
-        `{\\an7\\pos(0,0)\\bord4\\shad0\\3c&H1A1410&\\1c&H${accentBgr}&\\1a&H${fgAlpha}&\\3a&H${fgAlpha}&${fade}\\p1}${polyDraw(g.polygon)}{\\p0}`,
-        0,
-      )
-      if (g.labelBox && layer.label) {
-        emit(
-          sl.start,
-          sl.end,
-          `{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H${accentBgr}&\\1a&H${fgAlpha}&${fade}\\p1}${rectDraw(g.labelBox)}{\\p0}`,
-          1,
-        )
-        const cx = Math.round((g.labelBox.left + g.labelBox.right) / 2)
-        const cy = Math.round((g.labelBox.top + g.labelBox.bottom) / 2)
-        emit(
-          sl.start,
-          sl.end,
-          `{\\an5\\q2\\pos(${cx},${cy})\\fs${g.labelSize}\\b1\\bord0\\shad0\\1c&H${accentInkBgr}&\\1a&H${fgAlpha}&${fade}}${plainAss(layer.label)}`,
-          2,
-        )
-      }
-    }
-    return events
-  }
-
-  // counter
-  const g = counterGeometry(layer, layer.outStart)
-  const bgAlpha = assAlpha(layer.resolvedOpacity * 0.92)
-  const fgAlpha = assAlpha(layer.resolvedOpacity)
-  emit(
-    layer.outStart,
-    layer.outEnd,
-    `{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H1A1410&\\1a&H${bgAlpha}&${fade}\\p1}${rectDraw(g.box)}{\\p0}`,
-    0,
-  )
-  const bar: RectBox = {
-    left: g.box.left,
-    top: g.box.top,
-    right: g.box.right,
-    bottom: g.box.top + g.barHeight,
-    width: g.box.width,
-    height: g.barHeight,
-  }
-  emit(
-    layer.outStart,
-    layer.outEnd,
-    `{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H${accentBgr}&\\1a&H${fgAlpha}&${fade}\\p1}${rectDraw(bar)}{\\p0}`,
-    1,
-  )
-  const cx = Math.round((g.box.left + g.box.right) / 2)
-  for (const step of counterSteps(layer)) {
-    emit(
-      step.start,
-      step.end,
-      `{\\an5\\q2\\pos(${cx},${g.numCenterY})\\fs${g.numSize}\\b1\\bord0\\shad0\\1c&H${accentBgr}&\\1a&H${fgAlpha}&}${plainAss(step.text)}`,
-      2,
-    )
-  }
-  if (layer.label && g.labelCenterY !== undefined) {
-    emit(
-      layer.outStart,
-      layer.outEnd,
-      `{\\an5\\q2\\pos(${cx},${g.labelCenterY})\\fs${g.labelSize}\\b1\\bord0\\shad0\\1c&HFFFFFF&\\1a&H${fgAlpha}&${fade}}${plainAss(layer.label)}`,
-      2,
-    )
+  const start = layerTime(layer.outStart),
+    end = layerTime(layer.outEnd)
+  // Static spans need one event per primitive, even on long cuts.
+  const animated = layer.resolvedMotion !== 'none'
+  const moving = layer.outPath?.length || layer.kind === 'counter'
+  let from = start
+  while (from < end) {
+    const frame = Math.ceil((from * 30) / SECOND)
+    const at = Math.max(layer.outStart, sampleAt(frame))
+    const stable = !moving && (!animated || at >= layer.outStart + 180000)
+    let until = stable ? (animated ? end - 140000 : end) : from
+    if (until <= from) until = Math.min(end, Math.floor(((frame + 1) * 100) / 30) * 10000)
+    const prefix = [
+      'Dialogue: ' + order,
+      assTime(from),
+      assTime(until),
+      'LayerFx',
+      '',
+      0,
+      0,
+      0,
+      '',
+      '',
+    ].join(',')
+    for (const d of layerFrame(layer, at, accent)) events.push(prefix + assDrawing(d))
+    from = until
   }
   return events
 }

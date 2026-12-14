@@ -11,7 +11,8 @@ import { render } from './media.ts'
 import { edit, patch, validate, type Store } from './store.ts'
 
 // v2 adds upper split-pane timed zooms; v3 adds segment speed changes, timeline layers and custom audio.
-export const renderVersion = 3
+// v4 shares animation and tracking geometry between SVG and ASS.
+export const renderVersion = 4
 
 const request = z.object({
   version: patch.shape.version,
@@ -42,11 +43,13 @@ export function previews(root: string, store: Store) {
       (clip.layout === 'split' || clip.shots?.some((s) => s.layout === 'split')) &&
       (clip.zoomBeats?.length || clip.direction?.steps.some((s) => s.zoom && !s.disabled))
     const requiredVersion =
-      hasSpeedChanges(clip) || hasVisibleLayers(clip) || hasActiveAudioClips(clip)
+      hasVisibleLayers(clip) || hasSpeedChanges(clip)
         ? renderVersion
-        : needsSplitZoom
-          ? 2
-          : 1
+        : hasActiveAudioClips(clip)
+          ? 3
+          : needsSplitZoom
+            ? 2
+            : 1
     for (const job of store.jobs()) {
       if (job.project !== id || job.index !== index || job.status !== 'done') continue
       if ((job.renderVersion ?? 1) < requiredVersion) continue

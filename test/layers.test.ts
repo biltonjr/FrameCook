@@ -10,6 +10,8 @@ import {
   counterSteps,
   counterValueAt,
   layerPositionAt,
+  layerAssEvents,
+  layerFrame,
   layerSchema,
   type Layer,
 } from '../src/layers.ts'
@@ -281,6 +283,10 @@ test('render composites spotlight mask, z-ordered overlays, hidden layers, point
         },
         {
           id: 'count',
+          path: [
+            { at: 0, x: 22, y: 12 },
+            { at: 1_500_000, x: 75, y: 12 },
+          ],
           kind: 'counter',
           start: 0,
           end: 2_000_000,
@@ -324,6 +330,9 @@ test('render composites spotlight mask, z-ordered overlays, hidden layers, point
       `expected dark explanation plate, got rgb(${rExp},${gExp},${bExp})`,
     )
 
+    // The counter's accent bar follows its path in the encoded video.
+    const [rMoved, gMoved] = samplePixel(mp4, 1.5, 810, 135)
+    assert.ok(rMoved > 160 && gMoved > 100, 'tracked bar ' + [rMoved, gMoved])
     // ASS contains stepped counter values reaching 100%
     const ass = readFileSync(join(outDir, 'clip.ass'), 'utf8')
     assert.match(ass, /0%/)
@@ -331,4 +340,44 @@ test('render composites spotlight mask, z-ordered overlays, hidden layers, point
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('trims interpolate paths and each entrance paints distinct geometry in SVG and ASS', () => {
+  const clip = { start: 2e6, end: 8e6, segments: [{ start: 2e6, end: 8e6, speed: 2 }] }
+  const layer: Layer = {
+    id: 'c',
+    anchor: 'source',
+    kind: 'counter',
+    start: 0,
+    end: 10e6,
+    x: 50,
+    y: 50,
+    to: 100,
+    path: [
+      { at: 0, x: 20, y: 50 },
+      { at: 10e6, x: 80, y: 50 },
+    ],
+  }
+  const [counter] = clipLayers({ ...clip, layers: [layer] })
+  assert.deepEqual(counter.outPath, [
+    { at: 0, x: 32, y: 50 },
+    { at: 3e6, x: 68, y: 50 },
+  ])
+  const painted = new Set<string>(),
+    encoded = new Set<string>()
+  for (const motion of ['pop', 'fade', 'slide'] as const) {
+    const [card] = clipLayers({
+      ...clip,
+      layers: [{ ...layer, motion, kind: 'explanation', title: 'Check' }],
+    })
+    const [plate] = layerFrame(card, 0, '#ffd364')
+    assert.ok(plate.kind === 'shape' && plate.opacity > 0 && plate.opacity < 1)
+    const points = plate.points.flat().join(' ')
+    painted.add(points)
+    const event = layerAssEvents(card, {})[0]
+    assert.equal(event.split('m ').at(-1)?.split('{')[0].replace(' l ', ' '), points)
+    encoded.add(event)
+  }
+  assert.equal(painted.size, 3)
+  assert.equal(encoded.size, 3)
 })
