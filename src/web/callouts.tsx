@@ -21,11 +21,14 @@ export function CalloutPreview({ clip, outAt }: { clip: Edit; outAt: number }) {
   const active = clipCallouts(clip).find((c) => outAt >= c.outStart && outAt < c.outEnd)
   if (!active) return null
   const accent = captionColor(clip)
+  const ageMs = Math.max(0, (outAt - active.outStart) / 1000)
+  const scale = ageMs < 160 ? 0.86 + 0.14 * (ageMs / 160) : 1
   return (
     <div
       className={'callout-card callout-' + active.style}
       style={{
         top: calloutTopPct(active.position) + '%',
+        transform: `translateX(-50%) scale(${scale.toFixed(3)})`,
         ...(active.style === 'stat' ? { background: accent } : {}),
       }}
     >

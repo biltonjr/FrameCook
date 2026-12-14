@@ -31,6 +31,7 @@ export function GraphicPreview({ clip, elapsed }: { clip: Edit; elapsed: number 
         height: stripHeight / 19.2 + '%',
         top: (hookTop(clip) - stripInset) / 19.2 + '%',
         pointerEvents: 'none',
+        zIndex: 3,
       }}
     >
       <AnimatedTitle plan={plan} frame={frame} />

@@ -275,6 +275,7 @@ export function Editor({
           if (next && (stopOut.current === undefined || next.outStart < stopOut.current)) {
             segIdx.current = next.index
             if (video) video.currentTime = next.start / SECOND
+            if (auxVid.current) auxVid.current.currentTime = next.start / SECOND
             setAt(next.start)
             frame = requestAnimationFrame(tick)
             return
@@ -354,16 +355,20 @@ export function Editor({
   const [preset, setPreset] = useState(() => localStorage.getItem('caption-look'))
   const layout = layoutAt(clip, at)
   const currentSplitX = splitXAt(clip, at)
+  const hasFit =
+    !original && (layout === 'fit' || (clip.shots?.some((s) => s.layout === 'fit') ?? false))
+  const hasSplit =
+    !original && (layout === 'split' || (clip.shots?.some((s) => s.layout === 'split') ?? false))
   const safe = clip.safePlatform ? safeZone(clip.safePlatform) : undefined
   const safeWarnings = safeAreaWarnings(clip)
   useEffect(() => {
     const a = auxVid.current,
       v = vid.current
-    if (!a || !v || original || layout === 'fill') return
-    if (Math.abs(a.currentTime - v.currentTime) > 0.08) a.currentTime = v.currentTime
+    if (!a || !v || original || (!hasFit && !hasSplit)) return
+    if (Math.abs(a.currentTime - v.currentTime) > 0.05) a.currentTime = v.currentTime
     if (playing && a.paused) void a.play().catch(() => {})
     if (!playing && !a.paused) a.pause()
-  }, [playing, at, original, layout])
+  }, [playing, at, original, layout, hasFit, hasSplit])
   const videoStyle = {
     objectPosition: (original || layout === 'fit' ? 50 : pan) + '% center',
     objectFit: (!original && layout === 'fit' ? 'contain' : 'cover') as 'contain' | 'cover',
@@ -709,16 +714,6 @@ export function Editor({
                       : '')
                 }
               >
-                {!original && layout === 'fit' && (
-                  <video
-                    ref={auxVid}
-                    className="bg-blur"
-                    src={videoSrc}
-                    playsInline
-                    muted
-                    aria-hidden="true"
-                  />
-                )}
                 <video
                   ref={vid}
                   src={videoSrc}
@@ -731,15 +726,29 @@ export function Editor({
                   onPause={() => play(false)}
                   style={videoStyle}
                 />
-                {!original && layout === 'split' && (
+                {hasFit && (
                   <video
-                    ref={auxVid}
+                    ref={layout === 'fit' || !hasSplit ? auxVid : undefined}
+                    className="bg-blur"
+                    src={videoSrc}
+                    playsInline
+                    muted
+                    aria-hidden="true"
+                    style={layout === 'fit' ? undefined : { visibility: 'hidden' }}
+                  />
+                )}
+                {hasSplit && (
+                  <video
+                    ref={layout === 'split' ? auxVid : undefined}
                     className="split-bottom"
                     src={videoSrc}
                     playsInline
                     muted
                     aria-hidden="true"
-                    style={{ objectPosition: currentSplitX + '% center' }}
+                    style={{
+                      objectPosition: currentSplitX + '% center',
+                      ...(layout === 'split' ? {} : { display: 'none' }),
+                    }}
                   />
                 )}
                 {clip.holdAt !== undefined && (
@@ -780,7 +789,7 @@ export function Editor({
                         width: '100%',
                         height: '100%',
                         pointerEvents: 'none',
-                        zIndex: 1,
+                        zIndex: 4,
                       }}
                     />
                   )}
@@ -794,14 +803,21 @@ export function Editor({
                         width: '100%',
                         height: '100%',
                         pointerEvents: 'none',
-                        zIndex: 2,
+                        zIndex: 5,
                       }}
                     />
                   )}
                   {safe && (
                     <div className="safe-guide" aria-hidden="true">
                       <span className="safe-top" style={{ height: safe.top + '%' }} />
-                      <span className="safe-right" style={{ width: safe.right + '%' }} />
+                      <span
+                        className="safe-right"
+                        style={{
+                          width: safe.right + '%',
+                          top: safe.top + '%',
+                          bottom: safe.bottom + '%',
+                        }}
+                      />
                       <span className="safe-bottom" style={{ height: safe.bottom + '%' }} />
                     </div>
                   )}
@@ -827,7 +843,7 @@ export function Editor({
                     </div>
                   )}
                   <CalloutPreview clip={clip} outAt={outAt} />
-                  {clip.style !== 'off' && (
+                  {clip.style !== 'off' && (highlighted || local?.text) && (
                     <b
                       className={
                         'caption ' + clip.style + ' theme-' + (clip.captionTheme ?? 'classic')
