@@ -5,13 +5,17 @@ import {
   addSegment,
   clipBounds,
   clipSegments,
+  hasSpeedChanges,
   joinSounds,
   joinTransitions,
   maxSegments,
   minSegment,
   moveSegment,
   removeSegment,
+  segmentSpeed,
   setSegmentJoin,
+  setSegmentSpeed,
+  speedPresets,
   splitSegment,
   type JoinSound,
   type JoinTransition,
@@ -90,9 +94,10 @@ export function SegmentsPanel({
   function commit(next: Segment[] | undefined) {
     if (!next) return
     const bounds = clipBounds(next)
+    const keep = next.length > 1 || next.some((s) => segmentSpeed(s) !== 1)
     change({
       ...bounds,
-      segments: next.length > 1 ? next : undefined,
+      segments: keep ? next : undefined,
       holdAt: undefined,
     })
   }
@@ -174,14 +179,28 @@ export function SegmentsPanel({
           <Sparkles />
           {tightening ? t('Analizando…', 'Scanning…') : t('Quitar silencios', 'Tighten pauses')}
         </button>
-        {multi && (
+        {!multi && (
+          <select
+            className="seg-select"
+            aria-label={t('Velocidad del clip', 'Clip speed')}
+            value={segmentSpeed(segs[0])}
+            onChange={(e) => commit(setSegmentSpeed(clip, 0, Number(e.target.value), duration))}
+          >
+            {speedPresets.map((v) => (
+              <option key={v} value={v}>
+                {v}×
+              </option>
+            ))}
+          </select>
+        )}
+        {(multi || hasSpeedChanges(clip)) && (
           <button
             className="seg-reset"
             onClick={() => {
               const bounds = clipBounds(segs)
               change({ ...bounds, segments: undefined, holdAt: undefined })
             }}
-            title={t('Volver a un solo corte continuo', 'Reset to a single contiguous cut')}
+            title={t('Volver a un solo corte continuo a 1×', 'Reset to a single 1× cut')}
           >
             <Unlink2 />
             {t('Un corte', 'Single cut')}
@@ -267,6 +286,20 @@ export function SegmentsPanel({
                   </small>
                 </button>
                 <div className="seg-controls">
+                  <select
+                    className="seg-select"
+                    aria-label={t('Velocidad tramo', 'Segment speed') + ' ' + (i + 1)}
+                    value={segmentSpeed(s)}
+                    onChange={(e) =>
+                      commit(setSegmentSpeed(clip, i, Number(e.target.value), duration))
+                    }
+                  >
+                    {speedPresets.map((v) => (
+                      <option key={v} value={v}>
+                        {v}×
+                      </option>
+                    ))}
+                  </select>
                   <button
                     disabled={i === 0}
                     aria-label={t('Subir tramo', 'Move segment up') + ' ' + (i + 1)}

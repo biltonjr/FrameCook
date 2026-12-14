@@ -1,4 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { hasActiveAudioClips } from '../audio.ts'
+import { hasVisibleLayers } from '../layers.ts'
 import type { Edit, Project } from '../model.ts'
 import type { Translate } from './timeline.tsx'
 
@@ -9,6 +11,8 @@ export function needsComposition(clip: Edit) {
     clip.graphics ||
     clip.inserts?.length ||
     clip.callouts?.length ||
+    hasVisibleLayers(clip) ||
+    hasActiveAudioClips(clip) ||
     clip.holdAt !== undefined ||
     clip.direction ||
     clip.overlay ||

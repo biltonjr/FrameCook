@@ -1,5 +1,7 @@
 import { SegmentsPanel } from './segments.tsx'
 import { CalloutsPanel } from './callouts.tsx'
+import { LayerPreview, LayersPanel } from './layers.tsx'
+import { AudioClipsPanel } from './audio-clips.tsx'
 import { captionFonts, captionThemes, type CaptionFont, type CaptionTheme } from '../callouts.ts'
 import {
   clipCues,
@@ -187,6 +189,8 @@ export function Editor({
   }
   function startVideo() {
     const video = vid.current!
+    const seg = segs[segIdx.current] ?? segs[0]
+    video.playbackRate = composed || original || loopRange ? 1 : (seg?.speed ?? 1)
     video.play().catch((error) => {
       if (error.name !== 'AbortError' && error.name !== 'NotAllowedError') fail(true)
     })
@@ -212,7 +216,8 @@ export function Editor({
       video.closest('.monitor')?.scrollIntoView({ block: 'center' })
     if (preview.enabled) return startPreview()
     if (!muted) enableAudio()
-    if (segs.length === 1) stopAt.current = segs[0].start + stopOut.current
+    if (segs.length === 1)
+      stopAt.current = segs[0].start + Math.round(stopOut.current * (segs[0].speed ?? 1))
     startVideo()
   }
   function playJoin(index: number) {
@@ -224,9 +229,10 @@ export function Editor({
     const from = Math.max(start, clip.start)
     const segment = segs.find((s) => s.start <= from && from < s.end)
     if (segment) {
+      const speed = segment.speed ?? 1
       replayOutput(
-        segment.outStart + from - segment.start,
-        segment.outStart + Math.min(stop, segment.end) - segment.start,
+        segment.outStart + Math.round((from - segment.start) / speed),
+        segment.outStart + Math.round((Math.min(stop, segment.end) - segment.start) / speed),
       )
       return
     }
@@ -327,7 +333,9 @@ export function Editor({
       }
       if (!original && segs.length > 1) {
         const s = segs[segIdx.current] ?? segs[0]
-        const outNow = s.outStart + Math.max(0, now - s.start)
+        const speed = s.speed ?? 1
+        if (video && video.playbackRate !== speed) video.playbackRate = speed
+        const outNow = s.outStart + Math.round(Math.max(0, now - s.start) / speed)
         if (stopOut.current !== undefined && outNow >= stopOut.current) {
           video?.pause()
           seekOutput(stopOut.current)
@@ -337,7 +345,10 @@ export function Editor({
           const next = segs[segIdx.current + 1]
           if (next && (stopOut.current === undefined || next.outStart < stopOut.current)) {
             segIdx.current = next.index
-            if (video) video.currentTime = next.start / SECOND
+            if (video) {
+              video.playbackRate = next.speed ?? 1
+              video.currentTime = next.start / SECOND
+            }
             setAt(next.start)
             frame = requestAnimationFrame(tick)
             return
@@ -349,6 +360,10 @@ export function Editor({
         setAt(now)
         frame = requestAnimationFrame(tick)
         return
+      }
+      if (video) {
+        const desiredRate = original ? 1 : (segs[0]?.speed ?? 1)
+        if (video.playbackRate !== desiredRate) video.playbackRate = desiredRate
       }
       const limit = Math.min(clip.end, stopAt.current ?? clip.end)
       if (now >= limit) {
@@ -753,6 +768,8 @@ export function Editor({
                       direction: undefined,
                       keywords: undefined,
                       inserts: undefined,
+                      layers: undefined,
+                      audioClips: undefined,
                       segments: undefined,
                       overlay: undefined,
                       overlayDeclaration: undefined,
@@ -926,8 +943,10 @@ export function Editor({
                       />
                     </div>
                   )}
+                  <LayerPreview clip={clip} outAt={outAt} pass="under" />
                   <CalloutPreview clip={clip} outAt={outAt} />
                   <CaptionPreview clip={playback} cues={outCues} outAt={outAt} />
+                  <LayerPreview clip={clip} outAt={outAt} pass="over" />
                 </>
               )}
             </div>
@@ -1763,6 +1782,18 @@ export function Editor({
               seek(us)
             }}
           />
+          <LayersPanel
+            clip={clip}
+            outAt={outAt}
+            totalDuration={totalDuration}
+            t={t}
+            change={change}
+            seekOutput={(outUs) => {
+              vid.current?.pause()
+              source(false)
+              seekOutput(outUs)
+            }}
+          />
           <CopyEditor {...{ p, idx, clip, t }} change={change} />
           <MusicPanel
             clip={clip}
@@ -1773,6 +1804,18 @@ export function Editor({
             at={at}
             muted={muted || original || composed}
             replay={replayOpening}
+          />
+          <AudioClipsPanel
+            clip={clip}
+            outAt={outAt}
+            totalDuration={totalDuration}
+            t={t}
+            change={change}
+            seekOutput={(outUs) => {
+              vid.current?.pause()
+              source(false)
+              seekOutput(outUs)
+            }}
           />
         </aside>
       </main>

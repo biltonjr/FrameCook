@@ -1,0 +1,86 @@
+.layer-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  display: block;
+}
+.layers-panel summary,
+.audioclips-panel summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 680;
+}
+.layers-panel summary svg,
+.audioclips-panel summary svg {
+  width: 15px;
+  height: 15px;
+}
+.layers-panel details > :not(summary),
+.audioclips-panel details > :not(summary) {
+  margin-top: 10px;
+}
+.layers-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.layers-add {
+  width: 100%;
+  border: 1px solid #73d9ce45;
+  background: #73d9ce10;
+  color: var(--mint);
+  font-size: 12px;
+}
+.layer-list {
+  display: grid;
+  gap: 6px;
+}
+.layer-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px;
+  border-radius: 7px;
+  background: #14161b;
+  border: 1px solid var(--line);
+}
+.layer-row.hidden-layer {
+  opacity: 0.56;
+}
+.layer-jump {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  padding: 2px 4px;
+  font-size: 12px;
+  gap: 6px;
+  overflow: hidden;
+}
+.layer-jump time {
+  font: 11px var(--mono);
+  color: var(--mint);
+  flex-shrink: 0;
+}
+.layer-jump span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.layer-jump small {
+  color: var(--dim);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.layer-row > button:not(.layer-jump) {
+  padding: 4px;
+  flex-shrink: 0;
+}
+.layer-row svg {
+  width: 14px;
+  height: 14px;
+}
