@@ -3,12 +3,13 @@ import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, rename, rm, stat, statfs } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { hasSpeedChanges } from '../segments.ts'
 import { cutKey } from './batch.ts'
 import { render } from './media.ts'
 import { edit, patch, validate, type Store } from './store.ts'
 
-// Legacy renders omit timed zooms from the upper split pane.
-export const renderVersion = 2
+// v2 adds upper split-pane timed zooms; v3 adds segment speed changes, timeline layers and custom audio.
+export const renderVersion = 3
 
 const request = z.object({
   version: patch.shape.version,
@@ -38,7 +39,7 @@ export function previews(root: string, store: Store) {
     const needsSplitZoom =
       (clip.layout === 'split' || clip.shots?.some((s) => s.layout === 'split')) &&
       (clip.zoomBeats?.length || clip.direction?.steps.some((s) => s.zoom && !s.disabled))
-    const requiredVersion = needsSplitZoom ? renderVersion : 1
+    const requiredVersion = hasSpeedChanges(clip) ? renderVersion : needsSplitZoom ? 2 : 1
     for (const job of store.jobs()) {
       if (job.project !== id || job.index !== index || job.status !== 'done') continue
       if ((job.renderVersion ?? 1) < requiredVersion) continue

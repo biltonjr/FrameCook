@@ -117,7 +117,7 @@ export function editorialPlan(
       warnings.push({ code: 'INACTIVE_ZOOM', outputUs: at, layers: ['zoom'] })
       continue
     }
-    const end = at + zoom.end - zoom.at
+    const end = sourceToOutput(clip, zoom.end) ?? duration
     add('zoom', zoom.mode, at, end)
     for (const item of inserts) {
       if (item.mode !== 'card' && item.at < end && item.at + item.duration > at)

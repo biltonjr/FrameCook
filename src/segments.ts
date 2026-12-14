@@ -8,10 +8,14 @@ export const joinTransitions = ['none', 'flash', 'zoom', 'whip'] as const
 export type JoinTransition = (typeof joinTransitions)[number]
 export const joinSounds = ['off', ...sfxKinds] as const
 export type JoinSound = (typeof joinSounds)[number]
+export const minSpeed = 0.5
+export const maxSpeed = 2
+export const speedPresets = [0.5, 0.75, 1, 1.25, 1.5, 2] as const
 
 export interface Segment {
   start: number
   end: number
+  speed?: number
   joinTransition?: JoinTransition
   joinSound?: JoinSound
 }
@@ -28,10 +32,32 @@ export const joinHalfUs = 110000
 
 type Timed = Pick<Edit, 'start' | 'end' | 'segments'>
 
+export function segmentSpeed(s: Pick<Segment, 'speed'>): number {
+  const v = s.speed
+  return v !== undefined && Number.isFinite(v) && v >= minSpeed && v <= maxSpeed ? v : 1
+}
+
+function cleanSpeed(v: number | undefined): number | undefined {
+  if (v === undefined || !Number.isFinite(v)) return undefined
+  const rounded = Math.round(v * 100) / 100
+  if (Math.abs(rounded - 1) < 1e-4) return undefined
+  return rounded
+}
+
+export function segmentOutputDuration(s: Pick<Segment, 'start' | 'end' | 'speed'>): number {
+  return Math.max(1, Math.round((s.end - s.start) / segmentSpeed(s)))
+}
+
+export function hasSpeedChanges(clip: Timed): boolean {
+  return !!clip.segments?.some((s) => segmentSpeed(s) !== 1)
+}
+
 function keepJoin(s: Segment): Segment {
+  const speed = cleanSpeed(s.speed)
   return {
     start: s.start,
     end: s.end,
+    ...(speed !== undefined ? { speed } : {}),
     ...(s.joinTransition && s.joinTransition !== 'none'
       ? { joinTransition: s.joinTransition }
       : {}),
@@ -44,7 +70,7 @@ export function clipSegments(clip: Timed): PlacedSegment[] {
   let out = 0
   return raw.map((s, index) => {
     const outStart = out
-    out += s.end - s.start
+    out += segmentOutputDuration(s)
     return { index, ...keepJoin(s), outStart, outEnd: out }
   })
 }
@@ -106,7 +132,14 @@ export function validSegments(segments: Segment[], duration: number) {
       s.end - s.start < minSegment
     )
       return false
-    total += s.end - s.start
+    if (
+      s.speed !== undefined &&
+      (!Number.isFinite(s.speed) || s.speed < minSpeed || s.speed > maxSpeed)
+    )
+      return false
+    const outDur = segmentOutputDuration(s)
+    if (outDur < minSegment) return false
+    total += outDur
   }
   if (total < minClipDuration) return false
   const sorted = [...segments].sort((a, b) => a.start - b.start)
@@ -142,7 +175,10 @@ export function inClip(clip: Timed, sourceUs: number) {
 export function sourceToOutput(clip: Timed, sourceUs: number) {
   const segs = clipSegments(clip)
   const hit = segs.find((s) => sourceUs >= s.start && sourceUs < s.end)
-  if (hit) return hit.outStart + (sourceUs - hit.start)
+  if (hit) {
+    const delta = Math.round((sourceUs - hit.start) / segmentSpeed(hit))
+    return hit.outStart + Math.min(hit.outEnd - hit.outStart, delta)
+  }
   const last = segs.at(-1)
   if (last && sourceUs === last.end) return last.outEnd
 }
@@ -153,7 +189,10 @@ export function outputToSource(clip: Timed, outUs: number) {
   if (!segs.length) return
   const clamped = Math.max(0, Math.min(outUs, total))
   const hit = segs.find((s) => clamped >= s.outStart && clamped < s.outEnd)
-  if (hit) return { source: hit.start + (clamped - hit.outStart), segment: hit }
+  if (hit) {
+    const src = hit.start + Math.round((clamped - hit.outStart) * segmentSpeed(hit))
+    return { source: Math.min(hit.end, src), segment: hit }
+  }
   const last = segs.at(-1)!
   return { source: last.end, segment: last }
 }
@@ -166,6 +205,7 @@ export function clipBounds(segments: Segment[]) {
 }
 
 export interface RenderSpan extends PlacedSegment {
+  speed: number
   layout: Layout
   splitX: number
   splitRatio: number
@@ -177,9 +217,16 @@ export function renderSpans(clip: Edit): RenderSpan[] {
   const shots = (clip.shots ?? []).filter(
     (s) => s.layout !== undefined || s.splitX !== undefined || s.splitRatio !== undefined,
   )
-  const raw: { start: number; end: number; layout: Layout; splitX: number; splitRatio: number }[] =
-    []
+  const raw: {
+    start: number
+    end: number
+    speed: number
+    layout: Layout
+    splitX: number
+    splitRatio: number
+  }[] = []
   for (const seg of base) {
+    const speed = segmentSpeed(seg)
     const cuts = [
       seg.start,
       ...shots.filter((s) => s.at > seg.start && s.at < seg.end).map((s) => s.at),
@@ -195,19 +242,20 @@ export function renderSpans(clip: Edit): RenderSpan[] {
       if (
         prev &&
         prev.end === start &&
+        prev.speed === speed &&
         prev.layout === layout &&
         (layout !== 'split' || (prev.splitX === splitX && prev.splitRatio === splitRatio))
       ) {
         prev.end = end
       } else {
-        raw.push({ start, end, layout, splitX, splitRatio })
+        raw.push({ start, end, speed, layout, splitX, splitRatio })
       }
     }
   }
   let out = 0
   return raw.map((s, index) => {
     const outStart = out
-    out += s.end - s.start
+    out += segmentOutputDuration(s)
     return { index, ...s, outStart, outEnd: out }
   })
 }
@@ -231,12 +279,33 @@ export function segmentClip(
 export function clipCues(clip: Timed, track: Cue[]): Cue[] {
   const result: Cue[] = []
   for (const s of clipSegments(clip)) {
+    const speed = segmentSpeed(s)
+    const maxOut = s.outEnd
     for (const c of within(track, s.start, s.end)) {
+      const start = Math.min(maxOut - 1, s.outStart + Math.round(c.start / speed))
+      const end = Math.max(start + 1, Math.min(maxOut, s.outStart + Math.round(c.end / speed)))
+      let wordStarts: number[] | undefined
+      if (c.wordStarts) {
+        let floor = start
+        const lastAllowed = end - 1
+        wordStarts = c.wordStarts.map((t, i) => {
+          const remaining = c.wordStarts!.length - 1 - i
+          const mapped = s.outStart + Math.round(t / speed)
+          const clamped = Math.max(floor, Math.min(lastAllowed - remaining, mapped))
+          floor = clamped + 1
+          return clamped
+        })
+        if (
+          wordStarts.some((t, i) => t < start || t >= end || (i > 0 && t <= wordStarts![i - 1]))
+        ) {
+          wordStarts = undefined
+        }
+      }
       result.push({
-        start: c.start + s.outStart,
-        end: c.end + s.outStart,
+        start,
+        end,
         text: c.text,
-        ...(c.wordStarts ? { wordStarts: c.wordStarts.map((t) => t + s.outStart) } : {}),
+        ...(wordStarts ? { wordStarts } : {}),
         ...(c.timingSource ? { timingSource: c.timingSource } : {}),
       })
     }
@@ -248,8 +317,12 @@ export function clipInserts(clip: Pick<Edit, 'start' | 'end' | 'segments' | 'ins
   if (!clip.inserts?.length) return []
   const result: Cutaway[] = []
   for (const s of clipSegments(clip)) {
+    const speed = segmentSpeed(s)
     for (const item of trimInserts(clip.inserts, s.start, s.end)) {
-      result.push({ ...item, at: s.outStart + (item.at - s.start) })
+      const at = s.outStart + Math.round((item.at - s.start) / speed)
+      const duration = Math.min(item.duration, s.outEnd - at)
+      if (duration < 100000) continue
+      result.push({ ...item, at, duration })
     }
   }
   return result.sort((a, b) => a.at - b.at)
@@ -258,14 +331,22 @@ export function clipInserts(clip: Pick<Edit, 'start' | 'end' | 'segments' | 'ins
 export function splitSegment(clip: Timed, at: number): Segment[] | undefined {
   const segs = clipSegments(clip)
   if (segs.length >= maxSegments) return
-  const i = segs.findIndex((s) => at - s.start >= minSegment && s.end - at >= minSegment)
+  const i = segs.findIndex((s) => {
+    const speed = segmentSpeed(s)
+    return (
+      at - s.start >= minSegment &&
+      s.end - at >= minSegment &&
+      Math.round((at - s.start) / speed) >= minSegment &&
+      Math.round((s.end - at) / speed) >= minSegment
+    )
+  })
   if (i < 0) return
   const target = segs[i]
   const raw = segs.map(keepJoin)
   raw.splice(
     i,
     1,
-    { start: target.start, end: at },
+    keepJoin({ start: target.start, end: at, speed: target.speed }),
     keepJoin({ ...target, start: at, end: target.end }),
   )
   return raw
@@ -321,6 +402,18 @@ export function setSegmentJoin(
   if (index < 0 || index >= raw.length - 1) return
   raw[index] = keepJoin({ ...raw[index], ...patch })
   return raw
+}
+
+export function setSegmentSpeed(
+  clip: Timed,
+  index: number,
+  speed: number,
+  duration: number,
+): Segment[] | undefined {
+  const raw = clipSegments(clip).map(keepJoin)
+  if (index < 0 || index >= raw.length) return
+  raw[index] = keepJoin({ ...raw[index], speed })
+  return validSegments(raw, duration) ? raw : undefined
 }
 
 export interface PauseProposal {

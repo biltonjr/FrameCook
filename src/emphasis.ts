@@ -18,18 +18,19 @@ const ignored = new Set(
 // Use the same trimmed word clock as the karaoke exporter. Source and output times stay linked.
 export function wordHits(clip: Edit, track: Cue[]) {
   return clipSegments(clip)
-    .flatMap((seg) =>
-      within(track, seg.start, seg.end).flatMap((c) =>
+    .flatMap((seg) => {
+      const speed = seg.speed ?? 1
+      return within(track, seg.start, seg.end).flatMap((c) =>
         highlights(c, 1).map((s) => ({
           at: seg.start + s.start,
           end: seg.start + s.end,
-          outAt: seg.outStart + s.start,
-          outEnd: seg.outStart + s.end,
+          outAt: seg.outStart + Math.round(s.start / speed),
+          outEnd: seg.outStart + Math.round(s.end / speed),
           key: token(s.words[0]),
           timed: !!c.wordStarts,
         })),
-      ),
-    )
+      )
+    })
     .filter((s) => s.key && s.end > s.at)
 }
 

@@ -7,6 +7,8 @@ import {
   joinSounds,
   joinTransitions,
   maxSegments,
+  maxSpeed,
+  minSpeed,
   sourceToOutput,
   validSegments,
 } from '../segments.ts'
@@ -93,6 +95,7 @@ export const edit = z.object({
         .object({
           start: us,
           end: us,
+          speed: z.number().min(minSpeed).max(maxSpeed).optional(),
           joinTransition: z.enum(joinTransitions).optional(),
           joinSound: z.enum(joinSounds).optional(),
         })

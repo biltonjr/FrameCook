@@ -575,7 +575,7 @@ async function renderProject(
     await writeFile(join(dir, 'brand.png'), await loadOverlay(home, clip.brandOverlay))
   const segs = clipSegments(clip)
   const spans = renderSpans(clip)
-  const multi = spans.length > 1
+  const multi = spans.length > 1 || spans.some((s) => s.speed !== 1)
   const outItems = clipInserts(clip)
   for (const [i, item] of outItems.entries())
     await writeFile(join(dir, 'insert' + i + '.mp4'), await verifiedInsert(home, item))
@@ -659,9 +659,13 @@ async function renderProject(
     if (!cues.length && input.audio && music.duck) {
       windows = []
       for (const s of segs) {
+        const speed = s.speed ?? 1
         const found = await activity(source, s.start, s.end)
         for (const w of found)
-          windows.push({ start: w.start + s.outStart, end: w.end + s.outStart })
+          windows.push({
+            start: s.outStart + Math.round(w.start / speed),
+            end: s.outStart + Math.round(w.end / speed),
+          })
       }
     }
     await writeBed(home, dir, music, duration, windows)
@@ -680,15 +684,27 @@ async function renderProject(
     let cursor = 0,
       prevFrame = 0
     for (const [i, s] of spans.entries()) {
-      const sec = (s.end - s.start) / SECOND
-      cursor += s.end - s.start
+      const speed = s.speed
+      const srcSec = (s.end - s.start) / SECOND
+      const outUs = s.outEnd - s.outStart
+      const outSec = outUs / SECOND
+      cursor += outUs
       const nextFrame = (i === spans.length - 1 ? Math.ceil : Math.round)((cursor * 30) / SECOND)
       const frames = Math.max(1, nextFrame - prevFrame)
       prevFrame = nextFrame
       const chain = cropChain(segmentClip(clip, s), picture, input.width, input.height, 0)
       const key = createHash('sha256')
         .update(
-          JSON.stringify([stamp, s.start, s.end, frames, chain, !!input.audio, input.channels]),
+          JSON.stringify([
+            stamp,
+            s.start,
+            s.end,
+            speed,
+            frames,
+            chain,
+            !!input.audio,
+            input.channels,
+          ]),
         )
         .digest('hex')
       const cached = join(cacheDir, key + '.mkv')
@@ -697,9 +713,11 @@ async function renderProject(
       } else {
         // A concurrent export may be preparing the same cache key.
         const tmp = join(preview ? dir : cacheDir, '.' + key + '.mkv')
-        const fade = Math.min(0.004, sec / 4)
-        const af = `[0:a:0]aresample=48000:first_pts=0,apad,atrim=duration=${sec},asetpts=N/SR/TB,afade=t=in:d=${fade},afade=t=out:st=${Math.max(0, sec - fade)}:d=${fade}[a0]`
-        const vf = `[0:v:0]${chain},setpts=PTS-STARTPTS,fps=30,tpad=stop_mode=clone:stop_duration=0.2,trim=end_frame=${frames},setpts=PTS-STARTPTS[v0]`
+        const fade = Math.min(0.004, outSec / 4)
+        const tempo = speed !== 1 ? `,atempo=${speed}` : ''
+        const pts = speed !== 1 ? `setpts=(PTS-STARTPTS)/${speed}` : 'setpts=PTS-STARTPTS'
+        const af = `[0:a:0]aresample=48000:first_pts=0${tempo},apad,atrim=duration=${outSec},asetpts=N/SR/TB,afade=t=in:d=${fade},afade=t=out:st=${Math.max(0, outSec - fade)}:d=${fade}[a0]`
+        const vf = `[0:v:0]${chain},${pts},fps=30,tpad=stop_mode=clone:stop_duration=0.2,trim=end_frame=${frames},setpts=PTS-STARTPTS[v0]`
         await run(
           'ffmpeg',
           [
@@ -715,7 +733,7 @@ async function renderProject(
             '-ss',
             String(s.start / SECOND),
             '-t',
-            String(sec + 0.1),
+            String(srcSec + 0.1),
             '-i',
             source,
             '-filter_complex',

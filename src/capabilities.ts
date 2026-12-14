@@ -15,15 +15,24 @@ import {
   joinSounds,
   joinTransitions,
   maxSegments,
+  maxSpeed,
   minClipDuration,
   minSegment,
+  minSpeed,
 } from './segments.ts'
 import { hookSounds, hookSoundTimings, voicePresets, wordSoundModes } from './sound.ts'
 import { zoomModes, maxBeats } from './zoom.ts'
 
 export const capabilities = {
   timebase: 'microseconds',
-  cuts: { maxSegments, minSegment, minClipDuration, joinTransitions, joinSounds },
+  cuts: {
+    maxSegments,
+    minSegment,
+    minClipDuration,
+    speedRange: [minSpeed, maxSpeed],
+    joinTransitions,
+    joinSounds,
+  },
   framing: { layouts, zoomModes, maxBeats, splitZoomTarget: 'upper', platforms },
   titles: {
     hookStyles,

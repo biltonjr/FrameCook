@@ -128,14 +128,15 @@ function anchor(clip: Edit, cues: Cue[], step: Step): Mark {
         if (pos < from || pos >= from + words.length) continue
         const seg = segmentAtSource(clip, word.start)
         if (!seg) return { step, issue: 'OUTSIDE_CUT' }
-        const out = seg.outStart + word.start - seg.start
+        const speed = seg.speed ?? 1
+        const out = seg.outStart + Math.round((word.start - seg.start) / speed)
         if (out < lastOut) return { step, issue: 'OUTSIDE_CUT' }
         // Adjacent segments are legal when they preserve the original word.
         let until = seg.end
         for (let j = seg.index + 1; until < word.end && retained[j]?.start === until; j++)
           until = retained[j].end
         if (until < word.end) return { step, issue: 'OUTSIDE_CUT' }
-        lastOut = out + word.end - word.start
+        lastOut = out + Math.round((word.end - word.start) / speed)
       }
     }
   }
