@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { ArrowDown, ArrowUp, Eye, EyeOff, Layers, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, Eye, EyeOff, Layers, Plus, Trash2, Upload } from 'lucide-react'
 import {
   defaultLayerOrder,
   layerKinds,
@@ -12,12 +12,14 @@ import {
   type PointerDirection,
 } from '../layers.ts'
 import type { Edit } from '../model.ts'
+import type { MotionAsset } from '../motion-assets.ts'
 import { sourceToOutput } from '../segments.ts'
 import { clock, SECOND } from '../time.ts'
 import type { Translate } from './timeline.tsx'
 import './layers.css'
 
 export { LayerPreview } from './layer-preview.tsx'
+export { MotionLayerPreview } from './motion-preview.tsx'
 
 export function LayersPanel({
   clip,
@@ -48,6 +50,51 @@ export function LayersPanel({
   const [y, setY] = useState(40)
   const [scale, setScale] = useState(1)
   const [seconds, setSeconds] = useState(2.2)
+  const [motionAssets, setMotionAssets] = useState<MotionAsset[]>([])
+  const [selectedAsset, setSelectedAsset] = useState('')
+  const [boxWidth, setBoxWidth] = useState(84)
+  const [boxHeight, setBoxHeight] = useState(32)
+  const [uploading, setUploading] = useState(false)
+  const [uploadErr, setUploadErr] = useState(false)
+  const motionFile = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    fetch('/api/motion-assets')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows: MotionAsset[]) => {
+        setMotionAssets(rows)
+        if (rows[0]) setSelectedAsset((prev) => prev || rows[0].id)
+      })
+      .catch(() => {})
+  }, [])
+
+  function pickMotionAsset(id: string, list = motionAssets) {
+    setSelectedAsset(id)
+    const found = list.find((a) => a.id === id)
+    if (!found) return
+    setSeconds(Math.min(12, Math.max(0.4, Number((found.duration / SECOND).toFixed(1)))))
+    setBoxWidth(Math.min(100, Math.max(12, Math.round((found.width / 1080) * 100))))
+    setBoxHeight(Math.min(100, Math.max(10, Math.round((found.height / 1920) * 100))))
+  }
+
+  async function uploadMotion(file: File) {
+    setUploading(true)
+    setUploadErr(false)
+    try {
+      const data = new FormData()
+      data.append('media', file)
+      const res = await fetch('/api/motion-assets', { method: 'POST', body: data })
+      if (!res.ok) throw Error('FAILED')
+      const created: MotionAsset = await res.json()
+      const next = [created, ...motionAssets.filter((a) => a.id !== created.id)]
+      setMotionAssets(next)
+      pickMotionAsset(created.id, next)
+    } catch {
+      setUploadErr(true)
+    } finally {
+      setUploading(false)
+    }
+  }
 
   const kindLabels: Record<LayerKind, string> = {
     explanation: t('Explicación', 'Explanation'),
@@ -77,7 +124,7 @@ export function LayersPanel({
   const canAdd =
     items.length < maxLayers &&
     totalDuration >= 200_000 &&
-    kind !== 'motion' &&
+    (kind !== 'motion' || !!selectedAsset) &&
     (kind !== 'explanation' || !!title.trim()) &&
     (kind !== 'counter' || Number.isFinite(Number(toVal)))
 
@@ -117,6 +164,14 @@ export function LayersPanel({
             to: Number(toVal),
             ...(suffix.trim() ? { suffix: suffix.trim().slice(0, 16) } : {}),
             ...(label.trim() ? { label: label.trim().slice(0, 44) } : {}),
+          }
+        : {}),
+      ...(kind === 'motion'
+        ? {
+            asset: selectedAsset,
+            width: boxWidth,
+            height: boxHeight,
+            offset: 0,
           }
         : {}),
     }
@@ -244,6 +299,78 @@ export function LayersPanel({
             </div>
           </>
         )}
+        {kind === 'motion' && (
+          <>
+            <input
+              ref={motionFile}
+              type="file"
+              hidden
+              accept="video/quicktime,video/webm,image/png,image/webp,.mov,.webm,.png,.webp"
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (f) void uploadMotion(f)
+              }}
+            />
+            <button
+              type="button"
+              className="layers-add"
+              disabled={uploading}
+              onClick={() => motionFile.current?.click()}
+            >
+              <Upload />
+              {uploading
+                ? t('Importando animación…', 'Importing motion…')
+                : t(
+                    'Importar Remotion / alfa (.mov, .webm, .png)',
+                    'Import Remotion / alpha (.mov, .webm, .png)',
+                  )}
+            </button>
+            {uploadErr && (
+              <small role="alert">
+                {t(
+                  'No se pudo importar. Usa .mov, .webm o .png de 0,2–12 s.',
+                  'Import failed. Use .mov, .webm or .png (0.2–12 s).',
+                )}
+              </small>
+            )}
+            {!!motionAssets.length && (
+              <select
+                aria-label={t('Animación transparente', 'Transparent motion asset')}
+                value={selectedAsset}
+                onChange={(e) => pickMotionAsset(e.target.value)}
+              >
+                {motionAssets.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} ({a.width}×{a.height} · {(a.duration / SECOND).toFixed(1)} s)
+                  </option>
+                ))}
+              </select>
+            )}
+            <div className="layers-grid">
+              <label>
+                {t('Ancho', 'Width')} · {boxWidth}%
+                <input
+                  type="range"
+                  min={10}
+                  max={100}
+                  value={boxWidth}
+                  onChange={(e) => setBoxWidth(+e.target.value)}
+                />
+              </label>
+              <label>
+                {t('Alto', 'Height')} · {boxHeight}%
+                <input
+                  type="range"
+                  min={10}
+                  max={100}
+                  value={boxHeight}
+                  onChange={(e) => setBoxHeight(+e.target.value)}
+                />
+              </label>
+            </div>
+          </>
+        )}
         <div className="layers-grid">
           <label>
             X · {x}%
@@ -304,7 +431,14 @@ export function LayersPanel({
                 <div className={'layer-row' + (hidden ? ' hidden-layer' : '')} key={item.id}>
                   <button type="button" className="layer-jump" onClick={() => seekOutput(out ?? 0)}>
                     <time>{clock(out ?? item.start, true)}</time>
-                    <span>{item.title ?? item.label ?? kindLabels[item.kind]}</span>
+                    <span>
+                      {item.title ??
+                        item.label ??
+                        (item.asset
+                          ? motionAssets.find((a) => a.id === item.asset)?.name
+                          : undefined) ??
+                        kindLabels[item.kind]}
+                    </span>
                     <small>z{ord}</small>
                   </button>
                   <button

@@ -24,6 +24,15 @@
 .audioclips-panel details > :not(summary) {
   margin-top: 10px;
 }
+.layers-panel .choices {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.layers-panel .choices button {
+  flex: 1 1 auto;
+  font-size: 12px;
+  padding: 6px 8px;
+}
 .layers-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

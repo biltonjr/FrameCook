@@ -1,6 +1,6 @@
 import { SegmentsPanel } from './segments.tsx'
 import { CalloutsPanel } from './callouts.tsx'
-import { LayerPreview, LayersPanel } from './layers.tsx'
+import { LayerPreview, LayersPanel, MotionLayerPreview } from './layers.tsx'
 import { AudioClipsPanel } from './audio-clips.tsx'
 import { captionFonts, captionThemes, type CaptionFont, type CaptionTheme } from '../callouts.ts'
 import {
@@ -939,10 +939,12 @@ export function Editor({
                       />
                     </div>
                   )}
+                  <MotionLayerPreview clip={clip} outAt={outAt} playing={playing} pass="under" />
                   <LayerPreview clip={clip} outAt={outAt} pass="under" />
                   <CalloutPreview clip={clip} outAt={outAt} />
                   <CaptionPreview clip={playback} cues={outCues} outAt={outAt} />
                   <LayerPreview clip={clip} outAt={outAt} pass="over" />
+                  <MotionLayerPreview clip={clip} outAt={outAt} playing={playing} pass="over" />
                   {clip.graphics && <GraphicPreview clip={clip} elapsed={outAt} />}
                 </>
               )}
