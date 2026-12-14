@@ -10,12 +10,13 @@ import { insertCardBox } from './cutaways.ts'
 import { outputMarks, type direct, type Playback } from './direction.ts'
 import { stripHeight } from './graphics.ts'
 import { hookSpans, hookTop } from './hooks.ts'
+import { clipLayers, layerBounds } from './layers.ts'
 import { layoutAt } from './model.ts'
 import { clipInserts, clipSegments, outputToSource, sourceToOutput } from './segments.ts'
 import { hookSoundTimes, joinSoundEvents, wordSounds } from './sound.ts'
 import { zoomSpans } from './zoom.ts'
 
-type EventKind = 'hook' | 'insert' | 'callout' | 'zoom' | 'shot' | 'hold' | 'sound'
+type EventKind = 'hook' | 'insert' | 'callout' | 'layer' | 'zoom' | 'shot' | 'hold' | 'sound'
 type Layer = { name: string; start: number; end: number; top: number; bottom: number }
 type Warning = { code: string; outputUs: number; layers: string[] }
 
@@ -86,6 +87,19 @@ export function editorialPlan(
       end: c.outEnd,
       top,
       bottom: top + size + pad + (c.subtext ? calloutSubSize : 0),
+    })
+  }
+  for (const item of clipLayers(clip)) {
+    add('layer', `${item.kind}:${item.id}`, item.outStart, item.outEnd)
+    // Spotlight masks dim the background around a focus window rather than blocking foreground text.
+    if (item.kind === 'mask' && (item.mode ?? 'spotlight') === 'spotlight') continue
+    const box = layerBounds(item, item.outStart)
+    layers.push({
+      name: `layer ${item.id}`,
+      start: item.outStart,
+      end: item.outEnd,
+      top: box.top,
+      bottom: box.bottom,
     })
   }
   const inserts = clipInserts(clip)

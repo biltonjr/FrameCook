@@ -9,6 +9,15 @@ import { insertModes, insertLimit, maxInserts } from './cutaways.ts'
 import { captionMotions } from './emphasis.ts'
 import { designs } from './graphics.ts'
 import { hookStyles, hookMotions } from './hooks.ts'
+import {
+  counterEasings,
+  layerAnchors,
+  layerKinds,
+  layerMotions,
+  maskModes,
+  maxLayers,
+  pointerDirections,
+} from './layers.ts'
 import { layouts, platforms } from './layout.ts'
 import { visualFields } from './looks.ts'
 import {
@@ -43,6 +52,15 @@ export const capabilities = {
   },
   captions: { styles: visualFields.style.options, captionFonts, captionThemes, captionMotions },
   callouts: { calloutPositions, calloutStyles, maxCallouts },
+  layers: {
+    kinds: layerKinds,
+    anchors: layerAnchors,
+    motions: layerMotions,
+    maskModes,
+    pointerDirections,
+    counterEasings,
+    maxLayers,
+  },
   inserts: { insertModes, insertLimit, maxInserts, import: 'cutaway FILE' },
   audio: { hookSounds, hookSoundTimings, wordSoundModes, voicePresets, music: 'music [FILE]' },
   inspection: [

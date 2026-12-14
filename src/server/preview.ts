@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, rename, rm, stat, statfs } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { hasVisibleLayers } from '../layers.ts'
 import { hasSpeedChanges } from '../segments.ts'
 import { cutKey } from './batch.ts'
 import { render } from './media.ts'
@@ -39,7 +40,8 @@ export function previews(root: string, store: Store) {
     const needsSplitZoom =
       (clip.layout === 'split' || clip.shots?.some((s) => s.layout === 'split')) &&
       (clip.zoomBeats?.length || clip.direction?.steps.some((s) => s.zoom && !s.disabled))
-    const requiredVersion = hasSpeedChanges(clip) ? renderVersion : needsSplitZoom ? 2 : 1
+    const requiredVersion =
+      hasSpeedChanges(clip) || hasVisibleLayers(clip) ? renderVersion : needsSplitZoom ? 2 : 1
     for (const job of store.jobs()) {
       if (job.project !== id || job.index !== index || job.status !== 'done') continue
       if ((job.renderVersion ?? 1) < requiredVersion) continue

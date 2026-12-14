@@ -10,6 +10,7 @@ import {
 import { insertFilter, verifiedInsert } from './cutaways.ts'
 import { wordEffect } from '../emphasis.ts'
 import { captionColor, fps, graphicPlan, readableOn, stripInset } from '../graphics.ts'
+import { clipLayers, layerAssEvents, layerAssStyleLine } from '../layers.ts'
 import { layer } from './graphics.ts'
 import { fitHeight } from '../layout.ts'
 import { activity, writeBed } from './music.ts'
@@ -122,6 +123,8 @@ export function subtitles(clip: Edit, cues: Cue[]) {
             ? '&H00131010,&H60000000,-1,0,0,0,100,100,0,0,1,6,2'
             : '&H00131010,&H60000000,-1,0,0,0,100,100,0,0,1,5,2'
   const placedCallouts = clipCallouts(clip)
+  const placedLayers = clipLayers(clip)
+  const baseLayer = placedLayers.length ? 200 : 0
   const capSize = captionSize(clip)
   const capMarginV = Math.round(19.2 * clip.position)
   const lines = [
@@ -180,11 +183,18 @@ export function subtitles(clip: Edit, cues: Cue[]) {
           `Style: CalloutLower,${capFont},${calloutMetrics.lower.size},&H00FFFFFF,&H00FFFFFF,&H16111419,&H16111419,-1,0,0,0,100,100,0,0,3,14,0,7,64,180,1229,1`,
         ]
       : []),
+    ...(placedLayers.length ? [layerAssStyleLine()] : []),
     '[Events]',
     'Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text',
   ]
   const fmt = (s: string) => plain(theme === 'punch' ? s.toUpperCase() : s)
-  const line = (start: number, end: number, text: string, styleName = 'Caption', layerNum = 0) => {
+  const line = (
+    start: number,
+    end: number,
+    text: string,
+    styleName = 'Caption',
+    layerNum = baseLayer,
+  ) => {
     if (assTime(start) === assTime(end)) return
     lines.push(
       [
@@ -242,7 +252,7 @@ export function subtitles(clip: Edit, cues: Cue[]) {
                 '{\\r}' +
                 (after ? ' ' + after : ''),
               'Caption',
-              0,
+              baseLayer,
             )
             line(
               span.start,
@@ -252,7 +262,7 @@ export function subtitles(clip: Edit, cues: Cue[]) {
                 fmt(text) +
                 (after ? '{\\alpha&HFF&} ' + after : ''),
               'CaptionBox',
-              1,
+              baseLayer + 1,
             )
           } else {
             line(
@@ -276,7 +286,7 @@ export function subtitles(clip: Edit, cues: Cue[]) {
     const accent = span.look === 'accent' ? '{\\1c&H64D6FF&}' : ''
     lines.push(
       [
-        'Dialogue: 1',
+        'Dialogue: ' + (baseLayer ? baseLayer + 2 : 1),
         assTime(span.start),
         assTime(span.end),
         style,
@@ -316,7 +326,7 @@ export function subtitles(clip: Edit, cues: Cue[]) {
         : '{\\fscx86\\fscy86\\t(0,160,\\fscx100\\fscy100)}'
     lines.push(
       [
-        'Dialogue: 2',
+        'Dialogue: ' + (baseLayer ? baseLayer + 3 : 2),
         assTime(item.outStart),
         assTime(item.outEnd),
         styleName,
@@ -328,6 +338,9 @@ export function subtitles(clip: Edit, cues: Cue[]) {
         motionTag + body,
       ].join(','),
     )
+  }
+  for (const item of placedLayers) {
+    lines.push(...layerAssEvents(item, clip))
   }
   return lines.join('\n') + '\n'
 }

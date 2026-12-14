@@ -36,6 +36,7 @@ export interface Edit {
   keywordColor?: string
   progressBar?: boolean
   callouts?: import('./callouts.ts').Callout[]
+  layers?: import('./layers.ts').Layer[]
   keywords?: string[]
   inserts?: import('./cutaways.ts').Cutaway[]
   wordSound?: WordSoundMode
