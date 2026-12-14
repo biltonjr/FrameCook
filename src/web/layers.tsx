@@ -195,8 +195,8 @@ export function LayersPanel({
         </summary>
         <small className="hint">
           {t(
-            'Explicaciones, punteros, máscaras y contadores con posición, escala y orden.',
-            'Explanations, pointers, masks and counters with position, scale and z-order.',
+            'Explicaciones, punteros, máscaras, contadores y animaciones con posición, escala y orden.',
+            'Explanations, pointers, masks, counters and motion graphics with position, scale and z-order.',
           )}
         </small>
         <div className="choices" role="group" aria-label={t('Tipo de capa', 'Layer kind')}>

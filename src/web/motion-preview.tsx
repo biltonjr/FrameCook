@@ -30,7 +30,11 @@ function MotionVideo({
       className="motion-layer-preview"
       muted
       playsInline
+      preload="auto"
       src={'/api/motion-assets/' + layer.asset + '/preview'}
+      onLoadedMetadata={(e) => {
+        e.currentTarget.currentTime = Math.max(0, time)
+      }}
       aria-hidden="true"
       style={{
         position: 'absolute',
