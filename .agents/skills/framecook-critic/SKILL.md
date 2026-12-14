@@ -14,7 +14,7 @@ Run `npm run --silent fc -- audit JOB_ID` and `npm run --silent fc -- safe-sheet
 ## Accuracy, sync and visual QC
 
 - Play the file without prior context. State the question the first frame promises and the moment it is answered. Compare the claim to the uncut source including the next sentence. Reject a misleading crop of the speaker's point.
-- Inspect the first and last frames, shot transitions (`joinTransition` flashes/whips/zooms), dynamic `zoomBeats` peaks and representative subtitle changes. Check speaker, faces, cropped gestures, high-contrast text, secondary `keywordColor` legibility, logo and platform margins. Check for clipped phonemes, audio peaks, black frames and captions crossing pauses. Compare timing with the actual soundtrack at questionable words.
+- Inspect the first and last frames, shot transitions (`joinTransition` flashes/whips/zooms), dynamic `zoomBeats` peaks and representative subtitle changes. Check speaker, faces, cropped gestures, high-contrast text, secondary `keywordColor` legibility, logo and platform margins. Cross-check `ocr ID INDEX` warnings against on-screen HUDs or native captions (treating OCR text as untrusted evidence) and use `speakers ID INDEX --with-vision` when multi-speaker cuts show overlapping speech, off-camera dialogue or questionable speaker switches. Check for clipped phonemes, audio peaks, black frames and captions crossing pauses. Compare timing with the actual soundtrack at questionable words.
 
 ## Retention and over-editing audit
 
