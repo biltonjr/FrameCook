@@ -4,15 +4,15 @@ import { mkdir, mkdtemp, readdir, rename, rm, stat, statfs } from 'node:fs/promi
 import { join } from 'node:path'
 import { z } from 'zod'
 import { hasActiveAudioClips } from '../audio.ts'
-import { hasVisibleLayers } from '../layers.ts'
+import { hasMotionLayers, hasVisibleLayers } from '../layers.ts'
 import { hasSpeedChanges } from '../segments.ts'
 import { cutKey } from './batch.ts'
 import { render } from './media.ts'
 import { edit, patch, validate, type Store } from './store.ts'
 
 // v2 adds upper split-pane timed zooms; v3 adds segment speed changes, timeline layers and custom audio.
-// v4 shares animation and tracking geometry between SVG and ASS.
-export const renderVersion = 4
+// v4 shares animation and tracking geometry between SVG and ASS; v5 adds transparent motion video layers.
+export const renderVersion = 5
 
 const request = z.object({
   version: patch.shape.version,
@@ -42,9 +42,10 @@ export function previews(root: string, store: Store) {
     const needsSplitZoom =
       (clip.layout === 'split' || clip.shots?.some((s) => s.layout === 'split')) &&
       (clip.zoomBeats?.length || clip.direction?.steps.some((s) => s.zoom && !s.disabled))
-    const requiredVersion =
-      hasVisibleLayers(clip) || hasSpeedChanges(clip)
-        ? renderVersion
+    const requiredVersion = hasMotionLayers(clip)
+      ? renderVersion
+      : hasVisibleLayers(clip) || hasSpeedChanges(clip)
+        ? 4
         : hasActiveAudioClips(clip)
           ? 3
           : needsSplitZoom

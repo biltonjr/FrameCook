@@ -54,6 +54,7 @@ export function LayersPanel({
     pointer: t('Puntero', 'Pointer'),
     mask: t('Máscara', 'Mask'),
     counter: t('Contador', 'Counter'),
+    motion: t('Animación', 'Motion'),
   }
   const modeLabels: Record<MaskMode, string> = {
     spotlight: t('Foco', 'Spotlight'),
@@ -76,6 +77,7 @@ export function LayersPanel({
   const canAdd =
     items.length < maxLayers &&
     totalDuration >= 200_000 &&
+    kind !== 'motion' &&
     (kind !== 'explanation' || !!title.trim()) &&
     (kind !== 'counter' || Number.isFinite(Number(toVal)))
 

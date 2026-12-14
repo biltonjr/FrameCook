@@ -10,6 +10,7 @@ import {
   clipCallouts,
 } from '../callouts.ts'
 import { insertFilter, verifiedInsert } from './cutaways.ts'
+import { motionLayerFilter, verifiedMotionAsset } from './motion-assets.ts'
 import { wordEffect } from '../emphasis.ts'
 import { captionColor, fps, graphicPlan, readableOn, stripInset } from '../graphics.ts'
 import { captionLayer, clipLayers, layerAssEvents, layerAssStyleLine } from '../layers.ts'
@@ -125,7 +126,7 @@ export function subtitles(clip: Edit, cues: Cue[]) {
             ? '&H00131010,&H60000000,-1,0,0,0,100,100,0,0,1,6,2'
             : '&H00131010,&H60000000,-1,0,0,0,100,100,0,0,1,5,2'
   const placedCallouts = clipCallouts(clip)
-  const placedLayers = clipLayers(clip)
+  const placedLayers = clipLayers(clip).filter((l) => l.kind !== 'motion')
   const baseLayer = placedLayers.length ? captionLayer : 0
   const capSize = captionSize(clip)
   const capMarginV = Math.round(19.2 * clip.position)
@@ -410,6 +411,10 @@ export async function render(
     if (clip.brandOverlay) await rm(join(dir, 'brand.png'), { force: true })
     if (clip.music?.enabled) await rm(join(dir, 'bed.pcm'), { force: true })
     if (clip.audioClips?.length) await rm(join(dir, 'custom-audio.pcm'), { force: true })
+    for (const i of clipLayers(clip)
+      .filter((l) => l.kind === 'motion')
+      .keys())
+      await rm(join(dir, 'mlayer' + i + '.mov'), { force: true })
   }
 }
 function panExpr(clip: Edit) {
@@ -595,6 +600,17 @@ async function renderProject(
   const outItems = clipInserts(clip)
   for (const [i, item] of outItems.entries())
     await writeFile(join(dir, 'insert' + i + '.mp4'), await verifiedInsert(home, item))
+  const motionItems: { layer: import('../layers.ts').PlacedLayer; file: string; tag: string }[] = []
+  for (const [i, item] of clipLayers(clip)
+    .filter((l) => l.kind === 'motion')
+    .entries()) {
+    const file = 'mlayer' + i + '.mov'
+    const { data } = await verifiedMotionAsset(home, item)
+    await writeFile(join(dir, file), data)
+    motionItems.push({ layer: item, file, tag: String(i) })
+  }
+  const motionUnder = motionLayerFilter(motionItems.filter((m) => m.layer.resolvedOrder < 50))
+  const motionOver = motionLayerFilter(motionItems.filter((m) => m.layer.resolvedOrder >= 50))
   const cues = clipCues(clip, track)
   await writeFile(join(dir, 'clip.ass'), subtitles(clip, cues))
   await writeFile(join(dir, 'clip.srt'), srt(cues))
@@ -628,8 +644,10 @@ async function renderProject(
   const finish =
     insertFilter(outItems, 0, picture) +
     (clip.captionBand ? ',pad=1080:1920:0:0:color=0x111419' : '') +
+    motionUnder +
     assFilter +
     motion +
+    motionOver +
     (clip.overlay ? '[picture];movie=overlay.png[mark];[picture][mark]overlay=repeatlast=1' : '') +
     (clip.brandOverlay
       ? '[branded];movie=brand.png[bmark];[branded][bmark]overlay=repeatlast=1'

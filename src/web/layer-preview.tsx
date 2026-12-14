@@ -13,6 +13,7 @@ export function LayerPreview({
 }) {
   const active = clipLayers(clip).filter(
     (l) =>
+      l.kind !== 'motion' &&
       (pass === 'under' ? l.resolvedOrder < 50 : l.resolvedOrder >= 50) &&
       layerTime(l.outStart) <= outAt &&
       outAt < layerTime(l.outEnd),

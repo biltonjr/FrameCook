@@ -1,5 +1,6 @@
 import { importInsert, insertFile } from './cutaways.ts'
 import { audioFile, importAudio, listAudio } from './audio.ts'
+import { importMotionAsset, listMotionAssets, motionPreviewFile } from './motion-assets.ts'
 import { motionReady } from './graphics.ts'
 import { brief, direct } from '../direction.ts'
 import { directDraft, produce, scout } from './production.ts'
@@ -138,6 +139,30 @@ export function application(home: string, port: number) {
       if (!req.file) throw Error('INVALID_MEDIA')
       try {
         res.status(201).json(await importInsert(root, req.file.path))
+      } finally {
+        await rm(req.file.path, { force: true })
+      }
+    },
+  )
+  app.get('/api/motion-assets', async (_, res) => res.json(await listMotionAssets(root)))
+  app.get('/api/motion-assets/:id/preview', (req, res) =>
+    res.type('video/webm').sendFile(motionPreviewFile(root, req.params.id), { dotfiles: 'allow' }),
+  )
+  app.post(
+    '/api/motion-assets',
+    multer({ dest: incoming, limits: { fileSize: 100 * 1024 ** 2, files: 1, fields: 1 } }).single(
+      'media',
+    ),
+    async (req, res) => {
+      if (!req.file) throw Error('INVALID_MEDIA')
+      try {
+        const supplied =
+          typeof req.body?.name === 'string' && req.body.name.trim()
+            ? req.body.name.trim()
+            : Buffer.from(req.file.originalname, 'latin1')
+                .toString()
+                .replace(/\.[^.]*$/, '')
+        res.status(201).json(await importMotionAsset(root, req.file.path, supplied))
       } finally {
         await rm(req.file.path, { force: true })
       }

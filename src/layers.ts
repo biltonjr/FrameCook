@@ -1,10 +1,11 @@
 import { z } from 'zod'
 import { captionColor, readableOn } from './graphics.ts'
 import type { Edit } from './model.ts'
+import { motionAssetId, motionAssetLimit } from './motion-assets.ts'
 import { clipDuration, clipSegments, segmentSpeed } from './segments.ts'
 import { clock, SECOND } from './time.ts'
 
-export const layerKinds = ['explanation', 'pointer', 'mask', 'counter'] as const
+export const layerKinds = ['explanation', 'pointer', 'mask', 'counter', 'motion'] as const
 export type LayerKind = (typeof layerKinds)[number]
 
 export const layerAnchors = ['output', 'source'] as const
@@ -69,8 +70,11 @@ export const layerSchema = z
     body: z.string().trim().max(140).optional(),
     tag: z.string().trim().max(28).optional(),
     // shared box / pointer sizing
-    width: z.number().min(6).max(96).optional(),
-    height: z.number().min(4).max(90).optional(),
+    width: z.number().min(6).max(100).optional(),
+    height: z.number().min(4).max(100).optional(),
+    // motion asset fields (transparent Remotion / alpha video overlays)
+    asset: motionAssetId.optional(),
+    offset: us.max(motionAssetLimit).optional(),
     // pointer fields
     direction: z.enum(pointerDirections).optional(),
     label: z.string().trim().max(44).optional(),
@@ -97,6 +101,9 @@ export const layerSchema = z
     if (layer.kind === 'counter' && layer.to === undefined) {
       ctx.addIssue({ code: 'custom', message: 'MISSING_COUNTER_TARGET', path: ['to'] })
     }
+    if (layer.kind === 'motion' && !layer.asset) {
+      ctx.addIssue({ code: 'custom', message: 'MISSING_MOTION_ASSET', path: ['asset'] })
+    }
   })
 
 export type Layer = z.infer<typeof layerSchema>
@@ -120,6 +127,8 @@ export function defaultLayerOrder(kind: LayerKind): number {
       return 60
     case 'explanation':
       return 65
+    case 'motion':
+      return 68
     case 'counter':
       return 70
   }
@@ -131,6 +140,8 @@ export function defaultLayerMotion(kind: LayerKind): LayerMotion {
       return 'fade'
     case 'pointer':
       return 'slide'
+    case 'motion':
+      return 'none'
     default:
       return 'pop'
   }
@@ -147,6 +158,10 @@ export function defaultLayerOpacity(layer: Pick<Layer, 'kind' | 'mode'>): number
 
 export function hasVisibleLayers(clip: Pick<Edit, 'layers'>): boolean {
   return !!clip.layers?.some((l) => l.visible !== false)
+}
+
+export function hasMotionLayers(clip: Pick<Edit, 'layers'>): boolean {
+  return !!clip.layers?.some((l) => l.visible !== false && l.kind === 'motion')
 }
 
 export function clipLayers(
@@ -553,10 +568,23 @@ export function counterGeometry(layer: PlacedLayer, outUs: number): CounterGeom 
   }
 }
 
+export function motionGeometry(layer: PlacedLayer, outUs: number): RectBox {
+  const { x: cx, y: cy } = layerPositionAt(layer, outUs)
+  const s = layer.resolvedScale
+  const rawW = Math.round((layer.width ?? 100) * 10.8 * s)
+  const rawH = Math.round((layer.height ?? 100) * 19.2 * s)
+  const width = Math.max(32, Math.min(1080, Math.floor(rawW / 2) * 2))
+  const height = Math.max(32, Math.min(1920, Math.floor(rawH / 2) * 2))
+  const left = Math.round(Math.max(0, Math.min(1080 - width, cx - width / 2)))
+  const top = Math.round(Math.max(0, Math.min(1920 - height, cy - height / 2)))
+  return { left, top, right: left + width, bottom: top + height, width, height }
+}
+
 export function layerBounds(layer: PlacedLayer, outUs = layer.outStart): RectBox {
   if (layer.kind === 'explanation') return explanationGeometry(layer, outUs).box
   if (layer.kind === 'mask') return maskGeometry(layer, outUs).box
   if (layer.kind === 'counter') return counterGeometry(layer, outUs).box
+  if (layer.kind === 'motion') return motionGeometry(layer, outUs)
   const p = pointerGeometry(layer, outUs)
   const xs = p.polygon.map(([x]) => x)
   const ys = p.polygon.map(([, y]) => y)
@@ -609,6 +637,7 @@ type Drawing = Paint &
 
 // SVG and ASS consume the same transformed primitives, in the same paint order.
 export function layerFrame(layer: PlacedLayer, at: number, accent: string) {
+  if (layer.kind === 'motion') return []
   const motion = layerMotionAt(layer, at)
   const drawings: Drawing[] = []
   const scale = motion.scaleMul
@@ -781,6 +810,7 @@ export function layerSampleAt(start: number, us: number) {
 const orderStride = maxLayers + 4
 export const captionLayer = 50 * orderStride - 4
 export function layerAssEvents(layer: PlacedLayer, clip: Pick<Edit, 'graphics'>) {
+  if (layer.kind === 'motion') return []
   const order = layer.resolvedOrder * orderStride + layer.index
   const accent = captionColor(clip as Edit)
   const events: string[] = []
