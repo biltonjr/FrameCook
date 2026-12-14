@@ -3,6 +3,34 @@ import { z } from 'zod'
 export const outcomePlatforms = ['tiktok', 'reels', 'shorts', 'youtube', 'other'] as const
 export type OutcomePlatform = (typeof outcomePlatforms)[number]
 
+export const outcomeNiches = [
+  'gaming',
+  'vlog',
+  'podcast',
+  'education',
+  'finance',
+  'comedy',
+  'sports',
+  'other',
+] as const
+export type OutcomeNiche = (typeof outcomeNiches)[number]
+
+export const outcomeTestedVariables = [
+  'none',
+  'hook',
+  'framing',
+  'music',
+  'captions',
+  'audio',
+  'timing',
+  'overlays',
+  'layers',
+  'callouts',
+  'progressBar',
+  'multiple',
+] as const
+export type OutcomeTestedVariable = (typeof outcomeTestedVariables)[number]
+
 export const approvalStates = ['pending', 'approved', 'rejected'] as const
 export type ApprovalState = (typeof approvalStates)[number]
 
@@ -20,8 +48,17 @@ export const outcomeInput = z
       .refine((v) => !v || /^https?:\/\/\S+$/i.test(v))
       .default(''),
     campaign: z.string().trim().min(1).max(120),
+    creator: z.string().trim().min(1).max(80).optional(),
+    niche: z.enum(outcomeNiches).optional(),
     platform: z.enum(outcomePlatforms),
     publishedDate: z.iso.date(),
+    testedVariable: z.enum(outcomeTestedVariables).optional(),
+    variantLabel: z.string().trim().min(1).max(80).optional(),
+    experimentId: z
+      .string()
+      .trim()
+      .regex(/^[a-zA-Z0-9_-]{1,60}$/)
+      .optional(),
     // Campaign/MCP review fields kept separate from destination platform analytics.
     approval: z.enum(approvalStates).default('pending'),
     approvalSource: z.enum(approvalSources).default('manual'),

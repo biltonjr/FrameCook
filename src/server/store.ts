@@ -222,15 +222,19 @@ export class Store {
       )
       .all() as unknown as Summary[]
   }
-  read(id: string, version?: number): Project {
+  readOptional(id: string, version?: number): Project | undefined {
     const row =
       version === undefined
         ? this.db
             .prepare('SELECT body FROM revisions WHERE id=? ORDER BY version DESC LIMIT 1')
             .get(id)
         : this.db.prepare('SELECT body FROM revisions WHERE id=? AND version=?').get(id, version)
-    if (!row) throw Error('NOT_FOUND')
-    return JSON.parse(String(row.body))
+    return row ? (JSON.parse(String(row.body)) as Project) : undefined
+  }
+  read(id: string, version?: number): Project {
+    const found = this.readOptional(id, version)
+    if (!found) throw Error('NOT_FOUND')
+    return found
   }
   create(project: Project) {
     validate(project)
@@ -276,6 +280,12 @@ export class Store {
         progress: 0,
       })
     )
+  }
+  listAllOutcomes(): Outcome[] {
+    return this.db
+      .prepare('SELECT body FROM outcomes ORDER BY rowid DESC')
+      .all()
+      .map((row) => JSON.parse(String(row.body)))
   }
   listOutcomes(project: string): Outcome[] {
     this.read(project)
