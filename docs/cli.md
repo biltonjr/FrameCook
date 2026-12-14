@@ -55,6 +55,7 @@ Use `frames` to inspect raw source evidence. Use `preview-frames` to check the e
 | `audio ID`                               | Write private MP3 blocks and a manifest in a new directory.                                                                                                        |
 | `stitch ID DIRECTORY`                    | Read the manifest and each matching SRT, then create `joined.srt`. Import it separately.                                                                           |
 | `music [FILE [MOOD]]`                    | List tracks, or import authorized audio. Moods are `neutral`, `calm`, `focus` and `energy`.                                                                        |
+| `sound [FILE]`                           | List custom timed audio assets, or import authorized SFX/voiceover audio (0.05–120 s, up to 50 MiB) stored as 48 kHz stereo WAV under `.framecook/audio`.          |
 | `overlay PNG`                            | Store a 1080 × 1920 RGBA PNG by hash. Attach and declare the artwork separately.                                                                                   |
 | `proxy ID`                               | Build or reuse a lower-resolution editing copy.                                                                                                                    |
 | `edit ID PLAN`                           | Update this project with the version read. Replace each supplied array in full. Omitted arrays stay intact.                                                        |

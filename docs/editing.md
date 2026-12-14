@@ -40,6 +40,8 @@ Choose `classic`, `pill`, `highlight`, `punch` or `editorial` in `captionTheme`,
 
 **Mid-clip callouts** accepts up to eight timed cards. Each uses a source timestamp `at`, a duration of 400000–6000000 µs, text up to 48 characters and optional subtext up to 72. Choose `stat`, `quote`, `alert` or `lower` (a left-aligned speaker/context lower-third with slide-in animation) and place at `top`, `middle` or `bottom`. Check for collisions with subtitles, faces and persistent campaign graphics after rearranging segments.
 
+**Animated layers** (`layers`, up to 16 per clip) extends the output timeline beyond opening hooks to reusable mid-clip graphics with `id`, `kind` (`explanation`, `pointer`, `mask` with `spotlight`/`highlight`/`obscure`, or `counter`), normalized canvas coordinates `x`/`y` (`0–100`), `scale` (`0.4–2.5`), non-destructive `visible` toggle, `order` (`0–100`, where `< 50` composites behind subtitles and `>= 50` above subtitles), optional `anchor` (`output` default, or `source` so layers follow segment reorders and speed changes), and optional `path` keyframes (`{at, x, y}`) to track moving objects. Studio's live SVG stage and FFmpeg ASS export evaluate the exact same geometry, counter values and stacking order.
+
 ## Editorial zoom
 
 In split layout, timed zoom beats apply to the top pane, including a cropped facecam. The lower pane and divider stay fixed. The static zoom control only affects fill. Final preview skips older exports that predate support for split zooms when the draft uses that feature. Historical exports stay unchanged.
@@ -73,6 +75,8 @@ Use `npm run --silent fc -- music FILE focus` to import authorized audio, and `n
 A clip can store a `music` object with `track` (library ID), `enabled`, `start` and `end` (loop bounds in track microseconds), `gain` (-48 to 0 dB), `duck` (0 to 24 dB of extra attenuation), and `fadeIn` and `fadeOut` (0 to 10000000 microseconds). Clips with music can run up to five minutes.
 
 Mixes are trimmed or padded with silence to the cut length, including clips with just an opening sound. With voice processing off, the original mix keeps its level until peak limiting. Ducking follows transcript timing, merging brief gaps. Without a transcript it estimates activity from source level, so noise or existing music can also trigger attenuation. Review the final MP4 for intelligibility and peaks.
+
+For **custom timed audio** (local SFX stings or voiceovers), open **Custom audio** in Studio or run `npm run --silent fc -- sound FILE` (`POST /api/audio`, 0.05–120 s, stored as SHA-256 verified 48 kHz stereo WAV under `.framecook/audio`). Attach up to 16 entries in `audioClips` with `id`, `asset`, `at`, optional `anchor` (`output` or `source`), `offset`, `duration`, `gain` (`-48` to `+6` dB), `fadeIn`, `fadeOut` and `muted`. Custom audio mixes deterministically into export and schedules in sync during Studio preview.
 
 ## Opening titles
 
@@ -114,7 +118,7 @@ For non-linear edits keep `start` and `end` equal to the outer source bounds. Th
 
 `tighten ID INDEX` proposes removals using measured silence and cue boundaries. Default pause threshold is 650 ms with 140 ms of padding. Audition every join, especially interruptions, breaths and meaningful pauses. Save selected ranges through Studio or an explicit edit. Use the original continuous recording for `lead` and check the outer source span before analysis. [Timing details](editorial-direction.md#timing-and-safeguards) cover direction marks across cuts.
 
-In **Clip settings → Trim**, use **Split here** or **Add segment** to build a non-linear clip directly in Studio without creating a separate copy. Review, scouting exclusions and batch validation compare only retained footage. Segments are ordered non-overlapping source ranges (`segments: [{"start": ..., "end": ...}]`, up to 12 per clip, at least 200 ms each, 500 ms total). Any segment before a cut can also set `joinTransition` (`none`, `flash`, `zoom` or `whip`) and `joinSound` (`off` or any of the 11 synthesized sounds above) without shifting total clip duration or subtitle sync.
+In **Clip settings → Trim**, use **Split here** or **Add segment** to build a non-linear clip directly in Studio without creating a separate copy. Review, scouting exclusions and batch validation compare only retained footage. Segments are ordered non-overlapping source ranges (`segments: [{"start": ..., "end": ...}]`, up to 12 per clip, at least 200 ms each, 500 ms total). Any segment can set `speed` (`0.5` to `2.0`, pitch-preserved via `atempo` in export and synchronized in preview) while keeping camera tracking, subtitles and source-anchored layers or custom audio locked to the scaled output clock. Any segment before a cut can also set `joinTransition` (`none`, `flash`, `zoom` or `whip`) and `joinSound` (`off` or any of the 11 synthesized sounds above) without shifting total clip duration or subtitle sync.
 
 Reorder segments with the arrows to move a teaser or payoff to the start, remove filler ranges, choose per-join transitions or sounds, and click **Join** to audition each transition. Studio preview, subtitles, karaoke highlights, music ducking, accents and FFmpeg export all map source intervals onto the same output clock.
 
