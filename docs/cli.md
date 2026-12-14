@@ -89,21 +89,22 @@ The service compares each of 1–5 variants to the base independently. It accept
 
 ## Render, review and measure
 
-| Command                        | Effect                                                                                            |
-| ------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `render ID VERSION INDEX`      | Queue a saved clip. Record the returned job ID.                                                   |
-| `batch ID`                     | Inspect flags, matching renders and decisions for the current revision.                           |
-| `batch ID VERSION 0,2`         | Queue the selected indices together. Replace the example list with your own.                      |
-| `resume [ID]`                  | Requeue eligible failed jobs. Omitting ID affects the entire library. Check failures first.       |
-| `audit JOB_ID`                 | Decode a completed export, measure audio and picture, and write `review.jpg`.                     |
-| `safe-sheet JOB_ID [PLATFORM]` | Write `safe-PLATFORM.jpg` for `tiktok` (default), `reels` or `shorts`.                            |
-| `deliver ID`                   | List previous private packages.                                                                   |
-| `deliver ID VERSION 0,2`       | Prepare a private snapshot for the selected matching renders. Review the manifest before sharing. |
-| `outcomes ID [PLAN]`           | Read local results, or record one supplied observation. No remote analytics fetch.                |
+| Command                                                                           | Effect                                                                                                                                                                                                                  |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `render ID VERSION INDEX`                                                         | Queue a saved clip. Record the returned job ID.                                                                                                                                                                         |
+| `batch ID`                                                                        | Inspect flags, matching renders and decisions for the current revision.                                                                                                                                                 |
+| `batch ID VERSION 0,2`                                                            | Queue the selected indices together. Replace the example list with your own.                                                                                                                                            |
+| `resume [ID]`                                                                     | Requeue eligible failed jobs. Omitting ID affects the entire library. Check failures first.                                                                                                                             |
+| `audit JOB_ID`                                                                    | Decode a completed export, measure audio and picture, and write `review.jpg`.                                                                                                                                           |
+| `safe-sheet JOB_ID [PLATFORM]`                                                    | Write `safe-PLATFORM.jpg` for `tiktok` (default), `reels` or `shorts`.                                                                                                                                                  |
+| `deliver ID`                                                                      | List previous private packages.                                                                                                                                                                                         |
+| `deliver ID VERSION 0,2`                                                          | Prepare a private snapshot for the selected matching renders. Review the manifest before sharing.                                                                                                                       |
+| `outcomes ID [PLAN]`                                                              | Read local results, or record one supplied observation. No remote analytics fetch.                                                                                                                                      |
+| `insights [--niche=N] [--platform=P] [--creator=C] [--campaign=K] [--variable=V]` | Aggregate logged outcomes across projects, separating campaign review from audience retention, flagging sparse samples (`< 3`), preserving missing fields and returning non-sparse observations strictly as hypotheses. |
 
 For a finished job, inspect `get ID VERSION` with the job's saved revision. `review ID INDEX` reads the current revision. Keep the rendered revision and current publication copy distinct when a matching MP4 is reused.
 
-An example outcome follows. Replace the fields with observed evidence. Use the actual published version. Only record a campaign decision from a known source. Leave unknown metrics null or absent.
+An example outcome follows. Replace the fields with observed evidence. Use the actual published version. Optional fields `creator`, `niche`, `testedVariable`, `variantLabel` and `experimentId` connect cross-project insights without fabricating missing data. Only record a campaign decision from a known source. Leave unknown metrics null or absent.
 
 ```json
 {

@@ -38,14 +38,14 @@ The on-screen title, internal clip name and social post are separate. Set `post.
 
 Store optional rules under `campaign.postRules`. An existing profile keeps its original behavior until edited.
 
-| Configured rule | Default | With `strictTitle: true` |
-| --- | --- | --- |
-| `requireTitle` | If enabled, require an explicit post title | Always require an explicit title |
-| `titlePrefix` | Start the title with this phrase | Same |
-| `allowedVerbs` | Match a listed phrase in the title after any required prefix | Start with the verb or place it immediately after the prefix |
-| `source` | Match in the title or description | Match in the title |
-| `finalMention` | End the combined copy, allowing trailing hashtags | End the title |
-| `hashtags` | Find all required tags anywhere in the copy | Same |
+| Configured rule | Default                                                      | With `strictTitle: true`                                     |
+| --------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| `requireTitle`  | If enabled, require an explicit post title                   | Always require an explicit title                             |
+| `titlePrefix`   | Start the title with this phrase                             | Same                                                         |
+| `allowedVerbs`  | Match a listed phrase in the title after any required prefix | Start with the verb or place it immediately after the prefix |
+| `source`        | Match in the title or description                            | Match in the title                                           |
+| `finalMention`  | End the combined copy, allowing trailing hashtags            | End the title                                                |
+| `hashtags`      | Find all required tags anywhere in the copy                  | Same                                                         |
 
 For example, with prefix “Alex”, verb “explains”, source “Demo Show” and mention “@alex”, a strict title can read “Alex explains the shortcut on Demo Show @alex”. Moving the show and mention into the description would fail both checks.
 
@@ -53,7 +53,9 @@ Check the base text and every destination override. `npm run --silent fc -- post
 
 ### Publication outcomes
 
-Use `npm run --silent fc -- outcomes ID` to list logged publication outcomes or `outcomes ID FILE` to record one manually. In **Batch → Outcomes**, log URL, campaign, platform, version, date, 24 h / 72 h views, available retention, approval status and rejection reason. Campaign/MCP approval records stay separate from platform analytics entered manually from each social network, and summary medians require at least three records so a single post is never treated as causal proof.
+Use `npm run --silent fc -- outcomes ID` to list logged publication outcomes or `outcomes ID FILE` to record one manually. In **Batch → Outcomes**, log URL, campaign, optional creator, niche, tested variable, variant label and experiment ID, platform, version, date, 24 h / 72 h views, available retention, approval status and rejection reason. Campaign/MCP approval records stay separate from platform analytics entered manually from each social network, missing metrics stay explicitly `null`/missing, and summary medians require at least three records so a single post is never treated as causal proof.
+
+Use `npm run --silent fc -- insights` (with optional `--niche`, `--platform`, `--creator`, `--campaign` or `--variable` filters) or the **Cross-project memory** tab in **Batch → Outcomes** to aggregate recorded outcomes across the local library. FrameCook connects each outcome to its saved revision snapshot, auto-detects single-variable A/B pairs via `diffVariants` without double-counting reposts, flags sparse samples (`< 3`) and surfaces supported patterns strictly as creative hypotheses (`HYPOTHESES_NOT_RULES`)—helpful memory without restricting creative exploration.
 
 ### Review and A/B comparison
 
