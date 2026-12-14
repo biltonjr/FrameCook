@@ -34,6 +34,15 @@
 .callout-quote span {
   background: #1b1614e7;
 }
+.callout-lower {
+  text-align: left;
+  margin-right: 10%;
+}
+.callout-lower span {
+  background: #111419e9;
+  padding: 1.05cqw 1.3cqw;
+  border-left: 0.55cqw solid var(--gold);
+}
 .callouts-panel summary {
   cursor: pointer;
   display: flex;

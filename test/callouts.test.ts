@@ -97,9 +97,29 @@ test('subtitles render all four caption themes and escape mid-clip callouts acro
   assert.equal(placed[0].outEnd, 3_000_000)
   const ass = subtitles(reordered, [])
   assert(ass.includes('Style: CalloutStat,'))
+  assert(ass.includes('Style: CalloutLower,'))
   assert(ass.includes('Dialogue: 2,0:00:02.00,0:00:03.00,CalloutStat'))
   assert(ass.includes('$40M ｛raw｝\\N{\\fs38}in 48h'))
   assert.equal(edit.safeParse(reordered).success, true)
+
+  const lowerClip: Edit = {
+    ...base,
+    callouts: [
+      {
+        at: 300000,
+        duration: 2000000,
+        text: 'Rubén Holgado',
+        subtext: 'Tíbet · 4.600 m',
+        style: 'lower',
+        position: 'bottom',
+      },
+    ],
+  }
+  assert.equal(edit.safeParse(lowerClip).success, true)
+  const lowerAss = subtitles(lowerClip, [])
+  assert(lowerAss.includes('Dialogue: 2,0:00:00.30,0:00:02.30,CalloutLower'))
+  assert(lowerAss.includes('\\move(24,1229,64,1229,0,180)'))
+  assert(lowerAss.includes('Rubén Holgado\\N{\\fs34\\1c&H64D6FF&}Tíbet · 4.600 m'))
 })
 
 test('renders retention progress bar advancing smoothly across the top edge of a real MP4', async () => {

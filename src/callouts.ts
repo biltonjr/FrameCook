@@ -55,10 +55,10 @@ export function captionFontSpec(font: CaptionFont | undefined, theme: CaptionThe
   }
 }
 
-export const calloutStyles = ['stat', 'quote', 'alert'] as const
+export const calloutStyles = ['stat', 'quote', 'alert', 'lower'] as const
 export type CalloutStyle = (typeof calloutStyles)[number]
 
-export const calloutPositions = ['top', 'middle'] as const
+export const calloutPositions = ['top', 'middle', 'bottom'] as const
 export type CalloutPosition = (typeof calloutPositions)[number]
 
 export const maxCallouts = 8
@@ -99,7 +99,7 @@ export function clipCallouts(
 }
 
 export function calloutTopPct(position: CalloutPosition) {
-  return position === 'middle' ? 38 : 19
+  return position === 'middle' ? 38 : position === 'bottom' ? 64 : 19
 }
 
 export function calloutMarginV(position: CalloutPosition) {
@@ -129,6 +129,7 @@ export const calloutMetrics: Record<CalloutStyle, { size: number; pad: number }>
   stat: { size: 76, pad: 36 },
   alert: { size: 66, pad: 32 },
   quote: { size: 56, pad: 32 },
+  lower: { size: 50, pad: 44 },
 }
 
 function textWidthPx(text: string, size: number) {

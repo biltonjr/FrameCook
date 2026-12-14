@@ -177,6 +177,7 @@ export function subtitles(clip: Edit, cues: Cue[]) {
             ',-1,0,0,0,100,100,0,0,3,18,0,8,72,72,360,1',
           `Style: CalloutQuote,DejaVu Serif,${calloutMetrics.quote.size},&H00FFFFFF,&H00FFFFFF,&H1814161B,&H1814161B,-1,0,0,0,100,100,0,0,3,16,0,8,80,80,360,1`,
           `Style: CalloutAlert,DejaVu Sans,${calloutMetrics.alert.size},&H00FFFFFF,&H00FFFFFF,&H003B3CE0,&H003B3CE0,-1,0,0,0,100,100,0,0,3,16,0,8,72,72,360,1`,
+          `Style: CalloutLower,${capFont},${calloutMetrics.lower.size},&H00FFFFFF,&H00FFFFFF,&H16111419,&H16111419,-1,0,0,0,100,100,0,0,3,14,0,7,64,180,1229,1`,
         ]
       : []),
     '[Events]',
@@ -295,11 +296,24 @@ export function subtitles(clip: Edit, cues: Cue[]) {
         ? 'CalloutQuote'
         : item.style === 'alert'
           ? 'CalloutAlert'
-          : 'CalloutStat'
+          : item.style === 'lower'
+            ? 'CalloutLower'
+            : 'CalloutStat'
     const marginV = calloutMarginV(item.position)
-    const body = item.subtext
-      ? plain(item.text) + '\\N{\\fs' + calloutSubSize + '}' + plain(item.subtext)
-      : plain(item.text)
+    const body =
+      item.style === 'lower'
+        ? '{\\1c&H' +
+          accentBgr +
+          '&}▎{\\r}' +
+          plain(item.text) +
+          (item.subtext ? '\\N{\\fs34\\1c&H' + accentBgr + '&}' + plain(item.subtext) : '')
+        : item.subtext
+          ? plain(item.text) + '\\N{\\fs' + calloutSubSize + '}' + plain(item.subtext)
+          : plain(item.text)
+    const motionTag =
+      item.style === 'lower'
+        ? `{\\fad(140,140)\\move(24,${marginV},64,${marginV},0,180)}`
+        : '{\\fscx86\\fscy86\\t(0,160,\\fscx100\\fscy100)}'
     lines.push(
       [
         'Dialogue: 2',
@@ -311,7 +325,7 @@ export function subtitles(clip: Edit, cues: Cue[]) {
         0,
         marginV,
         '',
-        '{\\fscx86\\fscy86\\t(0,160,\\fscx100\\fscy100)}' + body,
+        motionTag + body,
       ].join(','),
     )
   }

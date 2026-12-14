@@ -40,7 +40,13 @@ export function safeAreaWarnings(clip: Edit, platform?: Platform) {
   const placed = clipCallouts(clip)
   if (placed.length) {
     const maxSafeWidth = Math.round(1080 * (1 - (2 * zone.right) / 100))
-    if (placed.some((c) => calloutWidthPx(c) > maxSafeWidth)) warnings.push('SAFE_CALLOUT_RIGHT')
+    const maxLeftWidth = Math.round(1080 * (1 - zone.right / 100)) - 64
+    if (
+      placed.some((c) =>
+        c.style === 'lower' ? calloutWidthPx(c) > maxLeftWidth : calloutWidthPx(c) > maxSafeWidth,
+      )
+    )
+      warnings.push('SAFE_CALLOUT_RIGHT')
     if (titleEnd > 0 && placed.some((c) => c.position === 'top' && c.outStart < titleEnd))
       warnings.push('SAFE_CALLOUT_OVERLAP')
   }

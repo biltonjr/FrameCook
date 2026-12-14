@@ -90,13 +90,25 @@ export function CalloutPreview({ clip, outAt }: Props) {
         style={{ top: calloutMarginV(position) / 19.2 + '%' }}
       >
         {items.map((item, index) => {
-          const progress = Math.min(1, (outAt - centisecond(item.outStart)) / 160000)
+          const isLower = item.style === 'lower'
+          const accent = captionColor(clip)
+          const progress = Math.min(
+            1,
+            (outAt - centisecond(item.outStart)) / (isLower ? 180000 : 160000),
+          )
           const serif = item.style === 'quote'
           return (
             <div
               key={index}
               className={'callout-card callout-' + item.style}
-              style={{ transform: 'scale(' + (0.86 + 0.14 * progress) + ')' }}
+              style={
+                isLower
+                  ? {
+                      transform: 'translateX(' + -3.7 * (1 - progress) + 'cqw)',
+                      opacity: Math.min(1, progress * 1.3),
+                    }
+                  : { transform: 'scale(' + (0.86 + 0.14 * progress) + ')' }
+              }
             >
               {[item.text, item.subtext].map(
                 (text, line) =>
@@ -105,14 +117,16 @@ export function CalloutPreview({ clip, outAt }: Props) {
                       key={line}
                       style={{
                         fontSize: fontSize(
-                          line ? calloutSubSize : calloutMetrics[item.style].size,
+                          line ? (isLower ? 34 : calloutSubSize) : calloutMetrics[item.style].size,
                           serif,
                         ),
                       }}
                     >
                       <span
                         style={{
-                          background: item.style === 'stat' ? captionColor(clip) : undefined,
+                          background: item.style === 'stat' ? accent : undefined,
+                          color: isLower && line ? accent : undefined,
+                          borderLeftColor: isLower ? accent : undefined,
                         }}
                       >
                         {text}

@@ -39,10 +39,12 @@ export function CalloutsPanel({
     stat: t('Dato', 'Stat'),
     quote: t('Cita', 'Quote'),
     alert: t('Alerta', 'Alert'),
+    lower: t('Rótulo', 'Lower-third'),
   }
   const posLabels: Record<CalloutPosition, string> = {
     top: t('Arriba', 'Top'),
     middle: t('Centro', 'Middle'),
+    bottom: t('Abajo', 'Bottom'),
   }
   function add() {
     const clean = text.trim()
@@ -98,7 +100,10 @@ export function CalloutsPanel({
               type="button"
               className={style === s ? 'chosen' : ''}
               aria-pressed={style === s}
-              onClick={() => setStyle(s)}
+              onClick={() => {
+                setStyle(s)
+                if (s === 'lower' && position === 'top') setPosition('bottom')
+              }}
             >
               {styleLabels[s]}
             </button>
