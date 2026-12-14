@@ -1,5 +1,5 @@
 import { GraphicsPanel } from './graphics.tsx'
-import { defaultLevel, hookSounds } from '../sound.ts'
+import { defaultLevel, hookSounds, hookSoundTimings } from '../sound.ts'
 import { EyeOff, RotateCcw, Type } from 'lucide-react'
 import type { Edit } from '../model.ts'
 import { hookMotions, hookDefault, hookStyles, hookTop } from '../hooks.ts'
@@ -39,6 +39,12 @@ export function Opening({ clip, t, change, replay, children, elapsed, seek }: Pr
     hit: t('Golpe', 'Hit'),
     pop: 'Pop',
     ding: t('Campana', 'Ding'),
+  }
+  const soundTimings: Record<(typeof hookSoundTimings)[number], string> = {
+    auto: t('Auto', 'Auto'),
+    open: t('0.0 s · Inicio', '0.0 s · Open'),
+    turn: t('Giro', 'Turn'),
+    both: t('Ambos', 'Both'),
   }
   const duration = clip.hookDuration ?? hookDefault
   const top = clip.hookTop ?? Math.round(hookTop(clip) / 19.2)
@@ -191,16 +197,37 @@ export function Opening({ clip, t, change, replay, children, elapsed, seek }: Pr
             </div>
           </div>
           {clip.hookSound && clip.hookSound !== 'off' && (
-            <label>
-              {t('Nivel del efecto', 'Effect level')} · {clip.hookLevel ?? defaultLevel} dB
-              <input
-                type="range"
-                min={-36}
-                max={-18}
-                value={clip.hookLevel ?? defaultLevel}
-                onChange={(e) => change({ hookLevel: +e.target.value })}
-              />
-            </label>
+            <>
+              <div className="hook-motion">
+                <b>{t('Momento del sonido', 'Sound timing')}</b>
+                <div
+                  className="choices"
+                  role="group"
+                  aria-label={t('Momento del sonido', 'Sound timing')}
+                >
+                  {hookSoundTimings.map((mode) => (
+                    <button
+                      key={mode}
+                      aria-pressed={mode === (clip.hookSoundAt ?? 'auto')}
+                      className={mode === (clip.hookSoundAt ?? 'auto') ? 'chosen' : ''}
+                      onClick={() => change({ hookSoundAt: mode === 'auto' ? undefined : mode })}
+                    >
+                      {soundTimings[mode]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label>
+                {t('Nivel del efecto', 'Effect level')} · {clip.hookLevel ?? defaultLevel} dB
+                <input
+                  type="range"
+                  min={-36}
+                  max={-18}
+                  value={clip.hookLevel ?? defaultLevel}
+                  onChange={(e) => change({ hookLevel: +e.target.value })}
+                />
+              </label>
+            </>
           )}
         </>
       )}

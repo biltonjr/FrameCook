@@ -1,4 +1,4 @@
-import { soundAt, wordSounds } from '../sound.ts'
+import { hookSoundTimes, wordSounds } from '../sound.ts'
 import { zoomSpans } from '../zoom.ts'
 import type { Cue } from '../captions.ts'
 import { useState, useMemo } from 'react'
@@ -45,7 +45,7 @@ export function StyleLibrary({
     return {
       keywords: clip.keywords,
       zooms: zoomSpans(clip).length,
-      sounds: wordSounds(clip, cues).length + Number(soundAt(clip) !== undefined),
+      sounds: wordSounds(clip, cues).length + hookSoundTimes(clip).length,
     }
   }, [full, clips, idx, current, cues])
   const template = look.graphics?.template

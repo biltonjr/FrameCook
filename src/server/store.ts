@@ -9,7 +9,7 @@ import { visualFields } from '../looks.ts'
 import { profile } from './batch.ts'
 import { trackID } from './music.ts'
 import { maxMusicDuration } from '../music.ts'
-import { hookSounds, voicePresets, wordSoundModes } from '../sound.ts'
+import { hookSounds, hookSoundTimings, voicePresets, wordSoundModes } from '../sound.ts'
 import { maxBeats } from '../zoom.ts'
 import { overlayId } from './overlay.ts'
 import { timingSources, validStarts } from '../captions.ts'
@@ -121,6 +121,7 @@ export const edit = z.object({
     .optional(),
   hook: z.string().trim().max(80),
   hookSound: z.enum(hookSounds).optional(),
+  hookSoundAt: z.enum(hookSoundTimings).optional(),
   hookLevel: z.number().int().min(-36).max(-18).optional(),
 })
 export const patch = z

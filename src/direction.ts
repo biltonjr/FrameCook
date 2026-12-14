@@ -4,7 +4,7 @@ import { maxInserts, insertLimit } from './cutaways.ts'
 import type { Edit, Project } from './model.ts'
 import { maxBeats } from './zoom.ts'
 import { clipDuration, clipSegments, segmentAtSource, sourceToOutput } from './segments.ts'
-import { sfxKinds, soundAt, soundLeadUs, soundDurationUs, type SfxKind } from './sound.ts'
+import { sfxKinds, hookSoundTimes, soundLeadUs, soundDurationUs, type SfxKind } from './sound.ts'
 
 const index = z.number().int().nonnegative()
 const note = z.string().trim().min(1).max(360)
@@ -138,7 +138,7 @@ export function direct(clip: Edit, cues: Cue[]): { edit: Playback; marks: Mark[]
   const pins: NonNullable<Playback['pins']> = []
   const beats = [...(clip.zoomBeats ?? [])]
   const inserts = [...(clip.inserts ?? [])]
-  const hook = soundAt(clip)
+  const hookTimes = hookSoundTimes(clip)
   let previous = -1
   const marks = clip.direction.steps.map((step) => {
     const mark = anchor(clip, cues, step)
@@ -182,7 +182,7 @@ export function direct(clip: Edit, cues: Cue[]): { edit: Playback; marks: Mark[]
       if (
         onset < 0 ||
         onset + soundDurationUs(step.sound) > clipDuration(clip) ||
-        (hook !== undefined && Math.abs(onset - hook) < 900000) ||
+        hookTimes.some((h) => Math.abs(onset - h) < 900000) ||
         pins.filter((p) => p.sound).length >= 12 ||
         pins.some((p) => p.sound && Math.abs(out - sourceToOutput(clip, p.at)!) < 1500000)
       )

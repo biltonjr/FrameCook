@@ -1,6 +1,6 @@
 import { keywordZooms } from './zoom.ts'
 import type { Cue } from './captions.ts'
-import { hookSounds, voicePresets, wordSoundModes } from './sound.ts'
+import { hookSounds, hookSoundTimings, voicePresets, wordSoundModes } from './sound.ts'
 import { captionMotions, focused, wordHits, suggestKeys } from './emphasis.ts'
 import { z } from 'zod'
 import { captionThemes } from './callouts.ts'
@@ -43,6 +43,7 @@ const treatment = z.object({
   keys: z.number().int().min(0).max(12),
   boost: z.number().int().min(0).max(15),
   hookSound: z.enum(hookSounds),
+  hookSoundAt: z.enum(hookSoundTimings).optional(),
   hookLevel: level,
   wordSound: z.enum(wordSoundModes),
   wordLevel: level,
@@ -238,6 +239,7 @@ export function presetOf(name: string, clip: Edit): Library[number] {
       keys: clip.keywords?.length ?? 0,
       boost: clip.zoomBeats?.[0]?.amount ?? 0,
       hookSound: clip.hookSound ?? 'off',
+      ...(clip.hookSoundAt && clip.hookSoundAt !== 'auto' ? { hookSoundAt: clip.hookSoundAt } : {}),
       hookLevel: clip.hookLevel ?? -27,
       wordSound: clip.wordSound ?? 'off',
       wordLevel: clip.wordLevel ?? -29,
@@ -251,7 +253,7 @@ export function applyTemplate(clip: Edit, preset: Library[number], cues: Cue[]):
   const result = applyLook(clip, preset.look)
   const options = preset.treatment
   if (!options) return result
-  const { keys, boost, hookSound, hookLevel, wordSound, wordLevel, voice } = options
+  const { keys, boost, hookSound, hookSoundAt, hookLevel, wordSound, wordLevel, voice } = options
   const suggestions = keys && !clip.keywords ? suggestKeys(clip, cues).slice(0, keys) : []
   const keywords = clip.keywords ?? (suggestions.length ? suggestions : undefined)
   // Keep the reserved artwork gap on clips using a separate footer.
@@ -260,6 +262,7 @@ export function applyTemplate(clip: Edit, preset: Library[number], cues: Cue[]):
     ...result,
     keywords,
     hookSound,
+    ...(hookSoundAt ? { hookSoundAt } : {}),
     hookLevel,
     wordSound,
     wordLevel,

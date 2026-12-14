@@ -1,7 +1,7 @@
 import { checks, overlayStatus, postChecks, postManualChecks } from './campaign.ts'
 import { platforms, safeAreaWarnings } from './layout.ts'
 import { tailorClipPosts } from './post.ts'
-import { soundAt } from './sound.ts'
+import { hookSoundTimes } from './sound.ts'
 import { direct } from './direction.ts'
 import { zoomSpans, suggestBeat } from './zoom.ts'
 import { hookSpans } from './hooks.ts'
@@ -109,7 +109,8 @@ export function review(p: Project, index: number) {
       style: clip.hookStyle ?? 'classic',
       graphics: clip.graphics,
       motion: clip.graphics ? clip.graphics.template : (clip.hookMotion ?? 'still'),
-      soundAt: soundAt(clip) ?? null,
+      soundAt: hookSoundTimes(clip)[0] ?? null,
+      ...(hookSoundTimes(clip).length > 1 ? { soundTimes: hookSoundTimes(clip) } : {}),
       spans: openingTitle,
     },
     flags,

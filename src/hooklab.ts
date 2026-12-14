@@ -3,7 +3,7 @@ import { diffVariants } from './compare.ts'
 import { hookMotions, hookStyles, hookSpans } from './hooks.ts'
 import type { Edit, Project } from './model.ts'
 import { clipBounds, clipSegments, minSegment, validSegments, type Segment } from './segments.ts'
-import { hookSounds } from './sound.ts'
+import { hookSounds, hookSoundTimes, hookSoundTimings } from './sound.ts'
 
 export const hookVariantSpec = z
   .object({
@@ -12,6 +12,7 @@ export const hookVariantSpec = z
     hookStyle: z.enum(hookStyles).optional(),
     hookMotion: z.enum(hookMotions).optional(),
     hookSound: z.enum(hookSounds).optional(),
+    hookSoundAt: z.enum(hookSoundTimings).optional(),
     teaser: z
       .object({
         start: z.number().int().nonnegative(),
@@ -56,10 +57,14 @@ function prependTeaser(base: Edit, teaser: Segment, duration: number): Segment[]
 export function variantIssue(base: Edit, variant: Edit, diff = diffVariants(base, variant)) {
   if (diff.identical) return 'IDENTICAL_VARIANT'
   if (!diff.singleVariable) return 'MULTIPLE_VARIABLES'
+  if (diff.changedVariables[0] === 'hook' && !hookSpans(base).length && !hookSpans(variant).length)
+    return 'INACTIVE_HOOK'
   if (
-    (diff.changedVariables[0] === 'audio' || diff.changedVariables[0] === 'hook') &&
+    diff.changedVariables[0] === 'audio' &&
     !hookSpans(base).length &&
-    !hookSpans(variant).length
+    !hookSpans(variant).length &&
+    !hookSoundTimes(base).length &&
+    !hookSoundTimes(variant).length
   )
     return 'INACTIVE_HOOK'
 }
@@ -78,6 +83,7 @@ export function buildHookVariants(p: Project, index: number, specs: HookVariantS
       ...(spec.hookStyle !== undefined ? { hookStyle: spec.hookStyle } : {}),
       ...(spec.hookMotion !== undefined ? { hookMotion: spec.hookMotion } : {}),
       ...(spec.hookSound !== undefined ? { hookSound: spec.hookSound } : {}),
+      ...(spec.hookSoundAt !== undefined ? { hookSoundAt: spec.hookSoundAt } : {}),
     }
     if (spec.teaser) {
       const segments = prependTeaser(base, spec.teaser, p.duration)

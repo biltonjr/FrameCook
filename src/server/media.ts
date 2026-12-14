@@ -22,7 +22,7 @@ import {
   segmentClip,
   sourceToOutput,
 } from '../segments.ts'
-import { mixAccents, sampleRate, voiceFilter } from '../sound.ts'
+import { mixAccents, packAccents, sampleRate, voiceFilter } from '../sound.ts'
 import { zoomExpression } from '../zoom.ts'
 import { hookMotion, hookSpans, hookTop } from '../hooks.ts'
 import { createHash } from 'node:crypto'
@@ -437,7 +437,7 @@ async function renderProject(
     // Keep all layout, text and overlay operations in export coordinates.
     (preview ? ',scale=540:960:flags=fast_bilinear,setsar=1' : '')
   const input = await probe(source)
-  const accents = mixAccents(clip, track)
+  const accents = packAccents(mixAccents(clip, track))
   if (accents.length) {
     // Seek over silence so sparse effects stay inexpensive even on long cuts.
     const file = await open(join(dir, 'accent.pcm'), 'w')

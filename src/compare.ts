@@ -96,8 +96,22 @@ export function diffVariants(a: Edit, b: Edit) {
     changed.push('captions')
   if (
     !same(
-      [a.hookSound ?? 'off', a.hookLevel, a.wordSound ?? 'off', a.wordLevel, a.voice ?? 'off'],
-      [b.hookSound ?? 'off', b.hookLevel, b.wordSound ?? 'off', b.wordLevel, b.voice ?? 'off'],
+      [
+        a.hookSound ?? 'off',
+        a.hookSoundAt ?? 'auto',
+        a.hookLevel,
+        a.wordSound ?? 'off',
+        a.wordLevel,
+        a.voice ?? 'off',
+      ],
+      [
+        b.hookSound ?? 'off',
+        b.hookSoundAt ?? 'auto',
+        b.hookLevel,
+        b.wordSound ?? 'off',
+        b.wordLevel,
+        b.voice ?? 'off',
+      ],
     )
   )
     changed.push('audio')

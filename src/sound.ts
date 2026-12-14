@@ -9,6 +9,8 @@ import { SECOND } from './time.ts'
 export const sfxKinds = ['tap', 'air', 'whoosh', 'riser', 'hit', 'pop', 'ding'] as const
 export type SfxKind = (typeof sfxKinds)[number]
 export const hookSounds = ['off', ...sfxKinds] as const
+export const hookSoundTimings = ['auto', 'open', 'turn', 'both'] as const
+export type HookSoundTiming = (typeof hookSoundTimings)[number]
 export const wordSoundModes = ['off', 'auto', ...sfxKinds] as const
 export type WordSoundMode = (typeof wordSoundModes)[number]
 export const voicePresets = ['off', 'clean', 'punch'] as const
@@ -51,19 +53,35 @@ export function soundDurationUs(kind: SfxKind) {
   }
 }
 
+export function hookSoundTimes(clip: Edit): number[] {
+  if (!clip.hookSound || clip.hookSound === 'off') return []
+  const mode = clip.hookSoundAt ?? 'auto'
+  const spans = hookSpans(clip)
+  const turnAt = (start: number) =>
+    clip.hookSound === 'riser' ? Math.max(0, start - 400000) : start + 40000
+  if (mode === 'open') return [0]
+  if (mode === 'both') {
+    if (spans.length > 1) return [0, turnAt(spans.at(-1)!.start)]
+    return [0]
+  }
+  const span = spans.at(-1)
+  if (!span) return []
+  return [turnAt(span.start)]
+}
+
 export function soundAt(clip: Edit) {
-  if (!clip.hookSound || clip.hookSound === 'off') return
-  const span = hookSpans(clip).at(-1)
-  if (!span) return
-  if (clip.hookSound === 'riser') return Math.max(0, span.start - 400000)
-  return span.start + 40000
+  return hookSoundTimes(clip)[0]
 }
 
 // Deterministic procedural SFX. Preview and mix render identical PCM.
 export function accentSamples(clip: Edit) {
-  const at = soundAt(clip)
-  if (at === undefined || !clip.hookSound || clip.hookSound === 'off') return
-  return synth(at, clip.hookSound, clip.hookLevel ?? defaultLevel)
+  return hookAccents(clip)[0]
+}
+
+export function hookAccents(clip: Edit) {
+  if (!clip.hookSound || clip.hookSound === 'off') return []
+  const level = clip.hookLevel ?? defaultLevel
+  return hookSoundTimes(clip).map((at) => synth(at, clip.hookSound as SfxKind, level))
 }
 
 export function synth(at: number, kind: SfxKind, level: number) {
@@ -148,7 +166,7 @@ export function wordSounds(clip: import('./direction.ts').Playback, track: Cue[]
     ]
   })
   if (!mode || mode === 'off' || !clip.keywords?.length || clip.style !== 'karaoke') return events
-  const hook = soundAt(clip)
+  const hookTimes = hookSoundTimes(clip)
   const zooms = zoomSpans(clip)
   for (const hit of wordHits(clip, track)) {
     if (!focused(clip, hit.key)) continue
@@ -156,7 +174,7 @@ export function wordSounds(clip: import('./direction.ts').Playback, track: Cue[]
     const kind: SfxKind = mode === 'auto' ? (zooming ? 'air' : 'tap') : mode
     const at = hit.outAt - soundLeadUs(kind)
     if (at < 0 || at + soundDurationUs(kind) > total) continue
-    if (hook !== undefined && Math.abs(at - hook) < 900000) continue
+    if (hookTimes.some((h) => Math.abs(at - h) < 900000)) continue
     if (events.length >= 12) break
     if (events.some((e) => Math.abs(at - e.at) < 2500000)) continue
     events.push(
@@ -167,10 +185,40 @@ export function wordSounds(clip: import('./direction.ts').Playback, track: Cue[]
 }
 
 export function mixAccents(clip: Edit, track: Cue[]) {
-  const hook = accentSamples(clip)
   const list = wordSounds(clip, track).map((e) =>
     synth(e.at, e.kind ?? (e.tap ? 'tap' : 'air'), clip.wordLevel ?? wordLevelDefault),
   )
-  if (hook) list.push(hook)
+  list.push(...hookAccents(clip))
   return list.sort((a, b) => a.offset - b.offset)
+}
+
+export type AccentChunk = { offset: number; samples: Float32Array }
+
+// Sum overlapping SFX chunks while keeping sparse gaps intact for fast PCM writes.
+export function packAccents(accents: AccentChunk[]): AccentChunk[] {
+  const sorted = [...accents].sort((a, b) => a.offset - b.offset)
+  const out: AccentChunk[] = []
+  let i = 0
+  while (i < sorted.length) {
+    const start = sorted[i].offset
+    let end = start + sorted[i].samples.length
+    let j = i + 1
+    while (j < sorted.length && sorted[j].offset < end) {
+      end = Math.max(end, sorted[j].offset + sorted[j].samples.length)
+      j++
+    }
+    if (j === i + 1) {
+      out.push(sorted[i])
+    } else {
+      const merged = new Float32Array(end - start)
+      for (let k = i; k < j; k++) {
+        const delta = sorted[k].offset - start
+        const src = sorted[k].samples
+        for (let s = 0; s < src.length; s++) merged[delta + s] += src[s]
+      }
+      out.push({ offset: start, samples: merged })
+    }
+    i = j
+  }
+  return out
 }

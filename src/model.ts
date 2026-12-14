@@ -1,4 +1,4 @@
-import type { hookSounds, VoicePreset, WordSoundMode } from './sound.ts'
+import type { hookSounds, HookSoundTiming, VoicePreset, WordSoundMode } from './sound.ts'
 import type { hookMotions, hookStyles } from './hooks.ts'
 import type { ZoomBeat } from './zoom.ts'
 import type { Cue } from './captions.ts'
@@ -55,6 +55,7 @@ export interface Edit {
   position: number
   hook: string
   hookSound?: (typeof hookSounds)[number]
+  hookSoundAt?: HookSoundTiming
   hookLevel?: number
   hookMotion?: (typeof hookMotions)[number]
   hookStyle?: (typeof hookStyles)[number]

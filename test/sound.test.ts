@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { accentSamples, soundAt } from '../src/sound.ts'
+import { accentSamples, hookSoundTimes, packAccents, soundAt } from '../src/sound.ts'
 import { edit } from '../src/server/store.ts'
 import type { Edit } from '../src/model.ts'
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -32,6 +32,38 @@ test('a single local accent follows the visible reveal and respects the configur
     assert.equal(soundAt({ ...opts, hookStyle: 'classic' }), 40000)
   }
   assert.equal(edit.safeParse({ ...clip, hookLevel: -5 }).success, false)
+  // Opening-beat timing fires at 0.0s even on split or textless hooks, and 'both' hits both beats.
+  assert.deepEqual(hookSoundTimes({ ...clip, hookSound: 'hit', hookSoundAt: 'open' }), [0])
+  assert.deepEqual(
+    hookSoundTimes({
+      ...clip,
+      hook: '',
+      hookStyle: 'off',
+      hookSound: 'whoosh',
+      hookSoundAt: 'open',
+    }),
+    [0],
+  )
+  assert.deepEqual(hookSoundTimes({ ...clip, hookSound: 'hit', hookSoundAt: 'turn' }), [1540000])
+  assert.deepEqual(hookSoundTimes({ ...clip, hookSound: 'hit', hookSoundAt: 'both' }), [0, 1540000])
+  assert.deepEqual(
+    hookSoundTimes({ ...clip, hookStyle: 'classic', hookSound: 'hit', hookSoundAt: 'both' }),
+    [0],
+  )
+  assert.equal(mixAccents({ ...clip, hookSound: 'hit', hookSoundAt: 'both' }, []).length, 2)
+  assert.equal(edit.safeParse({ ...clip, hookSoundAt: 'open' }).success, true)
+  assert.equal(edit.safeParse({ ...clip, hookSoundAt: 'invalid' }).success, false)
+  // Overlapping accents sum cleanly without overwriting samples.
+  const packed = packAccents([
+    { offset: 0, samples: new Float32Array([0.2, 0.3, 0.4]) },
+    { offset: 1, samples: new Float32Array([0.1, 0.2]) },
+    { offset: 100, samples: new Float32Array([0.5]) },
+  ])
+  assert.equal(packed.length, 2)
+  assert.equal(packed[0].offset, 0)
+  assert.ok(Math.abs(packed[0].samples[1] - 0.4) < 1e-6)
+  assert.ok(Math.abs(packed[0].samples[2] - 0.6) < 1e-6)
+  assert.equal(packed[1].offset, 100)
 })
 
 test('mixing a tap keeps stereo and the effect lands in the second beat', async () => {
