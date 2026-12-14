@@ -86,6 +86,7 @@ async function main() {
         'direct ID FILE_OR_STDIN_DASH',
         'produce ID FILE_OR_STDIN_DASH',
         'analyze ID INDEX',
+        'track ID INDEX X Y W H',
         'align ID INDEX',
         'review ID INDEX [PLAN]',
         'preview ID INDEX [PLAN]',
@@ -206,6 +207,19 @@ async function main() {
   }
   if (op === 'analyze')
     return request(path + '/analyze', 'POST', { version: p.version, clip: p.clips[Number(arg)] })
+  if (op === 'track') {
+    const target = {
+      x: Number(extra),
+      y: Number(process.argv[6]),
+      w: Number(process.argv[7]),
+      h: Number(process.argv[8]),
+    }
+    return request(path + '/track', 'POST', {
+      version: p.version,
+      clip: p.clips[Number(arg)],
+      target,
+    })
+  }
   if (op === 'audio') return audio(p)
   if (op === 'stitch' && arg) return stitch(p, arg)
   if (op === 'captions')

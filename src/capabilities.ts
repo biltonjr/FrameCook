@@ -39,6 +39,7 @@ export const capabilities = {
   inspection: [
     'frames ID INDEX',
     'analyze ID INDEX',
+    'track ID INDEX X Y W H',
     'review ID INDEX [PLAN]',
     'preview ID INDEX [PLAN]',
     'preview-frames ID INDEX [PLAN]',

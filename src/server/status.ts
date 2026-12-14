@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { batch } from './batch.ts'
 import { motionReady } from './graphics.ts'
 import { proxyPath } from './proxy.ts'
+import { trackerReady, visionReady } from './vision.ts'
 import type { Store } from './store.ts'
 
 const pkg = JSON.parse(
@@ -105,7 +106,8 @@ export function serviceStatus(store: Store, root: string, startedAt: number) {
     timebase: 'microseconds',
     capabilities: {
       motion: motionReady(),
-      vision: existsSync(resolve('.framecook-tools/yunet.onnx')),
+      vision: visionReady(),
+      tracker: trackerReady(),
       speech: existsSync(resolve('.framecook-tools/vosk-model-small-es-0.42')),
     },
     activeJobs,
