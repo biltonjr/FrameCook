@@ -1127,6 +1127,13 @@ progress {
 .preview.band .picture {
   height: 67.5%;
 }
+.preview .join-flash {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  pointer-events: none;
+  z-index: 3;
+}
 .opening .replay,
 .opening .auto-top {
   font-size: 12px;

@@ -18,8 +18,10 @@ import {
   clipDuration,
   clipInserts,
   clipSegments,
+  joinHalfUs,
   renderSpans,
   segmentClip,
+  segmentJoins,
   sourceToOutput,
 } from '../segments.ts'
 import { mixAccents, packAccents, sampleRate, voiceFilter } from '../sound.ts'
@@ -379,6 +381,53 @@ function cropChain(
     ',setsar=1'
   )
 }
+function joinFilter(clip: Edit, picture: number) {
+  const joins = segmentJoins(clip).filter((j) => j.transition !== 'none')
+  if (!joins.length) return ''
+  const hw = joinHalfUs / SECOND
+  const boosts: string[] = []
+  const shifts: string[] = []
+  const flashes: { at: number }[] = []
+  for (const j of joins) {
+    const at = j.at / SECOND
+    if (j.transition === 'flash') {
+      flashes.push({ at })
+    } else if (j.transition === 'zoom') {
+      const p = `max(0\\,1-abs(t-${at})/${hw})`
+      boosts.push(`0.18*pow(${p}\\,2)`)
+    } else if (j.transition === 'whip') {
+      const p = `max(0\\,1-abs(t-${at})/${hw})`
+      boosts.push(`0.24*${p}`)
+      shifts.push(
+        `if(lt(t\\,${at})\\,108*pow(max(0\\,1-(${at}-t)/${hw})\\,2)*gte(t\\,${at - hw})\\,-108*pow(max(0\\,1-(t-${at})/${hw})\\,2)*lte(t\\,${at + hw}))`,
+      )
+    }
+  }
+  let chain = ''
+  if (boosts.length) {
+    const boostExpr = boosts.length === 1 ? boosts[0] : `min(0.28\\,${boosts.join('+')})`
+    const shiftExpr = shifts.length ? shifts.join('+') : '0'
+    chain +=
+      `,scale=w='4*round(1080*(1+${boostExpr})/4)':h='4*round(${picture}*(1+${boostExpr})/4)':eval=frame` +
+      `,crop=1080:${picture}:x='clip((iw-ow)/2+(${shiftExpr})\\,0\\,iw-ow)':y='(ih-oh)/2'`
+  }
+  flashes.forEach(({ at }, idx) => {
+    const start = Math.max(0, at - hw)
+    const end = at + hw
+    const dur = Math.max(0.06, end - start)
+    const inDur = Math.max(0.02, at - start - 0.017)
+    const outStart = Math.min(dur - 0.02, at - start + 0.017)
+    const outDur = Math.max(0.02, dur - outStart)
+    chain +=
+      `[jbase${idx}];color=c=white@0.88:s=1080x${picture}:r=30:d=${dur.toFixed(4)},` +
+      `format=yuva420p,fade=t=in:st=0:d=${inDur.toFixed(4)}:alpha=1,` +
+      `fade=t=out:st=${outStart.toFixed(4)}:d=${outDur.toFixed(4)}:alpha=1,` +
+      `setpts=PTS+${start.toFixed(4)}/TB[jfl${idx}];` +
+      `[jbase${idx}][jfl${idx}]overlay=x=0:y=0:eof_action=pass:shortest=0:enable='between(t\\,${start.toFixed(4)}\\,${end.toFixed(4)})'`
+  })
+  return chain
+}
+
 async function renderProject(
   source: string,
   dir: string,
@@ -600,9 +649,10 @@ async function renderProject(
     : [false]) {
     try {
       const graphArgs: string[] = []
+      const joinFx = joinFilter(clip, picture)
       if (multi) {
         const vFilters: string[] = [
-          `${spans.map((_, i) => `[${i}:v:0]`).join('')}concat=n=${spans.length}:v=1:a=0,setpts=N/(30*TB)${hold}${finish}${hw ? ',format=nv12,hwupload' : ''}[vout]`,
+          `${spans.map((_, i) => `[${i}:v:0]`).join('')}concat=n=${spans.length}:v=1:a=0,setpts=N/(30*TB)${joinFx}${hold}${finish}${hw ? ',format=nv12,hwupload' : ''}[vout]`,
         ]
         graphArgs.push(
           '-filter_complex',
@@ -616,6 +666,7 @@ async function renderProject(
       } else {
         const base =
           cropChain(segmentClip(clip, spans[0]), picture, input.width, input.height, 0, hold) +
+          joinFx +
           finish
         graphArgs.push(
           '-map',

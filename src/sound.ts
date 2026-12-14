@@ -3,7 +3,7 @@ import { wordHits, focused } from './emphasis.ts'
 import { zoomSpans } from './zoom.ts'
 import type { Edit } from './model.ts'
 import { hookSpans } from './hooks.ts'
-import { clipDuration, sourceToOutput } from './segments.ts'
+import { clipDuration, segmentJoins, sourceToOutput } from './segments.ts'
 import { SECOND } from './time.ts'
 
 export const sfxKinds = ['tap', 'air', 'whoosh', 'riser', 'hit', 'pop', 'ding'] as const
@@ -152,6 +152,23 @@ export function synth(at: number, kind: SfxKind, level: number) {
 
 export const wordLevelDefault = -29
 
+export function joinSoundEvents(clip: Edit): { at: number; kind: SfxKind }[] {
+  const total = clipDuration(clip)
+  const out: { at: number; kind: SfxKind }[] = []
+  for (const j of segmentJoins(clip)) {
+    if (j.sound === 'off') continue
+    const kind = j.sound as SfxKind
+    const at = Math.max(0, j.at - soundLeadUs(kind))
+    if (at + soundDurationUs(kind) <= total + 150000) out.push({ at, kind })
+  }
+  return out
+}
+
+export function joinAccents(clip: Edit) {
+  const level = clip.hookLevel ?? defaultLevel
+  return joinSoundEvents(clip).map((e) => synth(e.at, e.kind, level))
+}
+
 export function wordSounds(clip: import('./direction.ts').Playback, track: Cue[]) {
   const mode = clip.wordSound
   const total = clipDuration(clip)
@@ -167,6 +184,7 @@ export function wordSounds(clip: import('./direction.ts').Playback, track: Cue[]
   })
   if (!mode || mode === 'off' || !clip.keywords?.length || clip.style !== 'karaoke') return events
   const hookTimes = hookSoundTimes(clip)
+  const joinTimes = joinSoundEvents(clip).map((j) => j.at)
   const zooms = zoomSpans(clip)
   for (const hit of wordHits(clip, track)) {
     if (!focused(clip, hit.key)) continue
@@ -175,6 +193,7 @@ export function wordSounds(clip: import('./direction.ts').Playback, track: Cue[]
     const at = hit.outAt - soundLeadUs(kind)
     if (at < 0 || at + soundDurationUs(kind) > total) continue
     if (hookTimes.some((h) => Math.abs(at - h) < 900000)) continue
+    if (joinTimes.some((j) => Math.abs(at - j) < 600000)) continue
     if (events.length >= 12) break
     if (events.some((e) => Math.abs(at - e.at) < 2500000)) continue
     events.push(
@@ -188,7 +207,7 @@ export function mixAccents(clip: Edit, track: Cue[]) {
   const list = wordSounds(clip, track).map((e) =>
     synth(e.at, e.kind ?? (e.tap ? 'tap' : 'air'), clip.wordLevel ?? wordLevelDefault),
   )
-  list.push(...hookAccents(clip))
+  list.push(...hookAccents(clip), ...joinAccents(clip))
   return list.sort((a, b) => a.offset - b.offset)
 }
 

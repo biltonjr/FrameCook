@@ -83,11 +83,24 @@
 .seg-controls button {
   padding: 4px;
 }
+.seg-join-row {
+  gap: 4px;
+  flex-wrap: wrap;
+}
 .seg-join {
   justify-content: flex-start;
-  padding: 3px 8px;
+  padding: 3px 6px;
   font-size: 11px;
   color: var(--mint);
+}
+.seg-select {
+  background: #15171c;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font-size: 11px;
+  padding: 3px 5px;
+  min-width: 0;
 }
 .seg-note {
   color: var(--dim);

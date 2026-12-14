@@ -9,15 +9,20 @@ import {
   clipCues,
   clipDuration,
   clipSegments,
+  joinEffectAt,
   moveSegment,
   outputToSource,
   removeSegment,
+  segmentJoins,
+  setSegmentJoin,
   sourceToOutput,
   splitSegment,
   tightenPauses,
   updateSegment,
   validSegments,
 } from '../src/segments.ts'
+import { joinSoundEvents, mixAccents } from '../src/sound.ts'
+import { edit } from '../src/server/store.ts'
 import { review } from '../src/review.ts'
 import { previews } from '../src/server/preview.ts'
 import { Store } from '../src/server/store.ts'
@@ -386,6 +391,112 @@ test('tightenPauses cuts dead air with breath padding without slicing active cue
     const auto = tightenPauses({ ...base, start: 0, end: 5e6 }, [], found)
     assert(auto.segments.length === 2, `expected 2 segments, got ${auto.segments.length}`)
     assert(auto.savedUs >= 1_000_000, `expected >= 1s saved, got ${auto.savedUs}`)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('segment join transitions and sounds align in preview math and FFmpeg export without duration drift', async () => {
+  const withJoins = setSegmentJoin(
+    {
+      ...base,
+      segments: [
+        { start: 0, end: 1e6 },
+        { start: 1e6, end: 2e6 },
+        { start: 2e6, end: 3e6 },
+      ],
+    },
+    0,
+    { joinTransition: 'flash', joinSound: 'whoosh' },
+  )!
+  const bothJoins = setSegmentJoin({ ...base, segments: withJoins }, 1, {
+    joinTransition: 'whip',
+    joinSound: 'hit',
+  })!
+  const clip: Edit = { ...base, start: 0, end: 3e6, segments: bothJoins, hook: '', style: 'off' }
+  assert.equal(edit.safeParse(clip).success, true)
+  assert.equal(
+    edit.safeParse({
+      ...clip,
+      segments: [{ start: 0, end: 1e6, joinTransition: 'spin' as never }],
+    }).success,
+    false,
+  )
+  assert.equal(segmentJoins(clip).length, 2)
+  assert.ok(joinEffectAt(clip, 1e6).flash > 0.85)
+  assert.equal(joinEffectAt(clip, 500000).flash, 0)
+  assert.ok(joinEffectAt(clip, 1950000).shiftPct < 0)
+  assert.ok(joinEffectAt(clip, 2050000).shiftPct > 0)
+  assert.ok(joinEffectAt(clip, 2e6).scale > 1.2)
+  const zoomClip: Edit = {
+    ...clip,
+    segments: [
+      { start: 0, end: 1e6, joinTransition: 'zoom' },
+      { start: 1e6, end: 2e6 },
+    ],
+  }
+  assert.ok(joinEffectAt(zoomClip, 1e6).scale > 1.17)
+  // Whoosh leads the cut by 140ms; hit lands right on the cut.
+  assert.deepEqual(joinSoundEvents(clip), [
+    { at: 860000, kind: 'whoosh' },
+    { at: 2000000, kind: 'hit' },
+  ])
+  assert.equal(mixAccents(clip, []).length, 2)
+
+  const dir = await mkdtemp(join(tmpdir(), 'fc-joinfx-'))
+  try {
+    const source = join(dir, 'source.mp4')
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=navy:s=320x180:r=30:d=1',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=darkred:s=320x180:r=30:d=1',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=darkgreen:s=320x180:r=30:d=1',
+      '-f',
+      'lavfi',
+      '-i',
+      'anullsrc=cl=stereo:r=48000:d=3',
+      '-filter_complex',
+      '[0:v][1:v][2:v]concat=n=3:v=1:a=0[v]',
+      '-map',
+      '[v]',
+      '-map',
+      '3:a',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      source,
+    ])
+    const outDir = join(dir, 'out')
+    await render(source, outDir, clip, [], () => {}, dir)
+    const mp4 = join(outDir, 'clip.mp4')
+    const info = await probe(mp4)
+    assert.ok(Math.abs(info.duration - 3e6) <= 100000)
+    // Flash peaks bright white right at 1.0s while 0.7s stays dark navy.
+    const before = sampleRgb(mp4, 0.7)
+    const peak = sampleRgb(mp4, 1.0)
+    assert.ok(before[0] < 40 && before[1] < 40, `expected dark frame at 0.7s, got ${before}`)
+    assert.ok(
+      peak[0] > 180 && peak[1] > 180 && peak[2] > 180,
+      `expected white flash peak at 1.0s, got ${peak}`,
+    )
+    // Also verify zoom transition renders cleanly with zero error.
+    const zoomDir = join(dir, 'zoom')
+    await render(source, zoomDir, zoomClip, [], () => {}, dir)
+    const zoomInfo = await probe(join(zoomDir, 'clip.mp4'))
+    assert.ok(Math.abs(zoomInfo.duration - 2e6) <= 100000)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

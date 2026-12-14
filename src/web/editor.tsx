@@ -5,6 +5,7 @@ import {
   clipCues,
   clipSegments,
   inClip,
+  joinEffectAt,
   outputToSource,
   renderSpans,
   sourceToOutput,
@@ -414,6 +415,7 @@ export function Editor({
   const frame = t('Encuadre', 'Framing')
   const insert = playback.inserts?.find((i) => at >= i.at && at < i.at + i.duration)
   const inside = inClip(clip, at)
+  const joinFx = !original && !composed && inside ? joinEffectAt(clip, outAt) : undefined
   const overlay = overlayStatus(clip)
   const opening = hookSpans(clip).find((s) => s.start <= outAt && s.end > outAt)
   const matches = p.cues
@@ -763,7 +765,15 @@ export function Editor({
               }
               style={original ? { aspectRatio: p.width + '/' + p.height } : undefined}
             >
-              <div className={'picture ' + view + '-view'} onClick={toggle}>
+              <div
+                className={'picture ' + view + '-view'}
+                style={
+                  joinFx && (joinFx.scale !== 1 || joinFx.shiftPct !== 0)
+                    ? { transform: `translateX(${joinFx.shiftPct}%) scale(${joinFx.scale})` }
+                    : undefined
+                }
+                onClick={toggle}
+              >
                 <video
                   ref={vid}
                   className="source-video"
@@ -812,6 +822,13 @@ export function Editor({
                 )}
                 {!original && !composed && inside && insert && (
                   <InsertPreview key={insert.at} item={insert} at={at} playing={playing} />
+                )}
+                {joinFx && joinFx.flash > 0.01 && (
+                  <div
+                    className="join-flash"
+                    aria-hidden="true"
+                    style={{ opacity: joinFx.flash }}
+                  />
                 )}
               </div>
               {failed && (

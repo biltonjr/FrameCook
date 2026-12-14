@@ -2,7 +2,14 @@ import { calloutSchema, maxCallouts } from '../callouts.ts'
 import { overlayRoles } from '../campaign.ts'
 import { layouts, platforms } from '../layout.ts'
 import { outcomeInput, type Outcome } from '../outcomes.ts'
-import { clipDuration, maxSegments, sourceToOutput, validSegments } from '../segments.ts'
+import {
+  clipDuration,
+  joinSounds,
+  joinTransitions,
+  maxSegments,
+  sourceToOutput,
+  validSegments,
+} from '../segments.ts'
 import { directionSchema } from '../direction.ts'
 import { inserts } from './cutaways.ts'
 import { visualFields } from '../looks.ts'
@@ -81,7 +88,16 @@ export const edit = z.object({
   start: us,
   end: us,
   segments: z
-    .array(z.object({ start: us, end: us }).strict())
+    .array(
+      z
+        .object({
+          start: us,
+          end: us,
+          joinTransition: z.enum(joinTransitions).optional(),
+          joinSound: z.enum(joinSounds).optional(),
+        })
+        .strict(),
+    )
     .min(1)
     .max(maxSegments)
     .optional(),

@@ -5,11 +5,16 @@ import {
   addSegment,
   clipBounds,
   clipSegments,
+  joinSounds,
+  joinTransitions,
   maxSegments,
   minSegment,
   moveSegment,
   removeSegment,
+  setSegmentJoin,
   splitSegment,
+  type JoinSound,
+  type JoinTransition,
   type PauseProposal,
   type Segment,
 } from '../segments.ts'
@@ -115,6 +120,20 @@ export function SegmentsPanel({
     seek(start)
   }
 
+  const transitionLabels: Record<JoinTransition, string> = {
+    none: t('Corte', 'Cut'),
+    flash: 'Flash',
+    zoom: 'Zoom',
+    whip: 'Whip',
+  }
+  const joinSoundLabels: Record<JoinSound, string> = {
+    off: t('Sin SFX', 'No SFX'),
+    whoosh: 'Whoosh',
+    hit: t('Golpe', 'Hit'),
+    air: t('Aire', 'Air'),
+    pop: 'Pop',
+    riser: 'Riser',
+  }
   return (
     <div className="segments-panel">
       <div className="row seg-actions">
@@ -266,10 +285,46 @@ export function SegmentsPanel({
                 </div>
               </div>
               {i < segs.length - 1 && (
-                <button className="seg-join" onClick={() => playJoin(i)}>
-                  <Play />
-                  {t('Probar unión', 'Play join')} {i + 1}→{i + 2} ({clock(s.outEnd, true)})
-                </button>
+                <div className="row seg-join-row">
+                  <button className="seg-join" onClick={() => playJoin(i)}>
+                    <Play />
+                    {t('Unión', 'Join')} {i + 1}→{i + 2} ({clock(s.outEnd, true)})
+                  </button>
+                  <select
+                    className="seg-select"
+                    aria-label={
+                      t('Transición unión', 'Join transition') + ' ' + (i + 1) + '→' + (i + 2)
+                    }
+                    value={s.joinTransition ?? 'none'}
+                    onChange={(e) =>
+                      commit(
+                        setSegmentJoin(clip, i, {
+                          joinTransition: e.target.value as JoinTransition,
+                        }),
+                      )
+                    }
+                  >
+                    {joinTransitions.map((kind) => (
+                      <option key={kind} value={kind}>
+                        {transitionLabels[kind]}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    className="seg-select"
+                    aria-label={t('Sonido unión', 'Join sound') + ' ' + (i + 1) + '→' + (i + 2)}
+                    value={s.joinSound ?? 'off'}
+                    onChange={(e) =>
+                      commit(setSegmentJoin(clip, i, { joinSound: e.target.value as JoinSound }))
+                    }
+                  >
+                    {joinSounds.map((kind) => (
+                      <option key={kind} value={kind}>
+                        {joinSoundLabels[kind]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               )}
             </div>
           ))}

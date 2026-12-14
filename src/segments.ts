@@ -3,9 +3,16 @@ import { trimInserts, type Cutaway } from './cutaways.ts'
 import type { Layout } from './layout.ts'
 import { layoutAt, splitXAt, type Edit } from './model.ts'
 
+export const joinTransitions = ['none', 'flash', 'zoom', 'whip'] as const
+export type JoinTransition = (typeof joinTransitions)[number]
+export const joinSounds = ['off', 'whoosh', 'hit', 'air', 'pop', 'riser'] as const
+export type JoinSound = (typeof joinSounds)[number]
+
 export interface Segment {
   start: number
   end: number
+  joinTransition?: JoinTransition
+  joinSound?: JoinSound
 }
 export interface PlacedSegment extends Segment {
   index: number
@@ -16,8 +23,20 @@ export interface PlacedSegment extends Segment {
 export const maxSegments = 12
 export const minSegment = 200000
 export const minClipDuration = 500000
+export const joinHalfUs = 110000
 
 type Timed = Pick<Edit, 'start' | 'end' | 'segments'>
+
+function keepJoin(s: Segment): Segment {
+  return {
+    start: s.start,
+    end: s.end,
+    ...(s.joinTransition && s.joinTransition !== 'none'
+      ? { joinTransition: s.joinTransition }
+      : {}),
+    ...(s.joinSound && s.joinSound !== 'off' ? { joinSound: s.joinSound } : {}),
+  }
+}
 
 export function clipSegments(clip: Timed): PlacedSegment[] {
   const raw = clip.segments?.length ? clip.segments : [{ start: clip.start, end: clip.end }]
@@ -25,8 +44,48 @@ export function clipSegments(clip: Timed): PlacedSegment[] {
   return raw.map((s, index) => {
     const outStart = out
     out += s.end - s.start
-    return { index, start: s.start, end: s.end, outStart, outEnd: out }
+    return { index, ...keepJoin(s), outStart, outEnd: out }
   })
+}
+
+export interface SegmentJoin {
+  index: number
+  at: number
+  transition: JoinTransition
+  sound: JoinSound
+}
+
+export function segmentJoins(clip: Timed): SegmentJoin[] {
+  const segs = clipSegments(clip)
+  const joins: SegmentJoin[] = []
+  for (let i = 0; i < segs.length - 1; i++) {
+    const transition = segs[i].joinTransition ?? 'none'
+    const sound = segs[i].joinSound ?? 'off'
+    if (transition !== 'none' || sound !== 'off') {
+      joins.push({ index: i, at: segs[i].outEnd, transition, sound })
+    }
+  }
+  return joins
+}
+
+export function joinEffectAt(clip: Timed, outUs: number) {
+  let flash = 0
+  let scale = 1
+  let shiftPct = 0
+  for (const j of segmentJoins(clip)) {
+    const dist = Math.abs(outUs - j.at)
+    if (dist >= joinHalfUs) continue
+    const p = 1 - dist / joinHalfUs
+    if (j.transition === 'flash') {
+      flash = Math.max(flash, 0.88 * p)
+    } else if (j.transition === 'zoom') {
+      scale = Math.max(scale, 1 + 0.18 * p * p)
+    } else if (j.transition === 'whip') {
+      scale = Math.max(scale, 1 + 0.24 * p)
+      shiftPct += outUs < j.at ? -10 * p * p : 10 * p * p
+    }
+  }
+  return { flash, scale, shiftPct }
 }
 
 export function clipDuration(clip: Timed) {
@@ -192,13 +251,18 @@ export function splitSegment(clip: Timed, at: number): Segment[] | undefined {
   const i = segs.findIndex((s) => at - s.start >= minSegment && s.end - at >= minSegment)
   if (i < 0) return
   const target = segs[i]
-  const raw = segs.map(({ start, end }) => ({ start, end }))
-  raw.splice(i, 1, { start: target.start, end: at }, { start: at, end: target.end })
+  const raw = segs.map(keepJoin)
+  raw.splice(
+    i,
+    1,
+    { start: target.start, end: at },
+    keepJoin({ ...target, start: at, end: target.end }),
+  )
   return raw
 }
 
 export function moveSegment(clip: Timed, index: number, delta: -1 | 1): Segment[] | undefined {
-  const raw = clipSegments(clip).map(({ start, end }) => ({ start, end }))
+  const raw = clipSegments(clip).map(keepJoin)
   const target = index + delta
   if (index < 0 || index >= raw.length || target < 0 || target >= raw.length) return
   ;[raw[index], raw[target]] = [raw[target], raw[index]]
@@ -206,7 +270,7 @@ export function moveSegment(clip: Timed, index: number, delta: -1 | 1): Segment[
 }
 
 export function removeSegment(clip: Timed, index: number, duration: number): Segment[] | undefined {
-  const raw = clipSegments(clip).map(({ start, end }) => ({ start, end }))
+  const raw = clipSegments(clip).map(keepJoin)
   if (raw.length <= 1 || index < 0 || index >= raw.length) return
   raw.splice(index, 1)
   return validSegments(raw, duration) ? raw : undefined
@@ -219,7 +283,7 @@ export function addSegment(
   duration: number,
   atIndex?: number,
 ): Segment[] | undefined {
-  const raw = clipSegments(clip).map(({ start: a, end: b }) => ({ start: a, end: b }))
+  const raw = clipSegments(clip).map(keepJoin)
   const pos = atIndex === undefined ? raw.length : Math.max(0, Math.min(raw.length, atIndex))
   raw.splice(pos, 0, { start: Math.round(start), end: Math.round(end) })
   return validSegments(raw, duration) ? raw : undefined
@@ -232,10 +296,21 @@ export function updateSegment(
   end: number,
   duration: number,
 ): Segment[] | undefined {
-  const raw = clipSegments(clip).map(({ start: a, end: b }) => ({ start: a, end: b }))
+  const raw = clipSegments(clip).map(keepJoin)
   if (index < 0 || index >= raw.length) return
-  raw[index] = { start: Math.round(start), end: Math.round(end) }
+  raw[index] = keepJoin({ ...raw[index], start: Math.round(start), end: Math.round(end) })
   return validSegments(raw, duration) ? raw : undefined
+}
+
+export function setSegmentJoin(
+  clip: Timed,
+  index: number,
+  patch: { joinTransition?: JoinTransition; joinSound?: JoinSound },
+): Segment[] | undefined {
+  const raw = clipSegments(clip).map(keepJoin)
+  if (index < 0 || index >= raw.length - 1) return
+  raw[index] = keepJoin({ ...raw[index], ...patch })
+  return raw
 }
 
 export interface PauseProposal {
