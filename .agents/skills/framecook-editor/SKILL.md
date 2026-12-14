@@ -12,6 +12,12 @@ Use the local service. Start with `npm run --silent fc -- status` for a read-onl
 3. For authorized edits, submit JSON to `npm run --silent fc -- edit ID -` on stdin. Include the current version and complete clips array, preserving unrelated edits. Each clip has title, start and end in integer source microseconds, x from 0 to 100 as horizontal crop percentage, position from 10 to 45 as the caption bottom inset, style gold, white, karaoke or off, and hook (use an empty string for none). Re-read on CONFLICT. Never silently replace newer work.
 4. When asked for an export, run `npm run --silent fc -- render ID VERSION INDEX` with a zero-based clip index. Check `npm run --silent fc -- jobs`. Check the first and last frames, answer, captions and source context before recommending approval. Publishing stays with the user.
 
+## Before saving a complex edit
+
+Run `npm run --silent fc -- capabilities` to check current options and local runtime flags. Identify the niche, the viewer's question and the visible or spoken payoff. Use [direction](../../../docs/editorial-direction.md) for the evidence and one check that could make you reject the edit. Keep steps in playback order even when footage moves.
+
+Use the [single-clip JSON example](../../../docs/cli.md#inspect-and-plan) to prepare a private draft. Run `npm run --silent fc -- review ID INDEX .framecook/draft.json` followed by `npm run --silent fc -- preview-frames ID INDEX .framecook/draft.json`. Read the warnings, open the relevant JPEGs and play the local URL. Revise the same file and check the affected interval again before a requested save. Neither command saves the edit.
+
 ## Interview review
 
 - Run `npm run --silent fc -- review ID INDEX` on every shortlist item. Compare the title and opening claim to the actual answer. Give the source times of the first useful line and the payoff. Read the two cues on both sides and check any split words, qualifications, negations or conditions against the audio. A cue gap alone cannot establish silence.

@@ -13,11 +13,12 @@ FrameCook `x` is a percentage of available horizontal travel (`(faceCenter - cro
 
 Inspect `speakerShots` as a motion-based suggestion. Choose `fill`, `fit` or `split` according to the brief and visible action. For gaming, streamer or reaction sources with a corner webcam, use `split` with an asymmetric `splitRatio` (`30–35` top facecam, `65–70` bottom gameplay) and set `camRect` (`{x, y, w, h}` normalized `0..1`) to isolate the webcam cleanly while framing gameplay with `splitX`. Review the outer source span before running analysis on discontinuous edits.
 
-## Visual pacing and stimulus budget
+## Pacing and competing effects
 
-- **Visual refresh every 2.5–4 s:** During static talking-head stretches, break visual monotony with *one* purposeful move—an angle or `fill ↔ fit` switch, a `zoomBeats` entry (`drift` for slow Ken Burns on >4 s stretches, `snap` for sharp turns/punchlines, `shake` only on physical/vocal impact, `smooth` for editorial emphasis—working in both `fill` and `fit`), a floating `card` B-roll insert, or a compact `callout`/`lower` tag.
-- **Two-layer ceiling (no over-editing):** Never crowd more than two foreground visual elements at once. Do not launch a `top` callout or floating `card` B-roll while the opening hook title is still on screen. Keep eyes, mouth, hands and required brand marks clear.
-- **Sound discipline:** Treat SFX as punctuation, not wallpaper. Use `hookSoundAt: "open"` for `0.0 s` impact on cold opens, `joinTransition` (`flash`/`zoom`/`whip`) + `joinSound` (`rewind`/`whoosh`/`glitch`/`boom`) on teaser-to-setup cuts, and `chime` or `tap` sparingly on key stats. Leave brief natural silence (~0.3 s) right before a punchline or laugh instead of filling every beat. Check channels and loudness after mixing.
+- During a static explanation, reassess the frame after roughly 2.5–4 seconds. Hold on a useful expression, gesture or diagram. Choose a camera move, insert or callout only when it clarifies the next beat. In `split`, timed zooms move the upper pane. Use a different shot to feature gameplay detail below.
+- For a silent reaction, record a `visual` step with source time and an observable description. Use `npm run --silent fc -- cutaway FILE` for authorized B-roll and check its returned duration before setting the offset. A full insert can hide the intended zoom.
+- Read `plan.warnings` in `review`. Inspect any third foreground layer and remove the weakest distraction. Check the title against a top callout or floating card. Keep eyes, hands, subtitles, scores and required brand marks clear.
+- Use a single sound to mark a turn if the original audio needs help. Check `joinSound` tails and listen for collisions with voice, laughter or the opening sound. Preserve a meaningful silence.
 
 ## Captions, overlays and renders
 

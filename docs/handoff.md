@@ -17,6 +17,8 @@ npm run --silent fc -- jobs
 3. Check `activeJobs`, project versions, pending decisions and warnings. The status list of pending decisions is capped at 50. Use `pendingTotal` and `batch ID` for detail. The package version does not identify the running Git commit. If unreachable, check for an existing service, port and library before following [local startup](../README.md#run-locally).
 4. Choose the next task from the user's request. Avoid repeating completed work described in historical reports. Preserve unrelated edits, the current queue and older drafts.
 
+For editorial tooling work, check the [Blocks 4–7 handoff](editorial-roadmap.md#progress-and-next-action) for the latest verified behavior and remaining pilots.
+
 ## Choose the right path
 
 **Producing clips.** Read the [editor guide](../.agents/skills/framecook-editor/SKILL.md). It links to the [scout](../.agents/skills/framecook-scout/SKILL.md), [storyteller](../.agents/skills/framecook-storyteller/SKILL.md), [hook](../.agents/skills/framecook-hook/SKILL.md), [director](../.agents/skills/framecook-director/SKILL.md) and [critic](../.agents/skills/framecook-critic/SKILL.md). These are local instructions. One agent can perform the passes in sequence.

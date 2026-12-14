@@ -4,6 +4,8 @@ Use these pairings as starting points for a cohesive series—never override exp
 
 ## Niche styling matrix
 
+In a split view, time a zoom to the upper subject's reaction. For a decisive move in the lower pane, check the HUD and switch to a gameplay shot if the action is too small. Check each choice with `preview-frames` and keep an uninterrupted shot when it reads more clearly.
+
 | Niche | Opening template + badge | Caption theme & font | Primary / keyword color | Camera & transition accents |
 | --- | --- | --- | --- | --- |
 | **Gaming & streamers** | `kinetic` or `impact` + state badge (`1 HP · 1v4`) | `highlight` or `punch` · `bold` / `modern` · window `1` | `#c1fa52` or `#ffd364` / `#ff4d4d` alert | `split` (`splitRatio: 32` + `camRect`), `snap`/`shake` zooms, `whip`/`flash` + `rewind`/`glitch`/`boom` |

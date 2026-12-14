@@ -1,11 +1,13 @@
 ---
 name: framecook-critic
-description: Review a completed FrameCook MP4 for accuracy, pacing, subtitle sync, branding and delivery defects. Use for quality control and comparisons across a batch.
+description: Review a FrameCook draft or completed MP4 for accuracy, pacing, subtitle sync, branding and delivery defects. Use for quality control and comparisons across a batch.
 ---
 
 # Inspect the result
 
-Identify the exact job, revision and clip index using `npm run --silent fc -- jobs` and `get ID VERSION`. Check the matching transcript. The default review command reads the latest version, which may differ.
+For a draft, run `npm run --silent fc -- preview-frames ID INDEX [PLAN]` with the [single-clip file](../../../docs/cli.md#inspect-and-plan) or omit it for the saved clip. Inspect `review.plan`, the sampled JPEGs and the MP4 URL. Revisit any omitted events in playback. Use `frames` for source context. On a reorder, report both source and output time. A clean warning list cannot establish readability or timing.
+
+For a completed export, identify the exact job, revision and clip index using `npm run --silent fc -- jobs` and `get ID VERSION`. Check the matching transcript. The default review command reads the latest version, which may differ.
 
 Run `npm run --silent fc -- audit JOB_ID` and `npm run --silent fc -- safe-sheet JOB_ID tiktok` (or `reels` / `shorts`) on the finished job. Inspect `review.jpg` and the safe-area sheet beside the export to verify faces, opening titles, captions, floating B-roll cards, lower-thirds and logos stay clear of platform UI overlays. Record loudness, true peak and any flagged intervals. Play rapid speech at normal speed, then slow down around questionable highlights. A clean audit cannot confirm sync or editorial accuracy.
 
