@@ -4,13 +4,13 @@ FrameCook turns local recordings into vertical clips. A person edits in a biling
 
 **Early preview · Linux · Single user**. React and Express share TypeScript editing logic. SQLite keeps revisions. FFmpeg renders 1080 × 1920 MP4s. The base editor runs locally without Python, a model account or a campaign integration. The publisher makes the final decision.
 
-| I want to… | Start here |
-| --- | --- |
-| Resume an existing session or switch agents | [Handoff and working agreements](docs/handoff.md) |
-| Edit in the browser, time captions or prepare audio blocks | [Studio guide](docs/editing.md) |
-| Check a brief, find clips, compare drafts and deliver files | [Campaign workflow](docs/campaigns.md) |
-| Automate a task safely | [CLI reference](docs/cli.md) · [Quote-based direction](docs/editorial-direction.md) |
-| Understand the code or choose the next task | [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) · [Contributor rules](AGENTS.md) |
+| I want to…                                                  | Start here                                                                                         |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Resume an existing session or switch agents                 | [Handoff and working agreements](docs/handoff.md)                                                  |
+| Edit in the browser, time captions or prepare audio blocks  | [Studio guide](docs/editing.md)                                                                    |
+| Check a brief, find clips, compare drafts and deliver files | [Campaign workflow](docs/campaigns.md)                                                             |
+| Automate a task safely                                      | [CLI reference](docs/cli.md) · [Quote-based direction](docs/editorial-direction.md)                |
+| Understand the code or choose the next task                 | [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) · [Contributor rules](AGENTS.md) |
 
 ## Run locally
 
@@ -47,16 +47,16 @@ An example request for an agent with access to this workspace follows.
 
 > Find a self-contained moment and a second one with a different payoff. Check the current campaign brief and the original footage. Save a separate draft, tell me which version to review and flag anything you could not verify.
 
-The [editor guide](.agents/skills/framecook-editor/SKILL.md) coordinates five specialist passes. An active agent session supplies editorial judgment. No background language model runs in Studio. Share only material authorized for your chosen tool. Campaign lookup, full transcription and publishing are separate workflows.
+The [editor guide](.agents/skills/framecook-editor/SKILL.md) coordinates six specialist passes (`scout`, `storyteller`, `hook`, `director`, `motion` and `critic`). An active agent session supplies editorial judgment. No background language model runs in Studio. Share only material authorized for your chosen tool. Campaign lookup, full transcription and publishing are separate workflows.
 
 ## Optional capabilities
 
-| Capability | Setup from the repository root |
-| --- | --- |
-| Scene, motion and audio scouting | Included with FFmpeg. Use `scout ID --multimodal`. |
-| Face framing, two-person shot suggestions and pauses | `bash vision/install.sh` |
-| Spanish timing checks against a transcript | `bash speech/install.sh` |
-| Animated opening graphics | Read the [Remotion setup and license notes](motion/README.md) before `npm run motion:setup`. Basic titles use ASS. |
+| Capability                                                   | Setup from the repository root                                                                                                                                              |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scene, motion and audio scouting                             | Included with FFmpeg. Use `scout ID --multimodal`.                                                                                                                          |
+| Face framing, two-person shot suggestions and pauses         | `bash vision/install.sh`                                                                                                                                                    |
+| Spanish timing checks against a transcript                   | `bash speech/install.sh`                                                                                                                                                    |
+| Animated opening titles and custom transparent motion layers | Read the [Remotion setup and license notes](motion/README.md) before `npm run motion:setup`. Basic titles use ASS; custom components render locally via `fc motion-render`. |
 
 Both Python installers use uv, Python 3.12, curl and checksum verification. Each accepts an optional local model file as its first argument. The tools share `.framecook-tools/`. See [third-party notices](THIRD_PARTY_NOTICES.md). Inspect `status` for capability hints and try a small example before a long job.
 
@@ -64,14 +64,14 @@ Both Python installers use uv, Python 3.12, curl and checksum verification. Each
 
 Keep this unauthenticated loopback service private. Back up the entire library with Studio stopped, preserving hard links if possible. Include the original recordings, assets and SQLite files. Browser-local named looks require separate care when clearing site data. See [recovery and cache behavior](docs/architecture.md#storage-and-recovery).
 
-| Environment variable | Purpose |
-| --- | --- |
-| `PORT` | Service and CLI port, default `3210`. |
-| `FRAMECOOK_HOME` | Library, default `.framecook` in the working directory. Use the same absolute location for the CLI and service. |
-| `FRAMECOOK_CPU=1` | Skip VA-API and encode with libx264. |
-| `FRAMECOOK_CHROME` | Explicit local Chromium executable for the optional renderer. |
-| `CHROME_PATH` | Executable for browser tests and fallback for the renderer. |
-| `PLAYWRIGHT_BROWSERS_PATH` | Alternate browser cache searched by the renderer. |
+| Environment variable       | Purpose                                                                                                         |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `PORT`                     | Service and CLI port, default `3210`.                                                                           |
+| `FRAMECOOK_HOME`           | Library, default `.framecook` in the working directory. Use the same absolute location for the CLI and service. |
+| `FRAMECOOK_CPU=1`          | Skip VA-API and encode with libx264.                                                                            |
+| `FRAMECOOK_CHROME`         | Explicit local Chromium executable for the optional renderer.                                                   |
+| `CHROME_PATH`              | Executable for browser tests and fallback for the renderer.                                                     |
+| `PLAYWRIGHT_BROWSERS_PATH` | Alternate browser cache searched by the renderer.                                                               |
 
 ## Development
 
