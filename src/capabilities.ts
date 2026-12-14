@@ -21,6 +21,7 @@ import {
 } from './layers.ts'
 import { layouts, platforms } from './layout.ts'
 import { visualFields } from './looks.ts'
+import { outcomeNiches, outcomePlatforms, outcomeTestedVariables } from './outcomes.ts'
 import {
   joinSounds,
   joinTransitions,
@@ -83,4 +84,11 @@ export const capabilities = {
     'preview ID INDEX [PLAN]',
     'preview-frames ID INDEX [PLAN]',
   ],
+  measurement: {
+    outcomes: 'outcomes ID [PLAN]',
+    insights: 'insights [--niche=N] [--platform=P] [--creator=C] [--campaign=K] [--variable=V]',
+    niches: outcomeNiches,
+    platforms: outcomePlatforms,
+    testedVariables: outcomeTestedVariables,
+  },
 }

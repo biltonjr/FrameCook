@@ -64,6 +64,16 @@ async function main() {
     data.append('audio', await openAsBlob(id), basename(id))
     return request('audio', 'POST', data)
   }
+  if (op === 'insights') {
+    const params = new URLSearchParams()
+    for (const token of process.argv.slice(3)) {
+      const m = /^--(creator|niche|platform|campaign|variable)=(.+)$/.exec(token)
+      if (!m) throw Error('INVALID_FILTER')
+      params.set(m[1], m[2])
+    }
+    const qs = params.toString()
+    return request('insights' + (qs ? '?' + qs : ''))
+  }
   if (op === 'profiles' || op === 'status') return request(op)
   if (op === 'projects' || op === 'jobs') return request(op)
   if (op === 'resume') return request('jobs/resume', 'POST', id ? { project: id } : {})
@@ -112,6 +122,7 @@ async function main() {
         'deliver ID',
         'deliver ID VERSION INDEX,INDEX',
         'outcomes ID [FILE_OR_STDIN_DASH]',
+        'insights [--niche=N] [--platform=P] [--creator=C] [--campaign=K] [--variable=V]',
         'proxy ID',
         'resume [ID]',
         'batch ID',

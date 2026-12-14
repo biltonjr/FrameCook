@@ -132,6 +132,17 @@ test('record manual per-version outcomes separating MCP approval from platform a
     const del = await fetch(base + 'projects/out-proj/outcomes/' + first.id, { method: 'DELETE' })
     assert.equal(del.status, 200)
     assert.equal((await (await fetch(base + 'projects/out-proj/outcomes')).json()).items.length, 2)
+
+    // Cross-project insights API supports filters and rejects invalid enum queries.
+    const insAll = await (await fetch(base + 'insights')).json()
+    assert.equal(insAll.overall.totalOutcomes, 2)
+    assert.equal(insAll.overall.sparse, true)
+    assert.equal(insAll.overall.audience.medians.retentionPct, null)
+    const insFiltered = await (await fetch(base + 'insights?platform=shorts')).json()
+    assert.equal(insFiltered.overall.totalOutcomes, 1)
+    assert.equal(insFiltered.byPlatform[0].key, 'shorts')
+    const insBad = await fetch(base + 'insights?niche=invalid_niche')
+    assert.equal(insBad.status, 400)
   } finally {
     server.close()
     store.db.close()

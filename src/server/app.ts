@@ -29,7 +29,13 @@ import { serviceStatus } from './status.ts'
 import { render, probe, waveform, detectEmbeddedText, detectSilences } from './media.ts'
 import { clipSegments, tightenPauses } from '../segments.ts'
 import { buildHookVariants, hookLabRequest } from '../hooklab.ts'
-import { summarizeOutcomes } from '../outcomes.ts'
+import {
+  outcomeNiches,
+  outcomePlatforms,
+  outcomeTestedVariables,
+  summarizeOutcomes,
+} from '../outcomes.ts'
+import { libraryInsights } from './insights.ts'
 import { parseCaptions } from '../captions.ts'
 import type { Job } from '../model.ts'
 
@@ -489,6 +495,31 @@ export function application(home: string, port: number) {
         if (!c || seen.has(c.name)) return []
         seen.add(c.name)
         return [c]
+      }),
+    )
+  })
+  app.get('/api/insights', (req, res) => {
+    const q = z
+      .object({
+        creator: z.string().trim().min(1).max(80).optional(),
+        niche: z.enum(outcomeNiches).optional(),
+        platform: z.enum(outcomePlatforms).optional(),
+        campaign: z.string().trim().min(1).max(120).optional(),
+        variable: z.enum(outcomeTestedVariables).optional(),
+      })
+      .strict()
+      .parse(
+        Object.fromEntries(
+          Object.entries(req.query).filter(([, v]) => typeof v === 'string' && v.trim() !== ''),
+        ),
+      )
+    res.json(
+      libraryInsights(store, {
+        ...(q.creator ? { creator: q.creator } : {}),
+        ...(q.niche ? { niche: q.niche } : {}),
+        ...(q.platform ? { platform: q.platform } : {}),
+        ...(q.campaign ? { campaign: q.campaign } : {}),
+        ...(q.variable ? { testedVariable: q.variable } : {}),
       }),
     )
   })
