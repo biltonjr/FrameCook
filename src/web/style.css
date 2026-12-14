@@ -515,28 +515,32 @@ button.chosen {
   color: var(--gold);
   font-size: 12px;
 }
-.picture .bg-blur {
+.picture {
+  cursor: pointer;
+}
+.picture .source-video,
+.picture .hold,
+.picture canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  filter: blur(20px) brightness(0.74) saturate(0.84);
-  transform: scale(1.12);
-  z-index: 0;
 }
-.picture video:not(.bg-blur):not(.split-bottom) {
-  position: relative;
+.picture .source-video,
+.picture .hold {
   z-index: 1;
 }
-.picture.split-view {
-  display: grid;
-  grid-template-rows: 1fr 1fr;
+.picture .bg-blur {
+  filter: blur(5.9cqw) brightness(0.71) contrast(1.41) saturate(0.84);
+  transform: scale(1.12);
 }
-.picture.split-view video {
-  height: 100%;
-  width: 100%;
-  object-fit: cover;
+.picture.split-view .source-video,
+.picture.split-view .hold,
+.picture .split-bottom {
+  height: 50%;
+}
+.picture .split-bottom {
+  top: 50%;
 }
 .safe-guide {
   position: absolute;
@@ -994,11 +998,6 @@ progress {
 .looks {
   display: grid;
   grid-template-columns: 1fr 1fr;
-}
-.hold {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
 }
 .hint {
   font:

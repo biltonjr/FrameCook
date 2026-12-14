@@ -32,6 +32,8 @@ Use integer microseconds throughout edit JSON. Check units at command boundaries
 
 A segmented clip stores disjoint source ranges in playback order. Outer bounds may contain discarded footage. Use `clipDuration`, `clipCues`, `sourceToOutput`, `outputToSource` and `overlapUs` from [segments.ts](../src/segments.ts). A removed word cannot satisfy a direction step. Compare shared retained footage across drafts. Global overlap, identical claims and repeated wording are separate editorial questions.
 
+The [live picture](../src/web/picture.tsx) uses the same render spans as FFmpeg for shot changes, framing and zoom. Studio draws the blurred background or second split-screen pane from the displayed video frame, including after a seek. The browser approximates the blur with a CSS filter.
+
 Some tools analyze the outer span. In particular, `analyze` and `align` are limited to 120 seconds between the earliest start and latest end. For widely separated shots, analyze shorter contiguous selections. Use the segment editor to move a teaser inside an assembled clip. `lead` plans from continuous source bounds.
 
 ## Storage and recovery

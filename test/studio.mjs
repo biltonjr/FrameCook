@@ -342,6 +342,13 @@ try {
   await inserts.locator('input[type=file]').setInputFiles(file)
   await inserts.locator('.insert-add').click()
   await page.locator('.insert-preview').waitFor()
+  assert.ok(
+    await page.locator('.insert-preview').evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      const picture = el.parentElement.getBoundingClientRect()
+      return rect.top === picture.top && rect.height === picture.height
+    }),
+  )
   assert.ok(await inserts.evaluate((el) => el.scrollWidth <= el.clientWidth))
   await inserts.getByRole('button', { name: 'Remove insert' }).click()
   assert.equal(await page.locator('.insert-preview').count(), 0)
@@ -527,9 +534,17 @@ try {
   await overlayPage.waitForFunction(() => document.querySelector('.save').disabled)
   // Layout framing modes (Fit + blur, Split) and platform safe-area guides on desktop + mobile.
   await overlayPage.locator('.layout-choices').getByRole('button', { name: 'Fit + blur' }).click()
-  await overlayPage.locator('.picture.fit-view .bg-blur').waitFor()
+  await overlayPage.locator('.picture.fit-view canvas.bg-blur').waitFor()
+  assert.equal(await overlayPage.locator('.picture video').count(), 1)
   await overlayPage.locator('.layout-choices').getByRole('button', { name: 'Split' }).click()
-  await overlayPage.locator('.picture.split-view .split-bottom').waitFor()
+  await overlayPage.locator('.picture.split-view canvas.split-bottom').waitFor()
+  assert.ok(
+    await overlayPage.locator('.picture.split-view').evaluate((el) => {
+      const top = el.querySelector('.source-video').getBoundingClientRect()
+      const bottom = el.querySelector('.split-bottom').getBoundingClientRect()
+      return top.bottom === bottom.top && top.height === bottom.height
+    }),
+  )
   await overlayPage.locator('.safe-choices').getByRole('button', { name: 'TikTok' }).click()
   await overlayPage.locator('.safe-guide').waitFor()
   assert.equal(

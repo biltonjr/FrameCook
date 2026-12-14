@@ -1,7 +1,14 @@
 import { SegmentsPanel } from './segments.tsx'
 import { CalloutPreview, CalloutsPanel } from './callouts.tsx'
 import { captionThemes, type CaptionTheme } from '../callouts.ts'
-import { clipCues, clipSegments, inClip, outputToSource, sourceToOutput } from '../segments.ts'
+import {
+  clipCues,
+  clipSegments,
+  inClip,
+  outputToSource,
+  renderSpans,
+  sourceToOutput,
+} from '../segments.ts'
 import { Inserts, InsertPreview } from './cutaways.tsx'
 import { Emphasis } from './emphasis.tsx'
 import { wordEffect, wordScale } from '../emphasis.ts'
@@ -13,7 +20,7 @@ import { MusicPanel } from './music.tsx'
 import { useHookAudio } from './sound.ts'
 import { SpokenOpening } from './lead.tsx'
 import { ZoomControls } from './zoom.tsx'
-import { zoomAt } from '../zoom.ts'
+import { pictureFrame, SecondView } from './picture.tsx'
 import { Opening } from './opening.tsx'
 import { hookSpans, hookFrame, hookDefault } from '../hooks.ts'
 import { ShotReview } from './assistant.tsx'
@@ -128,7 +135,7 @@ export function Editor({
   }
   const videoSrc = '/api/projects/' + p.id + (proxy.active ? '/proxy/video' : '/video')
   const vid = useRef<HTMLVideoElement>(null)
-  const auxVid = useRef<HTMLVideoElement>(null)
+  const holdVid = useRef<HTMLVideoElement>(null)
   const { edit: playback, marks } = useMemo(() => direct(clip, p.cues), [clip, p.cues])
   const enableAudio = useHookAudio(vid, playback, p.cues, muted || original)
   const stopAt = useRef<number | undefined>(undefined)
@@ -150,7 +157,6 @@ export function Editor({
     const hit = segs.findIndex((s) => us >= s.start && us < s.end)
     if (hit >= 0) segIdx.current = hit
     if (vid.current) vid.current.currentTime = us / SECOND
-    if (auxVid.current) auxVid.current.currentTime = us / SECOND
     setAt(us)
   }
   function seekOutput(outUs: number) {
@@ -275,7 +281,6 @@ export function Editor({
           if (next && (stopOut.current === undefined || next.outStart < stopOut.current)) {
             segIdx.current = next.index
             if (video) video.currentTime = next.start / SECOND
-            if (auxVid.current) auxVid.current.currentTime = next.start / SECOND
             setAt(next.start)
             frame = requestAnimationFrame(tick)
             return
@@ -355,25 +360,15 @@ export function Editor({
   const [preset, setPreset] = useState(() => localStorage.getItem('caption-look'))
   const layout = layoutAt(clip, at)
   const currentSplitX = splitXAt(clip, at)
-  const hasFit =
-    !original && (layout === 'fit' || (clip.shots?.some((s) => s.layout === 'fit') ?? false))
-  const hasSplit =
-    !original && (layout === 'split' || (clip.shots?.some((s) => s.layout === 'split') ?? false))
+  const spans = useMemo(() => renderSpans(playback), [playback])
+  const holdOut = clip.holdAt === undefined ? undefined : sourceToOutput(clip, clip.holdAt)
+  const freezeAt = holdOut === undefined ? undefined : outputToSource(clip, holdOut - 1000)?.source
+  const holding = !original && holdOut !== undefined && outAt >= holdOut
+  const picture = pictureFrame(p, playback, spans, holding ? freezeAt! : at)
+  const view = original ? 'fill' : picture.layout
+  const videoStyle = original ? undefined : picture.style
   const safe = clip.safePlatform ? safeZone(clip.safePlatform) : undefined
   const safeWarnings = safeAreaWarnings(clip)
-  useEffect(() => {
-    const a = auxVid.current,
-      v = vid.current
-    if (!a || !v || original || (!hasFit && !hasSplit)) return
-    if (Math.abs(a.currentTime - v.currentTime) > 0.05) a.currentTime = v.currentTime
-    if (playing && a.paused) void a.play().catch(() => {})
-    if (!playing && !a.paused) a.pause()
-  }, [playing, at, original, layout, hasFit, hasSplit])
-  const videoStyle = {
-    objectPosition: (original || layout === 'fit' ? 50 : pan) + '% center',
-    objectFit: (!original && layout === 'fit' ? 'contain' : 'cover') as 'contain' | 'cover',
-    transform: original || layout !== 'fill' ? 'none' : 'scale(' + zoomAt(playback, at) / 100 + ')',
-  }
   const title = t('Transcripción', 'Transcript')
   const range = t('Corte', 'Trim')
   const frame = t('Encuadre', 'Framing')
@@ -704,65 +699,39 @@ export function Editor({
               className={'preview ' + (original ? 'original' : clip.captionBand ? 'band' : '')}
               style={original ? { aspectRatio: p.width + '/' + p.height } : undefined}
             >
-              <div
-                className={
-                  'picture' +
-                  (!original && layout === 'fit'
-                    ? ' fit-view'
-                    : !original && layout === 'split'
-                      ? ' split-view'
-                      : '')
-                }
-              >
+              <div className={'picture ' + view + '-view'} onClick={toggle}>
                 <video
                   ref={vid}
+                  className="source-video"
                   src={videoSrc}
                   playsInline
                   muted={muted}
-                  onClick={toggle}
                   onError={() => fail(true)}
                   onLoadedMetadata={() => seek(inClip(clip, at) ? at : segs[0].start)}
                   onPlay={() => play(true)}
                   onPause={() => play(false)}
                   style={videoStyle}
                 />
-                {hasFit && (
+                {freezeAt !== undefined && (
                   <video
-                    ref={layout === 'fit' || !hasSplit ? auxVid : undefined}
-                    className="bg-blur"
-                    src={videoSrc}
-                    playsInline
-                    muted
-                    aria-hidden="true"
-                    style={layout === 'fit' ? undefined : { visibility: 'hidden' }}
-                  />
-                )}
-                {hasSplit && (
-                  <video
-                    ref={layout === 'split' ? auxVid : undefined}
-                    className="split-bottom"
-                    src={videoSrc}
-                    playsInline
-                    muted
-                    aria-hidden="true"
-                    style={{
-                      objectPosition: currentSplitX + '% center',
-                      ...(layout === 'split' ? {} : { display: 'none' }),
-                    }}
-                  />
-                )}
-                {clip.holdAt !== undefined && (
-                  <video
+                    ref={holdVid}
                     className="hold"
                     muted
                     playsInline
                     preload="auto"
-                    src={videoSrc + '#t=' + (clip.holdAt - 1000) / SECOND}
+                    src={videoSrc + '#t=' + freezeAt / SECOND}
                     style={{
                       ...videoStyle,
-                      visibility:
-                        !original && at >= clip.holdAt && at <= clip.end ? 'visible' : 'hidden',
+                      visibility: holding ? 'visible' : 'hidden',
                     }}
+                  />
+                )}
+                {view !== 'fill' && (
+                  <SecondView
+                    video={holding ? holdVid : vid}
+                    layout={view}
+                    splitX={picture.splitX}
+                    band={clip.captionBand}
                   />
                 )}
                 {!original && inside && insert && (
