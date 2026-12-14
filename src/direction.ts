@@ -3,7 +3,8 @@ import { highlights, within, type Cue } from './captions.ts'
 import { maxInserts, insertLimit } from './cutaways.ts'
 import type { Edit, Project } from './model.ts'
 import { maxBeats } from './zoom.ts'
-import { sfxKinds, soundAt, type SfxKind } from './sound.ts'
+import { clipDuration, clipSegments, segmentAtSource, sourceToOutput } from './segments.ts'
+import { sfxKinds, soundAt, soundLeadUs, soundDurationUs, type SfxKind } from './sound.ts'
 
 const index = z.number().int().nonnegative()
 const note = z.string().trim().min(1).max(360)
@@ -103,6 +104,29 @@ function anchor(clip: Edit, cues: Cue[], step: Step): Mark {
     if (last) result.until = clip.start + last.end
     offset += count
   }
+  // A source envelope can contain holes. Every quoted word must survive in playback order.
+  if (clip.segments?.length && result.from !== undefined && result.until !== undefined) {
+    const retained = clipSegments(clip)
+    let lastOut = -1
+    let index = 0
+    for (let i = step.cue; index < from + words.length && i < cues.length; i++) {
+      const c = cues[i]
+      for (const word of highlights(c, 1)) {
+        const pos = index++
+        if (pos < from || pos >= from + words.length) continue
+        const seg = segmentAtSource(clip, word.start)
+        if (!seg) return { step, issue: 'OUTSIDE_CUT' }
+        const out = seg.outStart + word.start - seg.start
+        if (out < lastOut) return { step, issue: 'OUTSIDE_CUT' }
+        // Adjacent segments are legal when they preserve the original word.
+        let until = seg.end
+        for (let j = seg.index + 1; until < word.end && retained[j]?.start === until; j++)
+          until = retained[j].end
+        if (until < word.end) return { step, issue: 'OUTSIDE_CUT' }
+        lastOut = out + word.end - word.start
+      }
+    }
+  }
   return result.from !== undefined && result.at !== undefined && result.until !== undefined
     ? result
     : missing
@@ -120,21 +144,24 @@ export function direct(clip: Edit, cues: Cue[]): { edit: Playback; marks: Mark[]
     const mark = anchor(clip, cues, step)
     const at = mark.at
     if (at === undefined || step.disabled) return mark
-    if (at <= previous) return { ...mark, issue: 'UNORDERED_STEPS' as const }
-    previous = at
+    const segment = segmentAtSource(clip, at)
+    const out = sourceToOutput(clip, at)
+    if (!segment || out === undefined) return { step, issue: 'OUTSIDE_CUT' as const }
+    if (out <= previous) return { ...mark, issue: 'UNORDERED_STEPS' as const }
+    previous = out
     const conflict: Mark = { ...mark, issue: 'EFFECT_CONFLICT' }
     if (step.emphasis && clip.style !== 'karaoke') return conflict
     const start = at - 420000
     const end = Math.min(
       at + 1220000,
-      clip.holdAt ?? clip.end,
-      clip.end,
+      clip.holdAt !== undefined && clip.holdAt >= segment.start ? clip.holdAt : segment.end,
+      segment.end,
       clip.shots?.find((s) => !s.smooth && s.at > start)?.at ?? clip.end,
     )
     if (
       step.zoom &&
       (step.insert ||
-        start < clip.start ||
+        start < segment.start ||
         end - start < 1260000 ||
         beats.length >= maxBeats ||
         (clip.zoom ?? 100) + step.zoom > 130 ||
@@ -144,20 +171,20 @@ export function direct(clip: Edit, cues: Cue[]): { edit: Playback; marks: Mark[]
     if (
       step.insert &&
       (inserts.length >= maxInserts ||
-        at + step.insert.duration > clip.end ||
+        at + step.insert.duration > segment.end ||
         [...beats, ...inserts].some(
           (b) => b.at < at + step.insert!.duration && b.at + b.duration > at,
         ))
     )
       return conflict
     if (step.sound) {
-      const onset = at - clip.start - (step.sound === 'air' ? 100000 : 0)
+      const onset = out - soundLeadUs(step.sound)
       if (
         onset < 0 ||
-        onset + (step.sound === 'air' ? 200000 : 120000) > clip.end - clip.start ||
+        onset + soundDurationUs(step.sound) > clipDuration(clip) ||
         (hook !== undefined && Math.abs(onset - hook) < 900000) ||
         pins.filter((p) => p.sound).length >= 12 ||
-        pins.some((p) => p.sound && Math.abs(at - p.at) < 1500000)
+        pins.some((p) => p.sound && Math.abs(out - sourceToOutput(clip, p.at)!) < 1500000)
       )
         return conflict
     }

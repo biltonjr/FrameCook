@@ -41,3 +41,5 @@ For a source with a first cue reading “How do we earn trust?” and a second r
 - `emphasis` requires karaoke. `zoom` adds 1–15 percentage points, starting 420 ms before the focus. Leave 840 ms after the focus before a cut. `sound` accepts `tap` or `air`. Leave room around the hook sound and other effects. Use `wordLevel` to control gain.
 - An optional `insert` gives a verified local B-roll `asset` hash, `offset` and `duration` from 300000 to 8000000. Its first frame appears on the focus. Use only authorized media and verify the available length. Keep inserts clear of zooms.
 - Studio resolves the plan again after transcript or trim changes. Review unresolved quotations and conflicting effects. Mute an affected step or fix the edit before export. A reordered spoken opening keeps the resolved camera and inserts but requires fresh quote direction for its new transcript.
+
+For a segmented cut, keep cue numbers and focus timestamps in source time. List the steps in playback order. Removing any part of a quoted word invalidates that citation. Recheck short effects at joins and replace or mute stale steps before exporting.

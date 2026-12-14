@@ -114,3 +114,34 @@ test('refuse invented, ambiguous and stale quotes and preserve the source review
     await rm(home, { recursive: true, force: true })
   }
 })
+
+test('resolve retained words and check step order on the output timeline', () => {
+  const make = (segments: NonNullable<Edit['segments']>, order = steps) =>
+    direct({ ...clip, segments, direction: { ...clip.direction!, steps: order } }, p.cues)
+  const early = { start: 1e6, end: 2e6 },
+    late = { start: 4e6, end: 8e6 }
+  const gap = make([early, late])
+  assert.equal(gap.marks[1].issue, 'OUTSIDE_CUT')
+  assert.deepEqual(gap.edit.pins, [])
+  assert.equal(
+    make([early, { start: 3e6, end: 4e6 }, { start: 5e6, end: 8e6 }]).marks[1].issue,
+    'OUTSIDE_CUT',
+  )
+  assert.equal(make([late, early], [steps[0], steps[2]]).marks[1].issue, 'UNORDERED_STEPS')
+  const reordered = make(
+    [late, early],
+    [
+      { ...steps[2], role: 'setup' },
+      { ...steps[0], role: 'payoff' },
+    ],
+  )
+  assert.ok(reordered.marks.every((m) => !m.issue))
+  assert.equal(reordered.marks[1].at, 1e6)
+  assert.equal(
+    make([
+      { start: 1e6, end: 1.2e6 },
+      { start: 1.4e6, end: 8e6 },
+    ]).marks[0].issue,
+    'OUTSIDE_CUT',
+  )
+})
