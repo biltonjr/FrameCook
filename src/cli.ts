@@ -1,3 +1,6 @@
+import { z } from 'zod'
+import { edit, patch, validate } from './server/store.ts'
+import { capabilities } from './capabilities.ts'
 import { audit } from './audit.ts'
 import { sampleClipFrames, safeReviewSheet } from './server/frames.ts'
 import type { Job } from './model.ts'
@@ -27,7 +30,26 @@ async function request(path: string, method = 'GET', data?: unknown) {
   if (!res.ok) throw Error(result.error || 'HTTP ' + res.status)
   return result
 }
+const draftSchema = z
+  .object({ version: patch.shape.version, clip: edit.strict(), cues: patch.shape.cues })
+  .strict()
+
 async function main() {
+  if (op === 'capabilities') {
+    try {
+      const status = await request('status')
+      return { ...capabilities, runtime: status.capabilities }
+    } catch (e) {
+      if (e instanceof TypeError && (e.cause as NodeJS.ErrnoException)?.code === 'ECONNREFUSED')
+        return { ...capabilities, runtime: null }
+      throw e
+    }
+  }
+  if (op === 'cutaway' && id) {
+    const data = new FormData()
+    data.append('media', await openAsBlob(id), basename(id))
+    return request('cutaways', 'POST', data)
+  }
   if (op === 'music') {
     if (!id) return request('music')
     const data = new FormData()
@@ -47,6 +69,8 @@ async function main() {
   if (!id)
     return {
       commands: [
+        'capabilities',
+        'cutaway FILE',
         'projects',
         'import FILE',
         'music [FILE [neutral|calm|focus|energy]]',
@@ -62,7 +86,8 @@ async function main() {
         'produce ID FILE_OR_STDIN_DASH',
         'analyze ID INDEX',
         'align ID INDEX',
-        'review ID INDEX',
+        'review ID INDEX [PLAN]',
+        'preview ID INDEX [PLAN]',
         'frames ID INDEX [COUNT]',
         'tighten ID INDEX [MIN_PAUSE_MS]',
         'hook-lab ID FILE_OR_STDIN_DASH',
@@ -136,7 +161,28 @@ async function main() {
     )
   const p: Project = await request(path)
   if (op === 'align') return alignClip(p, Number(arg))
-  if (op === 'review') return review(p, Number(arg))
+  if (op === 'preview' || op === 'review') {
+    const index = Number(arg)
+    if (!p.clips[index]) throw Error('INVALID_CLIP')
+    if (extra) {
+      const draft = draftSchema.parse(
+        JSON.parse(extra === '-' ? await text(stdin) : await readFile(extra, 'utf8')),
+      )
+      if (draft.version !== p.version) throw Error('CONFLICT')
+      p.clips[index] = draft.clip
+      p.cues = draft.cues ?? p.cues
+      validate(p)
+    }
+    const report = review(p, index)
+    if (op === 'review') return report
+    const { url } = await request(path + '/preview', 'POST', {
+      version: p.version,
+      index,
+      clip: p.clips[index],
+      cues: p.cues,
+    })
+    return { url: new URL(url, base).href, review: report }
+  }
   if (op === 'frames')
     return sampleClipFrames(p, Number(arg), { count: extra ? Number(extra) : undefined })
   if (op === 'tighten')

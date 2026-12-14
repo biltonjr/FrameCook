@@ -1,0 +1,95 @@
+import { randomUUID } from 'node:crypto'
+import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { promisify } from 'node:util'
+import { application } from '../src/server/app.ts'
+
+const run = promisify(execFile)
+
+test('agents can inspect and revise an unsaved reorder without creating a revision or job', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'fc-cli-'))
+  const { app, store } = application(root, 0)
+  const server = app.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  try {
+    const addr = server.address()
+    assert(addr && typeof addr === 'object')
+    const env = {
+      ...process.env,
+      PORT: String(addr.port),
+      FRAMECOOK_HOME: root,
+      FRAMECOOK_CPU: '1',
+    }
+    async function fc(...args: string[]) {
+      const { stdout } = await run(process.execPath, ['--import', 'tsx', 'src/cli.ts', ...args], {
+        env,
+      })
+      return JSON.parse(stdout)
+    }
+    const caps = await fc('capabilities')
+    assert.equal(typeof caps.runtime.motion, 'boolean')
+    assert.ok(caps.cuts.joinSounds.includes('chime'))
+    const id = randomUUID()
+    const source = join(root, id + '.video')
+    await run('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=red:s=320x180:r=30:d=3,drawbox=c=blue:t=fill:enable=gte(t\\,1.5)',
+      '-c:v',
+      'libx264',
+      '-f',
+      'mp4',
+      source,
+    ])
+    const p = store.create({
+      id,
+      version: 1,
+      name: 'Demo',
+      duration: 3e6,
+      width: 320,
+      height: 180,
+      cues: [],
+      clips: [{ title: 'Demo', hook: '', start: 0, end: 3e6, style: 'off', position: 16, x: 50 }],
+    })
+    const { asset } = await fc('cutaway', source)
+    const file = join(root, 'draft.json')
+    const clip = {
+      ...p.clips[0],
+      start: 0,
+      end: 2500000,
+      segments: [
+        { start: 1500000, end: 2500000 },
+        { start: 0, end: 1000000 },
+      ],
+      hook: 'Test',
+      inserts: [{ asset, at: 1700000, duration: 600000, mode: 'card', offset: 0 }],
+    }
+    const draft = { version: p.version, clip }
+    await writeFile(file, JSON.stringify(draft))
+    const report = await fc('review', p.id, '0', file)
+    assert.equal(report.duration, 2000000)
+    clip.hook = ''
+    await writeFile(file, JSON.stringify(draft))
+    const preview = await fc('preview', p.id, '0', file)
+    assert.equal(preview.review.hook, '')
+    const result = await fetch(preview.url)
+    assert.equal(result.status, 200)
+    assert.ok((await result.arrayBuffer()).byteLength)
+    assert.deepEqual(store.read(p.id), p)
+    assert.deepEqual(store.jobs(), [])
+    await writeFile(file, JSON.stringify({ ...draft, version: p.version + 1 }))
+    await assert.rejects(fc('preview', p.id, '0', file), /CONFLICT/)
+  } finally {
+    server.close()
+    store.db.close()
+    await rm(root, { recursive: true, force: true })
+  }
+})

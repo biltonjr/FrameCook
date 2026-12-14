@@ -14,6 +14,7 @@ These commands leave project revisions unchanged. Media inspection can use CPU a
 
 | Command | Result |
 | --- | --- |
+| `capabilities` | Supported options and limits in this checkout. The runtime lists local motion, speech and vision readiness, or null when Studio is offline. |
 | `status` | Capabilities, active jobs, recent renders, project counts and pending decisions. Contains names, excludes transcript text. |
 | `projects` | Local project list and current revisions. |
 | `jobs` | Queue and render history with IDs, status and available metrics. |
@@ -22,17 +23,27 @@ These commands leave project revisions unchanged. Media inspection can use CPU a
 | `context ID [FIRST_CUE [COUNT]]` | Rows of absolute cue index, start, end and text. With a start only, reads up to 200 cues. With neither argument, reads the entire track. |
 | `scout ID [LIMIT [FOCUS]] [--multimodal]` | Up to 20 proposals, default 8. Omit the topic for uncaptioned action. Use `scout ID 8 "objection"` for a text query. |
 | `brief ID INDEX` | Edit and nearby transcript context for direction. This reads the project snapshot. Look up external rules separately. |
-| `review ID INDEX` | Latest cut, editorial marks, timing, overlaps, campaign checks, post checks and platform drafts. |
+| `preview ID INDEX [PLAN]` | Compose the saved cut or a temporary draft. Returns a local MP4 URL and the review. Creates no revision or export job. |
+| `review ID INDEX [PLAN]` | Saved or temporary cut, editorial marks, timing, overlaps, campaign checks, post checks and platform drafts. |
 | `analyze ID INDEX` | Optional Python shot, face and pause analysis. Outer source span must be 0.5–120 s. |
 | `align ID INDEX` | Optional local Spanish word alignment. Outer source span up to 120 s. Check null acoustic matches. |
 | `frames ID INDEX [COUNT]` | Write source samples and a contact sheet under `cache/frames`. Default 6 frames, clamped to 2–12. |
 | `tighten ID INDEX [MIN_PAUSE_MS]` | Proposed cuts only. Threshold 300–5000 ms, default 650. Each source segment can span up to 300 s. |
 | `post ID INDEX [tiktok\|reels\|shorts]` | Base and tailored copy or one platform's draft and warnings. |
 
+For a temporary review or preview, pass a JSON object with the current `version`, one complete `clip` from `get` with your proposed edits, and optionally the complete `cues` array. Use the same file for both commands. A stale version fails with `CONFLICT`. Preview can reuse a matching export. Its cache is temporary.
+
+```sh
+npm run --silent fc -- get "$ID" | node -e 'const p=JSON.parse(require("fs").readFileSync(0,"utf8")); console.log(JSON.stringify({version:p.version,clip:p.clips[0]}))' > .framecook/draft.json
+npm run --silent fc -- review "$ID" 0 .framecook/draft.json
+npm run --silent fc -- preview "$ID" 0 .framecook/draft.json
+```
+
 ## Import, edit and generate
 
 | Command | Effect |
 | --- | --- |
+| `cutaway FILE` | Import authorized B-roll (image or video up to 100 MiB). Store a silent copy locally and return its asset hash and duration in microseconds. |
 | `import FILE` | Copy one local source into a new project. |
 | `captions ID FILE [OFFSET_SECONDS]` | Replace the transcript. Positive seconds move subtitles later. |
 | `audio ID` | Write private MP3 blocks and a manifest in a new directory. |

@@ -1,0 +1,40 @@
+import {
+  captionFonts,
+  captionThemes,
+  calloutPositions,
+  calloutStyles,
+  maxCallouts,
+} from './callouts.ts'
+import { insertModes, insertLimit, maxInserts } from './cutaways.ts'
+import { captionMotions } from './emphasis.ts'
+import { designs } from './graphics.ts'
+import { hookStyles, hookMotions } from './hooks.ts'
+import { layouts, platforms } from './layout.ts'
+import { visualFields } from './looks.ts'
+import {
+  joinSounds,
+  joinTransitions,
+  maxSegments,
+  minClipDuration,
+  minSegment,
+} from './segments.ts'
+import { hookSounds, hookSoundTimings, voicePresets, wordSoundModes } from './sound.ts'
+import { zoomModes, maxBeats } from './zoom.ts'
+
+export const capabilities = {
+  timebase: 'microseconds',
+  cuts: { maxSegments, minSegment, minClipDuration, joinTransitions, joinSounds },
+  framing: { layouts, zoomModes, maxBeats, splitZoomTarget: 'upper', platforms },
+  titles: {
+    hookStyles,
+    hookMotions,
+    templates: designs,
+    animatedBadge: true,
+    placement: 'opening',
+  },
+  captions: { styles: visualFields.style.options, captionFonts, captionThemes, captionMotions },
+  callouts: { calloutPositions, calloutStyles, maxCallouts },
+  inserts: { insertModes, insertLimit, maxInserts, import: 'cutaway FILE' },
+  audio: { hookSounds, hookSoundTimings, wordSoundModes, voicePresets, music: 'music [FILE]' },
+  inspection: ['frames ID INDEX', 'analyze ID INDEX', 'review ID INDEX', 'preview ID INDEX [PLAN]'],
+}
