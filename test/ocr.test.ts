@@ -145,3 +145,37 @@ test('inspectOnScreenText flags burned-in text with heuristic fallback and reads
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test('title collision follows output order, speed and exclusive ends', () => {
+  const cut = {
+    ...clip,
+    end: 10e6,
+    hookDuration: 1e6,
+    segments: [
+      { start: 8e6, end: 10e6, speed: 2 },
+      { start: 0, end: 2e6 },
+    ],
+  }
+  const top = (at: number) =>
+    summarizeOcr(
+      [
+        {
+          at,
+          region: 'top',
+          bounds: { x: 0, y: 0.12, w: 1, h: 0.1 },
+          text: 'HUD',
+          reason: 'ocr_text',
+          confidence: 1,
+          uncertain: false,
+        },
+      ],
+      cut,
+      'tesseract',
+      [],
+      null,
+    )
+  assert.ok(top(9e6).summary.collisionRisks.includes('OPENING_TITLE_COLLISION'))
+  assert.equal(top(9e6).detections[0].outputUs, 500000)
+  assert.ok(!top(0).summary.collisionRisks.includes('OPENING_TITLE_COLLISION'))
+  assert.deepEqual(top(5e6).detections, [])
+})

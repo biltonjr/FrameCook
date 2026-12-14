@@ -237,3 +237,20 @@ test('inspect detects a silent visual action burst in a synthetic video without 
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test('missing transcript or adjacent silence never establishes silent action', () => {
+  const data = {
+    samples: [[], [], [], [], []],
+    step: 200000,
+    cuts: [],
+    pauses: [],
+    frameMotion: [0, 1, 30, 0, 1],
+  }
+  const cut = { ...clip, start: 0, end: 1e6 }
+  assert.equal(activityCues(data, cut)[0].reason, 'visual_burst')
+  assert.equal(
+    activityCues({ ...data, hasAudio: true, pauses: [[0, 400000]] }, cut)[0].silent,
+    false,
+  )
+  assert.equal(activityCues({ ...data, hasAudio: false }, cut)[0].silent, true)
+})

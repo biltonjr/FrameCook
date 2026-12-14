@@ -1,3 +1,4 @@
+import { probe } from './media.ts'
 import { existsSync } from 'node:fs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -42,7 +43,13 @@ export async function inspect(path: string, p: Project, clip: Edit) {
     ).catch(() => {
       throw Error('SCAN_FAILED')
     })
-    return analyze(JSON.parse(stdout), clip, p.width, p.height, p.cues)
+    return analyze(
+      { ...JSON.parse(stdout), hasAudio: !!(await probe(path)).audio },
+      clip,
+      p.width,
+      p.height,
+      p.cues,
+    )
   } finally {
     scanning = false
   }

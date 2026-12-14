@@ -1,3 +1,4 @@
+import { clipDuration, sourceToOutput } from './segments.ts'
 import { hookSpans, hookTop } from './hooks.ts'
 import type { Edit } from './model.ts'
 
@@ -123,20 +124,28 @@ export function summarizeOcr(
   languages: string[],
   selectedLanguage: string | null,
 ) {
-  const regions = [...new Set(detections.map((d) => d.region))]
+  const duration = clipDuration(clip)
+  const retained = detections.flatMap((d) => {
+    const outputUs = sourceToOutput(clip, d.at)
+    return outputUs === undefined || outputUs >= duration ? [] : [{ ...d, outputUs }]
+  })
+  const regions = [...new Set(retained.map((d) => d.region))]
   const risks = new Set<OcrCollision>()
   const spans = hookSpans(clip)
   const titleTop = hookTop(clip) / 1920
   const titleBottom = Math.min(1, (hookTop(clip) + 340) / 1920)
-  const titleEndSource = spans.length ? clip.start + spans.at(-1)!.end : 0
   const captionTop = Math.max(0, 1 - (clip.position + 16) / 100)
   const captionBottom = Math.min(1, 1 - Math.max(0, clip.position - 4) / 100)
 
-  for (const d of detections) {
+  for (const d of retained) {
     risks.add('ON_SCREEN_TEXT_PRESENT')
     const y1 = d.bounds.y
     const y2 = d.bounds.y + d.bounds.h
-    if (spans.length && d.at <= titleEndSource && y2 > titleTop && y1 < titleBottom) {
+    if (
+      spans.some((s) => s.start <= d.outputUs && d.outputUs < s.end) &&
+      y2 > titleTop &&
+      y1 < titleBottom
+    ) {
       risks.add('OPENING_TITLE_COLLISION')
     }
     if (clip.style !== 'off' && y2 > captionTop && y1 < captionBottom) {
@@ -150,12 +159,12 @@ export function summarizeOcr(
     engine,
     languages,
     selectedLanguage,
-    detections,
+    detections: retained,
     summary: {
-      hasOnScreenText: detections.length > 0,
+      hasOnScreenText: retained.length > 0,
       regions,
       collisionRisks: [...risks],
-      uncertainCount: detections.filter((d) => d.uncertain).length,
+      uncertainCount: retained.filter((d) => d.uncertain).length,
     },
   }
 }

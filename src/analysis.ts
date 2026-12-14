@@ -11,6 +11,7 @@ type Box = [
 ]
 export type Scan = {
   samples: Box[][]
+  hasAudio?: boolean
   frameMotion?: number[]
   step: number
   cuts: number[]
@@ -138,10 +139,10 @@ export function activityCues(scan: Scan, clip: Edit, transcript: Cue[] = []): Ac
   const cuts = scan.cuts.filter((c) => c > clip.start && c < clip.end)
   const nearCut = (at: number) => cuts.some((c) => Math.abs(at - c) <= step)
   const isSilent = (start: number, end: number) => {
-    const coveredByPause = scan.pauses.some(([a, b]) => a <= start + step && b >= end - step)
-    if (coveredByPause) return true
-    const hasSpokenCue = transcript.some((c) => c.end > start && c.start < end)
-    return !hasSpokenCue
+    if (scan.hasAudio === false) return true
+    // Missing subtitles are common in livestreams. Only a measured pause supports silence.
+    if (transcript.some((c) => c.end > start && c.start < end)) return false
+    return scan.pauses.some(([a, b]) => a <= start && b >= end)
   }
 
   const found: ActivityCue[] = []

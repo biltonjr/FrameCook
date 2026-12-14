@@ -1,3 +1,7 @@
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { clipDuration, outputToSource } from '../segments.ts'
+import { hookSpans } from '../hooks.ts'
 import { execFile, execFileSync } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -11,6 +15,12 @@ import { detectEmbeddedText } from './media.ts'
 const run = promisify(execFile)
 const restrict = ['-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,webm']
 
+const local = resolve('.framecook-tools/tessdata')
+const tessEnv =
+  !process.env.TESSDATA_PREFIX &&
+  ['spa', 'eng'].some((name) => existsSync(join(local, name + '.traineddata')))
+    ? { ...process.env, TESSDATA_PREFIX: local }
+    : process.env
 let cachedLangs: string[] | null = null
 
 export function tesseractLanguages(force = false): string[] {
@@ -19,6 +29,7 @@ export function tesseractLanguages(force = false): string[] {
     const out = execFileSync('tesseract', ['--list-langs'], {
       encoding: 'utf8',
       timeout: 5000,
+      env: tessEnv,
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     const langs = out
@@ -59,10 +70,13 @@ export async function inspectOnScreenText(
   const count = Math.max(1, Math.min(8, Math.round(options?.count ?? 4)))
   const langs = options?.disableTesseract ? [] : tesseractLanguages()
   const lang = options?.disableTesseract ? null : pickOcrLanguage(langs, options?.language)
-  const span = clip.end - clip.start
-  const stamps = Array.from({ length: count }, (_, i) =>
-    Math.round(clip.start + (span * (i + 0.5)) / count),
-  )
+  const duration = clipDuration(clip)
+  const opening = hookSpans(clip).at(-1)?.end
+  const stamps = Array.from({ length: count }, (_, i) => {
+    let t = (duration * (i + 0.5)) / count
+    if (i === 0 && opening) t = Math.min(t, opening / 2)
+    return outputToSource(clip, Math.floor(t))!.source
+  })
 
   if (lang) {
     const dir = await mkdtemp(join(tmpdir(), 'fc-ocr-'))
@@ -93,10 +107,11 @@ export async function inspectOnScreenText(
         )
         const { stdout } = await run(
           'tesseract',
-          [frame, 'stdout', '-l', lang, '--psm', '6', 'tsv'],
+          [frame, 'stdout', '-l', lang, '--psm', '6', '-c', 'tessedit_create_tsv=1'],
           {
             timeout: 15000,
             maxBuffer: 2_000_000,
+            env: tessEnv,
           },
         )
         detections.push(...parseTesseractTsv(stdout, targetW, targetH, at))
@@ -108,29 +123,31 @@ export async function inspectOnScreenText(
   }
 
   // Always-available fallback when Tesseract or suitable language packs are absent.
-  const probeResult = await detectEmbeddedText(source, clip.start, clip.end)
   const detections: OcrDetection[] = []
-  if (probeResult.suspect && probeResult.region) {
-    const addBand = (region: 'top' | 'bottom', edge: number) => {
-      const ratio = edge / Math.max(1, probeResult.midEdge + 1)
-      const confidence = Number(Math.min(0.62, 0.35 + Math.min(0.27, ratio * 0.08)).toFixed(3))
-      detections.push({
-        at: stamps[0],
-        region,
-        bounds:
-          region === 'top'
-            ? { x: 0.06, y: 0.02, w: 0.88, h: 0.2 }
-            : { x: 0.06, y: 0.68, w: 0.88, h: 0.26 },
-        text: null,
-        confidence,
-        uncertain: true,
-        reason: 'edge_density_band',
-      })
+  for (const at of stamps) {
+    const probeResult = await detectEmbeddedText(source, at, clip.end, true)
+    if (probeResult.suspect && probeResult.region) {
+      const addBand = (region: 'top' | 'bottom', edge: number) => {
+        const ratio = edge / Math.max(1, probeResult.midEdge + 1)
+        const confidence = Number(Math.min(0.62, 0.35 + Math.min(0.27, ratio * 0.08)).toFixed(3))
+        detections.push({
+          at,
+          region,
+          bounds:
+            region === 'top'
+              ? { x: 0.06, y: 0.02, w: 0.88, h: 0.2 }
+              : { x: 0.06, y: 0.68, w: 0.88, h: 0.26 },
+          text: null,
+          confidence,
+          uncertain: true,
+          reason: 'edge_density_band',
+        })
+      }
+      if (probeResult.region === 'top' || probeResult.region === 'both')
+        addBand('top', probeResult.topEdge)
+      if (probeResult.region === 'bottom' || probeResult.region === 'both')
+        addBand('bottom', probeResult.bottomEdge)
     }
-    if (probeResult.region === 'top' || probeResult.region === 'both')
-      addBand('top', probeResult.topEdge)
-    if (probeResult.region === 'bottom' || probeResult.region === 'both')
-      addBand('bottom', probeResult.bottomEdge)
   }
   return summarizeOcr(detections, clip, 'heuristic', langs, null)
 }

@@ -969,7 +969,12 @@ export async function waveform(source: string, start: number, end: number) {
 
 // Heuristic edge-density check across top/bottom caption zones vs middle band.
 // Flags likely burned-in captions for human inspection without modifying footage.
-export async function detectEmbeddedText(source: string, start: number, end: number) {
+export async function detectEmbeddedText(
+  source: string,
+  start: number,
+  end: number,
+  singleFrame = false,
+) {
   const duration = Math.max(0.5, (end - start) / SECOND)
   const rate = Math.min(2, 4 / duration)
   const measure = async (band: string) => {
@@ -989,7 +994,9 @@ export async function detectEmbeddedText(source: string, start: number, end: num
         '-i',
         source,
         '-vf',
-        `fps=${rate},scale=360:-2,${band},sobel,signalstats,metadata=print:key=lavfi.signalstats.YAVG`,
+        (singleFrame ? '' : `fps=${rate},`) +
+          `scale=360:-2,${band},sobel,signalstats,metadata=print:key=lavfi.signalstats.YAVG`,
+        ...(singleFrame ? ['-frames:v', '1', '-an'] : []),
         '-f',
         'null',
         '-',
