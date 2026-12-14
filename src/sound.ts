@@ -1,3 +1,4 @@
+import { sfxKinds } from './sfx.ts'
 import type { Cue } from './captions.ts'
 import { wordHits, focused } from './emphasis.ts'
 import { zoomSpans } from './zoom.ts'
@@ -6,19 +7,7 @@ import { hookSpans } from './hooks.ts'
 import { clipDuration, segmentJoins, sourceToOutput } from './segments.ts'
 import { SECOND } from './time.ts'
 
-export const sfxKinds = [
-  'tap',
-  'air',
-  'whoosh',
-  'riser',
-  'hit',
-  'pop',
-  'ding',
-  'rewind',
-  'boom',
-  'glitch',
-  'chime',
-] as const
+export { sfxKinds }
 export type SfxKind = (typeof sfxKinds)[number]
 export const hookSounds = ['off', ...sfxKinds] as const
 export const hookSoundTimings = ['auto', 'open', 'turn', 'both'] as const
@@ -212,7 +201,7 @@ export function joinSoundEvents(clip: Edit): { at: number; kind: SfxKind }[] {
   const out: { at: number; kind: SfxKind }[] = []
   for (const j of segmentJoins(clip)) {
     if (j.sound === 'off') continue
-    const kind = j.sound as SfxKind
+    const kind = j.sound
     const at = Math.max(0, j.at - soundLeadUs(kind))
     if (at + soundDurationUs(kind) <= total + 150000) out.push({ at, kind })
   }

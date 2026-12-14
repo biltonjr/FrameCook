@@ -128,6 +128,9 @@ export function SegmentsPanel({
   }
   const joinSoundLabels: Record<JoinSound, string> = {
     off: t('Sin SFX', 'No SFX'),
+    tap: t('Toque', 'Tap'),
+    ding: 'Ding',
+    chime: t('Campanilla', 'Chime'),
     whoosh: 'Whoosh',
     hit: t('Golpe', 'Hit'),
     air: t('Aire', 'Air'),

@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { accentSamples, hookSoundTimes, packAccents, soundAt } from '../src/sound.ts'
+import {
+  accentSamples,
+  joinSoundEvents,
+  sfxKinds,
+  hookSoundTimes,
+  packAccents,
+  soundAt,
+} from '../src/sound.ts'
 import { edit } from '../src/server/store.ts'
 import type { Edit } from '../src/model.ts'
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -278,5 +285,18 @@ test('expanded viral SFX synthesize calibrated deterministic PCM and voice polis
     assert(punchLevels.truePeakDBFS !== null && punchLevels.truePeakDBFS <= -0.5)
   } finally {
     await rm(dir, { force: true, recursive: true })
+  }
+})
+
+test('every synthesized sound is accepted and scheduled at a join', () => {
+  for (const joinSound of sfxKinds) {
+    const cut = edit.parse({
+      ...clip,
+      segments: [
+        { start: 1e6, end: 3e6, joinSound },
+        { start: 6e6, end: 9e6 },
+      ],
+    })
+    assert.equal(joinSoundEvents(cut)[0].kind, joinSound)
   }
 })
