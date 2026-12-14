@@ -39,7 +39,7 @@ export function regionOfY(centerY: number): OcrRegion {
   return 'middle'
 }
 
-// Parse Tesseract --psm 6 tsv stdout into normalized line detections with calibrated confidence.
+// Parse Tesseract TSV output into normalized line detections with calibrated confidence.
 export function parseTesseractTsv(
   tsv: string,
   frameWidth: number,
@@ -90,9 +90,10 @@ export function parseTesseractTsv(
   for (const g of groups.values()) {
     const text = sanitizeOcrText(g.words.join(' '))
     const avgConf = g.confs.reduce((a, b) => a + b, 0) / g.confs.length / 100
-    // Reject single-symbol noise with weak confidence.
-    if (text.length < 2 && avgConf < 0.7) continue
-    if (!/[\p{L}\p{N}]/u.test(text) && avgConf < 0.8) continue
+    // Sparse OCR often reads background edges as isolated letters. Keep HUD digits.
+    const chars = text.match(/[\p{L}\p{N}]/gu) ?? []
+    if (!chars.length) continue
+    if (chars.length === 1 && avgConf < (/\p{N}/u.test(chars[0]) ? 0.7 : 0.9)) continue
     const x = Math.max(0, Math.min(1, g.x1 / frameWidth))
     const y = Math.max(0, Math.min(1, g.y1 / frameHeight))
     const w = Math.max(0, Math.min(1 - x, (g.x2 - g.x1) / frameWidth))

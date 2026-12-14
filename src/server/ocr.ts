@@ -107,7 +107,7 @@ export async function inspectOnScreenText(
         )
         const { stdout } = await run(
           'tesseract',
-          [frame, 'stdout', '-l', lang, '--psm', '6', '-c', 'tessedit_create_tsv=1'],
+          [frame, 'stdout', '-l', lang, '--psm', '11', '-c', 'tessedit_create_tsv=1'],
           {
             timeout: 15000,
             maxBuffer: 2_000_000,

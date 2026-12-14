@@ -54,6 +54,17 @@ test('parseTesseractTsv groups words, sanitizes untrusted text and flags low con
   assert.equal(pickOcrLanguage(['afr'], 'afr;rm -rf /'), null)
 })
 
+test('sparse OCR rejects isolated background marks and preserves a one-digit score', () => {
+  const rows = ['|', 'Ñ', 'u_', '7'].map(
+    (word, i) => `5\t1\t${i}\t1\t1\t1\t10\t10\t8\t8\t82\t${word}`,
+  )
+  const parsed = parseTesseractTsv(['header', ...rows].join('\n'), 100, 100, 0)
+  assert.deepEqual(
+    parsed.map((d) => d.text),
+    ['7'],
+  )
+})
+
 test('inspectOnScreenText flags burned-in text with heuristic fallback and reads text when Tesseract language is configured', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'fc-ocr-test-'))
   try {
