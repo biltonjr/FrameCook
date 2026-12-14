@@ -31,7 +31,9 @@ function directed(c: Edit, kind: 'sound' | 'emphasis' | 'zoom' | 'insert') {
 function joins(c: Edit) {
   return clipSegments(c)
     .slice(0, -1)
-    .flatMap((s) => (s.joinSound ? [[s.index, s.joinSound]] : []))
+    // A teaser can split an earlier segment without changing this outgoing sound.
+    .sort((a, b) => a.end - b.end)
+    .flatMap((s) => (s.joinSound ? [[s.end, s.joinSound]] : []))
 }
 function timing(c: Edit) {
   return clipSegments(c).map(({ joinSound, ...rest }) => rest)

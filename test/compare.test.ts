@@ -222,3 +222,34 @@ test('A/B distinguishes active layers, custom sound and source overlap at differ
     false,
   )
 })
+
+test('a teaser keeps the existing outgoing sound when a split shifts its segment index', () => {
+  const base: Edit = {
+    ...clipA,
+    segments: [
+      { start: 1e6, end: 4e6, speed: 2, joinSound: 'tap' },
+      { start: 4e6, end: 6e6 },
+    ],
+  }
+  const project = {
+    id: 'p',
+    version: 1,
+    name: 'P',
+    duration: 6e6,
+    width: 1280,
+    height: 720,
+    cues: [],
+    clips: [base],
+  }
+  const [variant] = buildHookVariants(project, 0, [{ teaser: { start: 2e6, end: 3e6 } }])
+  assert.deepEqual(variant.diff.changedVariables, ['timing'])
+  assert.equal(variant.clip.segments?.[2].joinSound, 'tap')
+  const changed = {
+    ...base,
+    segments: [
+      { start: 1e6, end: 4e6, speed: 2 },
+      { start: 4e6, end: 6e6 },
+    ],
+  }
+  assert.deepEqual(diffVariants(base, changed).changedVariables, ['audio'])
+})
