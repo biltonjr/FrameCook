@@ -19,6 +19,7 @@ import { mkdirSync, statfsSync } from 'node:fs'
 import { rename, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { Store } from './store.ts'
+import { previews } from './preview.ts'
 import { ensureProxy, proxyPath, proxyStatus } from './proxy.ts'
 import { serviceStatus } from './status.ts'
 import { render, probe, waveform, detectEmbeddedText, detectSilences } from './media.ts'
@@ -366,6 +367,16 @@ export function application(home: string, port: number) {
       .parse(req.query)
     if (end <= start || end > p.duration || end - start > 300e6) throw Error('INVALID_RANGE')
     res.json(await waveform(source(p.id), start, end).catch(() => []))
+  })
+  const preview = previews(root, store)
+  app.post('/api/projects/:id/preview', async (req, res) => {
+    const controller = new AbortController()
+    res.on('close', () => controller.abort())
+    const url = await preview.prepare(req.params.id, req.body, controller.signal)
+    res.json({ url })
+  })
+  app.get('/api/previews/:key', (req, res) => {
+    res.type('video/mp4').sendFile(preview.path(req.params.key), { dotfiles: 'allow' })
   })
   app.get('/api/projects/:id/proxy', async (req, res) => {
     store.read(req.params.id)

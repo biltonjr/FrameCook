@@ -240,9 +240,15 @@ export function subtitles(clip: Edit, cues: Cue[]) {
   }
   return lines.join('\n') + '\n'
 }
-function encode(args: string[], cwd: string, duration: number, progress: (n: number) => void) {
+function encode(
+  args: string[],
+  cwd: string,
+  duration: number,
+  progress: (n: number) => void,
+  signal?: AbortSignal,
+) {
   return new Promise<void>((resolve, reject) => {
-    const child = spawn('ffmpeg', args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn('ffmpeg', args, { cwd, signal, stdio: ['ignore', 'pipe', 'pipe'] })
     let tail = ''
     child.stderr.on('data', (b) => {
       tail = (tail + b).slice(-1200)
@@ -270,6 +276,7 @@ export async function render(
   home = process.env.FRAMECOOK_HOME || '.framecook',
   onMotion: (phase: 'animating' | 'cached' | 'rendered') => void = () => {},
   onMetrics: (metrics: NonNullable<import('../model.ts').Job['metrics']>) => void = () => {},
+  preview?: { signal: AbortSignal },
 ) {
   const resolved = direct(clip, track)
   if (resolved.marks.some((m) => !m.step.disabled && m.issue)) throw Error('STALE_DIRECTION')
@@ -279,7 +286,17 @@ export async function render(
   try {
     const plan = graphicPlan(clip)
     if (plan) await layer(home, dir, plan, onMotion)
-    return await renderProject(source, dir, clip, track, progress, home, started, onMetrics)
+    return await renderProject(
+      source,
+      dir,
+      clip,
+      track,
+      progress,
+      home,
+      started,
+      onMetrics,
+      preview,
+    )
   } finally {
     for (const i of (clip.inserts ?? []).keys())
       await rm(join(dir, 'insert' + i + '.mp4'), { force: true })
@@ -371,7 +388,9 @@ async function renderProject(
   home: string,
   started: number,
   onMetrics: (metrics: NonNullable<import('../model.ts').Job['metrics']>) => void,
+  preview?: { signal: AbortSignal },
 ) {
+  preview?.signal.throwIfAborted()
   if (clip.overlay) await writeFile(join(dir, 'overlay.png'), await loadOverlay(home, clip.overlay))
   if (clip.brandOverlay)
     await writeFile(join(dir, 'brand.png'), await loadOverlay(home, clip.brandOverlay))
@@ -414,7 +433,9 @@ async function renderProject(
     (clip.brandOverlay
       ? '[branded];movie=brand.png[bmark];[branded][bmark]overlay=repeatlast=1'
       : '') +
-    progressBar
+    progressBar +
+    // Keep all layout, text and overlay operations in export coordinates.
+    (preview ? ',scale=540:960:flags=fast_bilinear,setsar=1' : '')
   const input = await probe(source)
   const accents = mixAccents(clip, track)
   if (accents.length) {
@@ -489,7 +510,8 @@ async function renderProject(
       if (existsSync(cached)) {
         cachedSegments++
       } else {
-        const tmp = join(cacheDir, '.' + key + '.mkv')
+        // A concurrent export may be preparing the same cache key.
+        const tmp = join(preview ? dir : cacheDir, '.' + key + '.mkv')
         const fade = Math.min(0.004, sec / 4)
         const af = `[0:a:0]aresample=48000:first_pts=0,apad,atrim=duration=${sec},asetpts=N/SR/TB,afade=t=in:d=${fade},afade=t=out:st=${Math.max(0, sec - fade)}:d=${fade}[a0]`
         const vf = `[0:v:0]${chain},setpts=PTS-STARTPTS,fps=30,tpad=stop_mode=clone:stop_duration=0.2,trim=end_frame=${frames},setpts=PTS-STARTPTS[v0]`
@@ -531,7 +553,7 @@ async function renderProject(
             '-1',
             tmp,
           ],
-          { timeout: 300000 },
+          { timeout: 300000, signal: preview?.signal },
         )
         await rename(tmp, cached)
       }
@@ -573,7 +595,7 @@ async function renderProject(
     audioMap.push('-map', '0:a:0?')
   }
   const file = join(dir, 'partial.mp4')
-  for (const hw of existsSync(device) && process.env.FRAMECOOK_CPU !== '1'
+  for (const hw of !preview && existsSync(device) && process.env.FRAMECOOK_CPU !== '1'
     ? [true, false]
     : [false]) {
     try {
@@ -630,9 +652,10 @@ async function renderProject(
                 '-threads',
                 '4',
                 '-preset',
-                'veryfast',
+                preview ? 'ultrafast' : 'veryfast',
                 '-crf',
-                '20',
+                preview ? '19' : '20',
+                ...(preview ? ['-g', '30'] : []),
                 '-pix_fmt',
                 'yuv420p',
               ]),
@@ -649,11 +672,12 @@ async function renderProject(
         dir,
         duration,
         progress,
+        preview?.signal,
       )
       const out = await probe(file)
       if (
-        out.width !== 1080 ||
-        out.height !== 1920 ||
+        out.width !== (preview ? 540 : 1080) ||
+        out.height !== (preview ? 960 : 1920) ||
         out.sar !== '1:1' ||
         out.codec !== 'h264' ||
         ((input.audio || extras.length) && out.audio !== 'aac') ||

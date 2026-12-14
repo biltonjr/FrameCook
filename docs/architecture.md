@@ -32,6 +32,8 @@ Use integer microseconds throughout edit JSON. Check units at command boundaries
 
 A segmented clip stores disjoint source ranges in playback order. Outer bounds may contain discarded footage. Use `clipDuration`, `clipCues`, `sourceToOutput`, `outputToSource` and `overlapUs` from [segments.ts](../src/segments.ts). A removed word cannot satisfy a direction step. Compare shared retained footage across drafts. Global overlap, identical claims and repeated wording are separate editorial questions.
 
+`POST /api/projects/:id/preview` validates the current version, clip index, draft edit and cues without saving or creating a job. It returns a matching finished video or composes a temporary 540×960 MP4. The renderer scales only after compositing all layers at export size. The server keeps up to four previews in `cache/previews/` and serves them with byte-range support.
+
 The [live picture](../src/web/picture.tsx) uses the same render spans as FFmpeg for shot changes, framing and zoom. Studio draws the blurred background or second split-screen pane from the displayed video frame, including after a seek. The browser approximates the blur with a CSS filter.
 
 Studio uses the export caption sizes and centisecond timing for [captions and callouts](../src/web/subtitles.tsx). The preview uses local DejaVu fonts when available. Browser font substitution and line wrapping can still differ from libass. Platform guides appear while paused and clear during playback.

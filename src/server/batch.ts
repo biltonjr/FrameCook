@@ -66,7 +66,7 @@ function digest(data: unknown) {
     )
     .digest('hex')
 }
-function cutKey(p: Project, i: number) {
+export function cutKey(p: Project, i: number) {
   // Publication copy, overlay declarations and preview guides do not alter rendered pixels or audio.
   const { post, overlayDeclaration, safePlatform, ...c } = p.clips[i]
   return digest([c, clipCues(c, p.cues)])

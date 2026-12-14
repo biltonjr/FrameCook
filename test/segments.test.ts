@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { link, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -19,6 +19,7 @@ import {
   validSegments,
 } from '../src/segments.ts'
 import { review } from '../src/review.ts'
+import { previews } from '../src/server/preview.ts'
 import { Store } from '../src/server/store.ts'
 import { detectSilences, probe, render } from '../src/server/media.ts'
 import type { Edit, Project } from '../src/model.ts'
@@ -161,7 +162,7 @@ function sampleRgb(file: string, seconds: number) {
     '-frames:v',
     '1',
     '-vf',
-    'crop=40:40:520:940,scale=1:1',
+    'crop=40:40,scale=1:1',
     '-f',
     'rawvideo',
     '-pix_fmt',
@@ -260,6 +261,51 @@ test('render a three-segment non-linear synthetic source and match every join in
       afterJoin2[0] > 180 && afterJoin2[1] > 180 && afterJoin2[2] < 80,
       'expected yellow after join 2',
     )
+    // Review an unsaved reorder without queuing a job or writing a revision.
+    await link(source, join(dir, 'demo.video'))
+    const store = new Store(':memory:')
+    try {
+      store.create({
+        id: 'demo',
+        version: 1,
+        name: 'Demo',
+        duration: 4e6,
+        width: 320,
+        height: 180,
+        clips: [base],
+        cues,
+      })
+      const preview = previews(dir, store)
+      const request = { version: 1, index: 0, clip, cues }
+      const prepare = () => preview.prepare('demo', request, new AbortController().signal)
+      const url = await prepare()
+      const file = preview.path(url.split('/').at(-1)!)
+      const result = await probe(file)
+      assert.equal(result.width, 540)
+      assert.equal(result.height, 960)
+      assert.equal(result.audio, 'aac')
+      assert.equal(await prepare(), url)
+      assert.equal(store.jobs().length, 0)
+      assert.equal(store.read('demo').version, 1)
+      for (const t of [0.96, 1, 1.96, 2]) {
+        const reference = sampleRgb(mp4, t)
+        const actual = sampleRgb(file, t)
+        assert.ok(
+          actual.every((value, i) => Math.abs(value - reference[i]) < 10),
+          'cut at ' + t,
+        )
+      }
+      store.change('demo', { version: 1, clips: [clip] })
+      const job = store.enqueue('demo', 2, 0)
+      const folder = join(dir, 'exports', job.id)
+      await mkdir(folder, { recursive: true })
+      await link(mp4, join(folder, 'clip.mp4'))
+      store.record({ ...job, status: 'done' })
+      request.version = 2
+      assert.equal(await prepare(), '/api/jobs/' + job.id + '/clip.mp4')
+    } finally {
+      store.db.close()
+    }
     const srtText = await readFile(join(outDir, 'clip.srt'), 'utf8')
     assert.ok(srtText.includes('Blue opening'))
     assert.ok(srtText.includes('Red middle'))

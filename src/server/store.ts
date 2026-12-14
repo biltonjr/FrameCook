@@ -132,7 +132,7 @@ export const patch = z
     clips: z.array(edit).min(1).max(100).optional(),
   })
   .strict()
-function validate(p: Project) {
+export function validate(p: Project) {
   patch.parse({ version: p.version, campaign: p.campaign, clips: p.clips, cues: p.cues })
   for (const [i, c] of p.cues.entries())
     if (c.end <= c.start || c.end > p.duration || c.start < (p.cues[i - 1]?.end ?? 0))
