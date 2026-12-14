@@ -1104,7 +1104,17 @@ export function Editor({
                     .map((w) =>
                       w === 'SAFE_BOTTOM_CAPTIONS'
                         ? t('Subtítulos en zona de botones', 'Captions inside bottom UI zone')
-                        : t('Título en zona superior', 'Title inside top UI zone'),
+                        : w === 'SAFE_TOP_TITLE'
+                          ? t('Título en zona superior', 'Title inside top UI zone')
+                          : w === 'SAFE_CALLOUT_RIGHT'
+                            ? t(
+                                'Tarjeta muy ancha para zona derecha',
+                                'Callout too wide for right UI zone',
+                              )
+                            : t(
+                                'Tarjeta solapa el título inicial',
+                                'Callout overlaps opening title',
+                              ),
                     )
                     .join(' · ')}
                 </strong>

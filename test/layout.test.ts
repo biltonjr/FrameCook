@@ -28,6 +28,50 @@ test('safe-area warnings, independent brand overlays and layout recommendations 
   assert.equal(safeZone('tiktok').bottom, 24)
   assert.deepEqual(safeAreaWarnings(clip, 'tiktok'), ['SAFE_BOTTOM_CAPTIONS', 'SAFE_TOP_TITLE'])
   assert.deepEqual(safeAreaWarnings({ ...clip, position: 28, hookTop: 18 }, 'tiktok'), [])
+  assert.deepEqual(
+    safeAreaWarnings(
+      {
+        ...clip,
+        end: 10e6,
+        position: 28,
+        hookTop: 18,
+        hookDuration: 3e6,
+        callouts: [
+          {
+            at: 1e6,
+            duration: 2e6,
+            text: '¡COMBUSTIÓN AL INSTANTE!',
+            style: 'alert',
+            position: 'top',
+          },
+        ],
+      },
+      'tiktok',
+    ),
+    ['SAFE_CALLOUT_RIGHT', 'SAFE_CALLOUT_OVERLAP'],
+  )
+  assert.deepEqual(
+    safeAreaWarnings(
+      {
+        ...clip,
+        end: 10e6,
+        position: 28,
+        hookTop: 18,
+        hookDuration: 3e6,
+        callouts: [
+          {
+            at: 4e6,
+            duration: 2e6,
+            text: '¡LLAMA AL INSTANTE!',
+            style: 'alert',
+            position: 'top',
+          },
+        ],
+      },
+      'tiktok',
+    ),
+    [],
+  )
   assert.equal(fitHeight(1280, 720, 1920), 608)
 
   // Two-person group shot recommends split-screen with left/right speaker centers.

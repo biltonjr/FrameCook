@@ -1,3 +1,4 @@
+import { calloutWidthPx, clipCallouts } from './callouts.ts'
 import { hookSpans, hookTop } from './hooks.ts'
 import type { Edit } from './model.ts'
 
@@ -30,9 +31,18 @@ export function safeAreaWarnings(clip: Edit, platform?: Platform) {
   const zone = safeZone(target)
   const warnings: string[] = []
   if (clip.style !== 'off' && clip.position < zone.bottom) warnings.push('SAFE_BOTTOM_CAPTIONS')
-  if (hookSpans(clip).length) {
+  const spans = hookSpans(clip)
+  const titleEnd = spans.at(-1)?.end ?? 0
+  if (spans.length) {
     const topPct = hookTop(clip) / 19.2
     if (topPct < zone.top) warnings.push('SAFE_TOP_TITLE')
+  }
+  const placed = clipCallouts(clip)
+  if (placed.length) {
+    const maxSafeWidth = Math.round(1080 * (1 - (2 * zone.right) / 100))
+    if (placed.some((c) => calloutWidthPx(c) > maxSafeWidth)) warnings.push('SAFE_CALLOUT_RIGHT')
+    if (titleEnd > 0 && placed.some((c) => c.position === 'top' && c.outStart < titleEnd))
+      warnings.push('SAFE_CALLOUT_OVERLAP')
   }
   return warnings
 }

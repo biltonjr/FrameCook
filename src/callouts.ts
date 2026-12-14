@@ -55,3 +55,27 @@ export function calloutTopPct(position: CalloutPosition) {
 export function calloutMarginV(position: CalloutPosition) {
   return Math.round(19.2 * calloutTopPct(position))
 }
+
+const calloutMetrics: Record<CalloutStyle, { size: number; pad: number }> = {
+  stat: { size: 76, pad: 36 },
+  alert: { size: 66, pad: 32 },
+  quote: { size: 56, pad: 32 },
+}
+
+function textWidthPx(text: string, size: number) {
+  let units = 0
+  for (const ch of text) {
+    if (/[ iIl1.,:;¡!|·'"()[\]/]/u.test(ch)) units += 0.3
+    else if (/[MW@%]/u.test(ch)) units += 0.84
+    else if (/\p{Lu}/u.test(ch)) units += 0.6
+    else units += 0.54
+  }
+  return Math.round(units * size)
+}
+
+export function calloutWidthPx(item: Pick<Callout, 'text' | 'subtext' | 'style'>) {
+  const { size, pad } = calloutMetrics[item.style]
+  const main = textWidthPx(item.text, size)
+  const sub = item.subtext ? textWidthPx(item.subtext, 38) : 0
+  return Math.max(main, sub) + pad
+}
