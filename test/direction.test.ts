@@ -109,6 +109,50 @@ test('refuse invented, ambiguous and stale quotes and preserve the source review
     assert.notEqual(draft.id, p.id)
     assert.equal(brief(store.read(draft.id), 0).first, 0)
     assert.equal(store.read(p.id).version, 1)
+    const silent = {
+      ...clip,
+      start: 8e6,
+      end: 10e6,
+      direction: {
+        ...clip.direction,
+        steps: [
+          {
+            role: 'setup',
+            visual: { at: 8e6, description: 'Door opens' },
+            why: 'Establish the room',
+          },
+          {
+            role: 'payoff',
+            visual: { at: 9e6, description: 'Light goes out' },
+            why: 'End on darkness',
+            sound: 'tap',
+          },
+        ],
+      },
+    }
+    await assert.rejects(create({ clips: [silent] }), /EMPTY_TRANSCRIPT/)
+    const action = await create({ clips: [silent], allowUncaptioned: true })
+    const saved = store.read(action.id)
+    assert.deepEqual(brief(saved, 0).transcript, [])
+    assert.equal(direct(saved.clips[0], []).edit.pins?.[0].at, 9e6)
+    assert.equal(direct({ ...saved.clips[0], end: 9e6 }, []).marks[1].issue, 'OUTSIDE_CUT')
+    await assert.rejects(
+      create({
+        clips: [
+          {
+            ...silent,
+            direction: {
+              ...silent.direction,
+              steps: [
+                { ...silent.direction.steps[0], quote: 'Fake', cue: 0 },
+                silent.direction.steps[1],
+              ],
+            },
+          },
+        ],
+        allowUncaptioned: true,
+      }),
+    )
   } finally {
     store.db.close()
     await rm(home, { recursive: true, force: true })

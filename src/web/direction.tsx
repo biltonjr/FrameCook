@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { FileDown, FileUp, Play, ListVideo, ChevronDown } from 'lucide-react'
-import type { direct } from '../direction.ts'
+import { outputMarks, type direct } from '../direction.ts'
 import type { Edit } from '../model.ts'
 import { clock } from '../time.ts'
 import type { Translate } from './timeline.tsx'
@@ -14,7 +14,7 @@ interface Props {
   play: (start: number, end: number) => void
   change: (patch: Partial<Edit>) => void
   dirty: boolean
-  briefUrl?: string
+  briefUrl: string
   importPlan: (file: File) => void
 }
 
@@ -42,14 +42,15 @@ export function DirectionPanel({
       'Revisa la cita en la transcripción.',
       'Check the quote against the transcript.',
     ),
-    OUTSIDE_CUT: t('La cita queda fuera del corte.', 'The quote is outside the cut.'),
+    OUTSIDE_CUT: t('El paso queda fuera del corte.', 'The step is outside the cut.'),
     EFFECT_CONFLICT: t(
       'Revisa los efectos, el encuadre y los tiempos.',
       'Check effects, framing and timing.',
     ),
-    UNORDERED_STEPS: t('Las citas están fuera de orden.', 'Quotes are out of order.'),
+    UNORDERED_STEPS: t('Los pasos están fuera de orden.', 'Steps are out of order.'),
   }
-  const current = marks.findLastIndex((m) => m.at !== undefined && m.at <= at)
+  const placed = outputMarks(clip, marks)
+  const current = placed.findLastIndex((m) => m.outputUs !== undefined && m.outputUs <= at)
   const blocked = marks.some((m) => m.issue && !m.step.disabled)
   return (
     <section className="direction-panel">
@@ -71,81 +72,87 @@ export function DirectionPanel({
               </p>
             )}
             <ol>
-              {marks.map(({ step, at: time, from, until, timed, issue }, i) => {
-                const active = i === current && at < clip.end
-                const effects = [
-                  step.emphasis ? t('Énfasis', 'Emphasis') : '',
-                  step.zoom ? 'Zoom +' + step.zoom + '%' : '',
-                  step.sound === 'tap'
-                    ? t('Toque', 'Tap')
-                    : step.sound === 'air'
-                      ? t('Aire', 'Air')
-                      : '',
-                  step.insert ? 'B-roll' : '',
-                ].filter(Boolean)
-                return (
-                  <li
-                    key={i}
-                    aria-current={active ? 'step' : undefined}
-                    data-muted={!!step.disabled}
-                  >
-                    <button
-                      className="cue-play"
-                      disabled={time === undefined}
-                      onClick={() =>
-                        time !== undefined &&
-                        play(
-                          Math.min((from ?? time) - 250000, time - 850000),
-                          Math.max(
-                            (until ?? time) + 400000,
-                            time + 1800000,
-                            time + (step.insert?.duration ?? 0) + 250000,
-                          ),
-                        )
-                      }
-                      title={t('Escuchar en contexto', 'Play in context')}
+              {placed.map(
+                (
+                  { step, outputUs: time, outputStart: from, outputEnd: until, timed, issue },
+                  i,
+                ) => {
+                  const active = i === current
+                  const effects = [
+                    step.emphasis ? t('Énfasis', 'Emphasis') : '',
+                    step.zoom ? 'Zoom +' + step.zoom + '%' : '',
+                    step.sound === 'tap'
+                      ? t('Toque', 'Tap')
+                      : step.sound === 'air'
+                        ? t('Aire', 'Air')
+                        : step.sound,
+                    step.insert ? 'B-roll' : '',
+                  ].filter(Boolean)
+                  return (
+                    <li
+                      key={i}
+                      aria-current={active ? 'step' : undefined}
+                      data-muted={!!step.disabled}
                     >
-                      <span>
-                        <Play />
-                        {time === undefined ? '—' : clock(time - clip.start, true)}{' '}
-                        <b>{names[step.role]}</b>
-                      </span>
-                      <strong>
-                        {step.quote.split(/\s+/).map((s, n) => (
-                          <span key={n}>
-                            {n ? ' ' : ''}
-                            {n === (step.focus ?? 0) && effects.length ? <em>{s}</em> : s}
-                          </span>
-                        ))}
-                      </strong>
-                    </button>
-                    <p>{step.why}</p>
-                    {timed === false && <small>{t('Tiempo estimado', 'Estimated timing')}</small>}
-                    {issue && !step.disabled && (
-                      <small className="direction-warning">{issues[issue]}</small>
-                    )}
-                    {(effects.length > 0 || issue || step.disabled) && (
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={!step.disabled}
-                          onChange={(e) =>
-                            change({
-                              direction: {
-                                ...plan,
-                                steps: plan.steps.map((s, n) =>
-                                  n === i ? { ...s, disabled: !e.target.checked } : s,
-                                ),
-                              },
-                            })
-                          }
-                        />
-                        {effects.join(' · ') || t('Incluir paso', 'Include step')}
-                      </label>
-                    )}
-                  </li>
-                )
-              })}
+                      <button
+                        className="cue-play"
+                        disabled={time === undefined}
+                        onClick={() =>
+                          time !== undefined &&
+                          play(
+                            Math.max(0, Math.min((from ?? time) - 250000, time - 850000)),
+                            Math.max(
+                              (until ?? time) + 400000,
+                              time + 1800000,
+                              time + (step.insert?.duration ?? 0) + 250000,
+                            ),
+                          )
+                        }
+                        title={t('Escuchar en contexto', 'Play in context')}
+                      >
+                        <span>
+                          <Play />
+                          {time === undefined ? '—' : clock(time, true)} <b>{names[step.role]}</b>
+                        </span>
+                        <strong>
+                          {step.visual
+                            ? t('Imagen · ', 'Visual · ') + step.visual.description
+                            : step.quote?.split(/\s+/).map((s, n) => (
+                                <span key={n}>
+                                  {n ? ' ' : ''}
+                                  {n === (step.focus ?? 0) && effects.length ? <em>{s}</em> : s}
+                                </span>
+                              ))}
+                        </strong>
+                      </button>
+                      <p>{step.why}</p>
+                      {timed === false && <small>{t('Tiempo estimado', 'Estimated timing')}</small>}
+                      {issue && !step.disabled && (
+                        <small className="direction-warning">{issues[issue]}</small>
+                      )}
+                      {(effects.length > 0 || issue || step.disabled) && (
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={!step.disabled}
+                            onChange={(e) =>
+                              change({
+                                direction: {
+                                  ...plan,
+                                  steps: plan.steps.map((s, n) =>
+                                    n === i ? { ...s, disabled: !e.target.checked } : s,
+                                  ),
+                                },
+                              })
+                            }
+                          />
+                          {effects.join(' · ') || t('Incluir paso', 'Include step')}
+                        </label>
+                      )}
+                    </li>
+                  )
+                },
+              )}
             </ol>
             <p className="direction-note">
               <b>{t('Revisar', 'Review')}</b> {plan.check}
@@ -154,8 +161,8 @@ export function DirectionPanel({
         ) : (
           <p>
             {t(
-              'Descarga las frases y sus tiempos para trabajar con tu agente. Importa su plan JSON para abrir un borrador independiente.',
-              'Download timed lines for your agent. Import the JSON plan to open a separate draft.',
+              'Descarga el contexto del corte para trabajar con tu agente. Importa su plan JSON para abrir un borrador independiente.',
+              'Download clip context for your agent. Import the JSON plan to open a separate draft.',
             )}
           </p>
         )}
@@ -163,7 +170,7 @@ export function DirectionPanel({
           <small>
             {t('Guarda los cambios para intercambiar planes.', 'Save edits to exchange plans.')}
           </small>
-        ) : briefUrl ? (
+        ) : (
           <div className="direction-actions">
             <a href={briefUrl} download>
               <FileDown />
@@ -185,10 +192,6 @@ export function DirectionPanel({
               }}
             />
           </div>
-        ) : (
-          <small>
-            {t('Importa la transcripción para empezar.', 'Import the transcript to begin.')}
-          </small>
         )}
       </details>
     </section>

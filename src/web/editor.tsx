@@ -994,9 +994,9 @@ export function Editor({
           </div>
           <DirectionPanel
             key={'direction-' + idx}
-            {...{ clip, at, marks, t, change, dirty, importPlan }}
-            play={replay}
-            briefUrl={p.cues.length ? '/api/projects/' + p.id + '/brief?index=' + idx : undefined}
+            {...{ clip, at: outAt, marks, t, change, dirty, importPlan }}
+            play={replayOutput}
+            briefUrl={'/api/projects/' + p.id + '/brief?index=' + idx}
           />
           <section>
             <label>

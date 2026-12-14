@@ -17,8 +17,9 @@ export const directionSchema = z
         z
           .object({
             role: z.enum(['setup', 'turn', 'context', 'payoff']),
-            cue: index,
-            quote: z.string().trim().min(1).max(240),
+            cue: index.optional(),
+            visual: z.object({ at: index, description: note }).strict().optional(),
+            quote: z.string().trim().min(1).max(240).optional(),
             focus: index.optional(),
             why: note,
             emphasis: z.boolean().optional(),
@@ -36,7 +37,12 @@ export const directionSchema = z
               .optional(),
             disabled: z.boolean().optional(),
           })
-          .strict(),
+          .strict()
+          .refine((s) =>
+            s.visual
+              ? s.cue === undefined && s.quote === undefined && s.focus === undefined && !s.emphasis
+              : s.cue !== undefined && !!s.quote,
+          ),
       )
       .min(2)
       .max(24),
@@ -59,6 +65,11 @@ const tokens = (s: string) => s.normalize('NFC').trim().split(/\s+/)
 // Match the complete quotation, including punctuation and any cue boundaries.
 // A repeated fragment in the same cue needs a longer quotation to disambiguate it.
 function anchor(clip: Edit, cues: Cue[], step: Step): Mark {
+  if (step.visual) {
+    const { at } = step.visual
+    return segmentAtSource(clip, at) ? { step, at } : { step, issue: 'OUTSIDE_CUT' }
+  }
+  if (step.cue === undefined || !step.quote) return { step, issue: 'QUOTE_MISMATCH' }
   const words = tokens(step.quote),
     focus = step.focus ?? 0
   const missing: Mark = { step, issue: 'QUOTE_MISMATCH' }
@@ -205,12 +216,26 @@ export function direct(clip: Edit, cues: Cue[]): { edit: Playback; marks: Mark[]
   }
 }
 
+// Use the final retained microsecond for an exclusive end at a reordered boundary.
+export function outputMarks(clip: Edit, marks: Mark[]) {
+  return marks.map((mark) => {
+    const { at, from, until } = mark
+    const end = until === undefined ? undefined : sourceToOutput(clip, until - 1)
+    return {
+      ...mark,
+      outputUs: at === undefined ? undefined : sourceToOutput(clip, at),
+      outputStart: from === undefined ? undefined : sourceToOutput(clip, from),
+      outputEnd: end === undefined ? undefined : end + 1,
+    }
+  })
+}
+
 export function brief(p: Project, index: number) {
   const clip = p.clips[index]
   if (!clip) throw Error('INVALID_CLIP')
   const first = p.cues.findIndex((c) => c.end > clip.start)
   const last = p.cues.findLastIndex((c) => c.start < clip.end)
-  if (first < 0 || last < first) throw Error('EMPTY_TRANSCRIPT')
+  const empty = first < 0 || last < first
   const from = Math.max(0, first - 2)
   return {
     source: p.id,
@@ -219,8 +244,8 @@ export function brief(p: Project, index: number) {
     campaign: p.campaign,
     clip,
     timebase: 'source microseconds',
-    first,
-    last,
-    transcript: p.cues.slice(from, last + 3).map((c, i) => ({ cue: from + i, ...c })),
+    first: empty ? null : first,
+    last: empty ? null : last,
+    transcript: empty ? [] : p.cues.slice(from, last + 3).map((c, i) => ({ cue: from + i, ...c })),
   }
 }

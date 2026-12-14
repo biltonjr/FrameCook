@@ -55,13 +55,14 @@ const plan = z
 // The import surface deliberately excludes rendering, campaign overrides and automatic edits.
 export async function directDraft(store: Store, home: string, source: string, raw: unknown) {
   const data = plan
-    .pick({ name: true, version: true, clips: true })
+    .pick({ name: true, version: true, clips: true, allowUncaptioned: true })
     .extend({ source: z.string() })
     .strict()
     .parse(raw)
   if (source !== data.source) throw Error('WRONG_SOURCE')
   if (data.clips.some((c) => !c.direction)) throw Error('MISSING_DIRECTION')
-  return produce(store, home, source, { name: data.name, version: data.version, clips: data.clips })
+  const { source: _source, ...proposal } = data
+  return produce(store, home, source, proposal)
 }
 
 export async function scout(p: Project, raw: unknown, sourcePath?: string) {
