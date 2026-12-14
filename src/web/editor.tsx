@@ -836,7 +836,13 @@ export function Editor({
                   />
                 )}
                 {!original && !composed && inside && insert && (
-                  <InsertPreview key={insert.at} item={insert} at={at} playing={playing} />
+                  <InsertPreview
+                    key={insert.at}
+                    item={insert}
+                    at={at}
+                    playing={playing}
+                    captionBand={clip.captionBand}
+                  />
                 )}
                 {joinFx && joinFx.flash > 0.01 && (
                   <div

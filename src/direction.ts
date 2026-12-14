@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { highlights, within, type Cue } from './captions.ts'
-import { maxInserts, insertLimit } from './cutaways.ts'
+import { insertLimit, insertModes, maxInserts } from './cutaways.ts'
 import type { Edit, Project } from './model.ts'
 import { maxBeats } from './zoom.ts'
 import { clipDuration, clipSegments, segmentAtSource, sourceToOutput } from './segments.ts'
@@ -29,6 +29,7 @@ export const directionSchema = z
                 asset: z.string().regex(/^[a-f0-9]{64}$/),
                 duration: index.min(300000).max(insertLimit),
                 offset: index.max(insertLimit),
+                mode: z.enum(insertModes).optional(),
               })
               .strict()
               .refine((i) => i.offset + i.duration <= insertLimit)

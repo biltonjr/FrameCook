@@ -5,6 +5,12 @@
   pointer-events: none;
   object-fit: cover;
 }
+.insert-preview.insert-card {
+  inset: auto;
+  box-sizing: border-box;
+  border: 0.74cqw solid #fafaf7;
+  box-shadow: 0 1.4cqw 3.2cqw rgba(0, 0, 0, 0.48);
+}
 .inspector .inserts {
   grid-template-columns: minmax(0, 1fr);
 }

@@ -90,6 +90,45 @@ test('a decoded insert covers only the picture and ends at its out point', async
     assert.ok(pixel('0.6', 500)[0] > 200)
     assert.ok(pixel('0.6', 1500)[0] < 60)
     assert.ok(pixel('1.2', 500)[2] > 200)
+
+    // Floating card B-roll renders centered in upper showcase while keeping the speaker visible below.
+    const cardDir = join(home, 'card')
+    await render(
+      src,
+      cardDir,
+      {
+        title: 'Card',
+        start: 0,
+        end: 1500000,
+        x: 50,
+        position: 18,
+        style: 'off',
+        hook: '',
+        inserts: [{ asset, at: 300000, duration: 800000, offset: 0, mode: 'card' }],
+      },
+      [],
+      () => {},
+      home,
+    )
+    const cardPixel = (at: string, x: number, y: number) =>
+      ff(
+        '-ss',
+        at,
+        '-i',
+        join(cardDir, 'clip.mp4'),
+        '-vf',
+        `crop=10:10:${x}:${y},scale=1:1`,
+        '-pix_fmt',
+        'rgb24',
+        '-frames:v',
+        '1',
+        '-f',
+        'rawvideo',
+        '-',
+      )
+    assert.ok(cardPixel('0.7', 530, 500)[0] > 200, 'expected red inside floating card')
+    assert.ok(cardPixel('0.7', 530, 1300)[2] > 200, 'expected blue speaker visible below card')
+    assert.ok(cardPixel('0.7', 40, 500)[2] > 200, 'expected blue background beside card')
   } finally {
     await rm(home, { recursive: true, force: true })
   }

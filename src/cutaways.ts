@@ -1,11 +1,24 @@
+export const insertModes = ['full', 'card'] as const
+export type InsertMode = (typeof insertModes)[number]
+
 export interface Cutaway {
   asset: string
   at: number
   duration: number
   offset: number
+  mode?: InsertMode
 }
 export const maxInserts = 6
 export const insertLimit = 8000000
+
+// Shared floating B-roll showcase geometry (1080px canvas, clear of top/right safe zones).
+export function insertCardBox(pictureHeight: number) {
+  const width = 760
+  const height = Math.min(540, Math.round((pictureHeight * 0.34) / 2) * 2)
+  const x = (1080 - width) / 2
+  const y = Math.round(pictureHeight * 0.145)
+  return { x, y, width, height, border: 8 }
+}
 
 export function trimInserts(items: Cutaway[] | undefined, start: number, end: number) {
   return (items ?? []).flatMap((item) => {

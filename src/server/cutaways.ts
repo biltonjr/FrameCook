@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, rm, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { insertLimit, maxInserts, type Cutaway } from '../cutaways.ts'
+import { insertCardBox, insertLimit, insertModes, maxInserts, type Cutaway } from '../cutaways.ts'
 import { SECOND } from '../time.ts'
 
 const run = promisify(execFile)
@@ -17,6 +17,7 @@ export const inserts = z
       at: us,
       duration: us.positive().max(insertLimit),
       offset: us.max(insertLimit),
+      mode: z.enum(insertModes).optional(),
     }),
   )
   .max(maxInserts)
@@ -149,9 +150,59 @@ export async function verifiedInsert(root: string, item: Cutaway) {
 
 export function insertFilter(items: Cutaway[], start: number, height: number) {
   return items
-    .map(({ at, duration, offset }, i) => {
+    .map(({ at, duration, offset, mode }, i) => {
       const from = (at - start) / SECOND
       const until = from + duration / SECOND
+      if (mode === 'card') {
+        const box = insertCardBox(height)
+        const padW = box.width + box.border * 2
+        const padH = box.height + box.border * 2
+        return (
+          '[main' +
+          i +
+          '];movie=insert' +
+          i +
+          '.mp4:dec_threads=1,trim=start=' +
+          offset / SECOND +
+          ':duration=' +
+          duration / SECOND +
+          ',setpts=PTS-STARTPTS+' +
+          from +
+          '/TB,scale=' +
+          box.width +
+          ':' +
+          box.height +
+          ':force_original_aspect_ratio=increase,crop=' +
+          box.width +
+          ':' +
+          box.height +
+          ',pad=' +
+          padW +
+          ':' +
+          padH +
+          ':' +
+          box.border +
+          ':' +
+          box.border +
+          ':color=0xfafaf7,setsar=1[cut' +
+          i +
+          '];[main' +
+          i +
+          '][cut' +
+          i +
+          ']overlay=x=' +
+          (box.x - box.border) +
+          ":y='" +
+          (box.y - box.border) +
+          '+36*pow(max(0,1-(t-' +
+          from +
+          ")/0.16),2)':enable='gte(t," +
+          from +
+          ')*lt(t,' +
+          until +
+          ")'"
+        )
+      }
       return (
         '[main' +
         i +
