@@ -10,6 +10,7 @@ import { leadPlan, reorder } from '../lead.ts'
 import { assemble } from './lead.ts'
 import { loadOverlay } from './overlay.ts'
 import { inspect, trackObject } from './vision.ts'
+import { inspectOnScreenText } from './ocr.ts'
 import { trackTargetSchema } from '../tracking.ts'
 import { edit, patch } from './store.ts'
 import express, { type ErrorRequestHandler, type Response } from 'express'
@@ -365,6 +366,18 @@ export function application(home: string, port: number) {
       .parse(req.body)
     if (p.version !== data.version) throw Error('CONFLICT')
     res.json(await trackObject(source(p.id), p, data.clip, data.target))
+  })
+  app.post('/api/projects/:id/ocr', async (req, res) => {
+    const p = store.read(req.params.id)
+    const data = z
+      .object({
+        version: z.number().int(),
+        clip: edit,
+        count: z.number().int().min(1).max(8).optional(),
+      })
+      .parse(req.body)
+    if (p.version !== data.version) throw Error('CONFLICT')
+    res.json(await inspectOnScreenText(source(p.id), p, data.clip, { count: data.count }))
   })
   app.get('/api/projects/:id/waveform', async (req, res) => {
     const p = store.read(req.params.id)

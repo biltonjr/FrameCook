@@ -87,6 +87,7 @@ async function main() {
         'produce ID FILE_OR_STDIN_DASH',
         'analyze ID INDEX',
         'track ID INDEX X Y W H',
+        'ocr ID INDEX [COUNT]',
         'align ID INDEX',
         'review ID INDEX [PLAN]',
         'preview ID INDEX [PLAN]',
@@ -220,6 +221,12 @@ async function main() {
       target,
     })
   }
+  if (op === 'ocr')
+    return request(path + '/ocr', 'POST', {
+      version: p.version,
+      clip: p.clips[Number(arg)],
+      ...(extra ? { count: Number(extra) } : {}),
+    })
   if (op === 'audio') return audio(p)
   if (op === 'stitch' && arg) return stitch(p, arg)
   if (op === 'captions')

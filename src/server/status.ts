@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { batch } from './batch.ts'
 import { motionReady } from './graphics.ts'
+import { ocrReady } from './ocr.ts'
 import { proxyPath } from './proxy.ts'
 import { trackerReady, visionReady } from './vision.ts'
 import type { Store } from './store.ts'
@@ -108,6 +109,7 @@ export function serviceStatus(store: Store, root: string, startedAt: number) {
       motion: motionReady(),
       vision: visionReady(),
       tracker: trackerReady(),
+      ocr: ocrReady(),
       speech: existsSync(resolve('.framecook-tools/vosk-model-small-es-0.42')),
     },
     activeJobs,
