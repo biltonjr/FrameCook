@@ -3,7 +3,8 @@ import { Pause, Play, SlidersHorizontal, Sparkles, Volume2 } from 'lucide-react'
 import { diffVariants, matchedPlaybackVolumes, type VariantVariable } from '../compare.ts'
 import type { Edit, Project } from '../model.ts'
 import { clipDuration, outputToSource, sourceToOutput } from '../segments.ts'
-import { variantIssue } from '../hooklab.ts'
+import { designs, type Design } from '../graphics.ts'
+import { hookSettings, variantIssue } from '../hooklab.ts'
 import { hookSounds } from '../sound.ts'
 import { clock, SECOND } from '../time.ts'
 import type { Translate } from './timeline.tsx'
@@ -44,6 +45,8 @@ export function ComparePanel({
   const [lufsMap, setLufsMap] = useState<Record<string, number>>({})
   const [labIdx, setLabIdx] = useState(index)
   const [labHook, setLabHook] = useState('')
+  const [labTemplate, setLabTemplate] = useState<Design | ''>('')
+  const [labBadge, setLabBadge] = useState('')
   const [labSound, setLabSound] = useState<(typeof hookSounds)[number] | ''>('')
   const [labRender, setLabRender] = useState(false)
   const [labBusy, setLabBusy] = useState(false)
@@ -121,12 +124,19 @@ export function ComparePanel({
   }
 
   const base = p.clips[labIdx]
+  const graphics = {
+    ...(labTemplate ? { template: labTemplate } : {}),
+    ...(labBadge.trim() ? { badge: labBadge.trim() } : {}),
+  }
   const variant = {
+    ...(Object.keys(graphics).length ? { graphics } : {}),
     ...(labHook.trim() ? { hook: labHook.trim() } : {}),
     ...(labSound ? { hookSound: labSound } : {}),
   }
   const issue =
-    base && (labHook.trim() || labSound) ? variantIssue(base, { ...base, ...variant }) : undefined
+    base && Object.keys(variant).length
+      ? variantIssue(base, hookSettings(base, variant))
+      : undefined
   const problems = {
     IDENTICAL_VARIANT: t(
       'Estos ajustes son idénticos al original.',
@@ -154,6 +164,8 @@ export function ComparePanel({
         render: labRender,
       })
       setLabHook('')
+      setLabTemplate('')
+      setLabBadge('')
       setLabSound('')
       setLabNote(
         t('Variante creada', 'Variant created') +
@@ -260,6 +272,29 @@ export function ComparePanel({
           />
         </label>
         <label>
+          {t('Plantilla del gancho', 'Hook template')}
+          <select
+            value={labTemplate}
+            onChange={(e) => setLabTemplate(e.target.value as Design | '')}
+          >
+            <option value="">{t('Igual al base', 'Same as base')}</option>
+            {designs.map((design) => (
+              <option key={design} value={design}>
+                {design}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {t('Etiqueta del gancho', 'Hook badge')}
+          <input
+            maxLength={32}
+            placeholder={t('Igual al base', 'Same as base')}
+            value={labBadge}
+            onChange={(e) => setLabBadge(e.target.value)}
+          />
+        </label>
+        <label>
           {t('Sonido del gancho', 'Hook sound')}
           <select
             value={labSound}
@@ -286,7 +321,7 @@ export function ComparePanel({
         <button
           type="button"
           className="primary lab-create"
-          disabled={labBusy || !!issue || !base || (!labHook.trim() && !labSound)}
+          disabled={labBusy || !!issue || !base || !Object.keys(variant).length}
           onClick={() => void createVariant()}
         >
           {labBusy ? t('Creando…', 'Creating…') : t('Crear variante A/B', 'Create A/B variant')}

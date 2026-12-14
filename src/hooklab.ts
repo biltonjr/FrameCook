@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { defaults } from './graphics.ts'
+import { visualFields } from './looks.ts'
 import { diffVariants } from './compare.ts'
 import { hookMotions, hookStyles, hookSpans } from './hooks.ts'
 import type { Edit, Project } from './model.ts'
@@ -9,6 +11,11 @@ export const hookVariantSpec = z
   .object({
     label: z.string().trim().min(1).max(60).optional(),
     hook: z.string().trim().max(80).optional(),
+    graphics: visualFields.graphics
+      .unwrap()
+      .pick({ template: true, badge: true })
+      .partial()
+      .optional(),
     hookStyle: z.enum(hookStyles).optional(),
     hookMotion: z.enum(hookMotions).optional(),
     hookSound: z.enum(hookSounds).optional(),
@@ -34,6 +41,27 @@ export const hookLabRequest = z
   .strict()
 
 export type HookVariantSpec = z.infer<typeof hookVariantSpec>
+
+export function hookSettings(base: Edit, spec: HookVariantSpec): Edit {
+  const change = spec.graphics
+  const result: Edit = {
+    ...base,
+    ...(spec.hook !== undefined ? { hook: spec.hook } : {}),
+    ...(spec.hookStyle !== undefined ? { hookStyle: spec.hookStyle } : {}),
+    ...(spec.hookMotion !== undefined ? { hookMotion: spec.hookMotion } : {}),
+    ...(spec.hookSound !== undefined ? { hookSound: spec.hookSound } : {}),
+    ...(spec.hookSoundAt !== undefined ? { hookSoundAt: spec.hookSoundAt } : {}),
+  }
+  if (change?.template || change?.badge || (base.graphics?.badge && change?.badge === '')) {
+    const current = base.graphics ?? {
+      ...defaults[change.template ?? 'marker'],
+      matchCaptions: false,
+    }
+    result.graphics = { ...current, ...change }
+    if (change.badge === '') delete result.graphics.badge
+  }
+  return result
+}
 
 // Move a teaser slice to the opening while keeping all source segments disjoint.
 function prependTeaser(base: Edit, teaser: Segment, duration: number): Segment[] {
@@ -77,13 +105,8 @@ export function buildHookVariants(p: Project, index: number, specs: HookVariantS
     const suffix = String.fromCharCode(66 + i)
     const title = (spec.label ?? `${base.title} · ${suffix}`).slice(0, 120)
     const variant: Edit = {
-      ...base,
+      ...hookSettings(base, spec),
       title,
-      ...(spec.hook !== undefined ? { hook: spec.hook } : {}),
-      ...(spec.hookStyle !== undefined ? { hookStyle: spec.hookStyle } : {}),
-      ...(spec.hookMotion !== undefined ? { hookMotion: spec.hookMotion } : {}),
-      ...(spec.hookSound !== undefined ? { hookSound: spec.hookSound } : {}),
-      ...(spec.hookSoundAt !== undefined ? { hookSoundAt: spec.hookSoundAt } : {}),
     }
     if (spec.teaser) {
       const segments = prependTeaser(base, spec.teaser, p.duration)

@@ -583,9 +583,10 @@ try {
   await overlayPage.locator('.batch-open').click()
   await overlayBatch.getByRole('button', { name: 'Compare A/B' }).click()
   await overlayBatch.locator('.compare-empty, .compare-panel').first().waitFor()
-  await overlayBatch
-    .locator('.hook-lab input[type=text], .hook-lab input:not([type])')
-    .fill('Alternative hook B?')
+  await overlayBatch.getByLabel('Hook template').selectOption('kinetic')
+  await overlayBatch.getByText('Enable the opening title to test this variant.').waitFor()
+  await overlayBatch.getByLabel('Hook template').selectOption('')
+  await overlayBatch.getByLabel('Alternative hook').fill('Alternative hook B?')
   await overlayBatch.getByLabel('Hook sound').selectOption('ding')
   await overlayBatch.getByText('Change only the hook or only the sound.').waitFor()
   assert.ok(await overlayBatch.locator('.lab-create').isDisabled())

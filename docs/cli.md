@@ -58,13 +58,14 @@ Use an existing clip with an active title. Substitute its saved version and inde
   "index": 0,
   "variants": [
     { "label": "Question", "hook": "Which step took the longest?" },
+    { "label": "Animation", "graphics": { "template": "kinetic" } },
     { "label": "Sound", "hookSound": "ding" }
   ],
   "render": false
 }
 ```
 
-The service compares each of 1–5 variants to the base independently. It accepts `label`, `hook`, `hookStyle`, `hookMotion`, `hookSound` and a `teaser` source interval with `start` and `end`. Moving a teaser removes duplicated footage. Check joins and quote marks again. The project limit is 100 clips.
+The service compares each of 1–5 variants to the base independently. It accepts `label`, `hook`, `hookStyle`, `hookMotion`, `graphics` (template and/or badge), `hookSound`, `hookSoundAt` and a `teaser` source interval with `start` and `end`. Graphics inherit existing settings. An empty badge clears it. Without existing graphics, the first change enables animation with the selected template (default marker) and leaves captions independent. Start with an animated base to isolate a badge change. Moving a teaser removes duplicated footage. Check joins and quote marks again. The project limit is 100 clips.
 
 `IDENTICAL_VARIANT`, `MULTIPLE_VARIABLES` and `INACTIVE_HOOK` reject the request before saving. A label alone changes no render category. Related title settings share one category, so keep one setting different for a controlled test. The response contains `project`, `createdIndices`, `diffs` and `jobs`.
 

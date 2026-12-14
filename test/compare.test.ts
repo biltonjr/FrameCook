@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { once } from 'node:events'
 import { alignSourceTime, diffVariants, matchedPlaybackVolumes } from '../src/compare.ts'
-import { buildHookVariants } from '../src/hooklab.ts'
+import { buildHookVariants, hookVariantSpec } from '../src/hooklab.ts'
 import { application } from '../src/server/app.ts'
 import type { Edit } from '../src/model.ts'
 
@@ -170,6 +170,20 @@ test('matchedPlaybackVolumes attenuates the louder draft to equal LUFS without c
   const built = buildHookVariants(fakeProject, 0, [{ hook: 'Alt hook' }])
   assert.equal(built[0].clip.title, 'Take A · B')
   assert.equal(built[0].diff.singleVariable, true)
+  const [animated] = buildHookVariants(fakeProject, 0, [{ graphics: { template: 'kinetic' } }])
+  assert.deepEqual(animated.diff.changedVariables, ['hook'])
+  assert.equal(animated.clip.graphics?.matchCaptions, false)
+  const project = { ...fakeProject, clips: [animated.clip] }
+  const [tagged] = buildHookVariants(project, 0, [
+    hookVariantSpec.parse({ graphics: { badge: ' PART TWO ' } }),
+  ])
+  assert.deepEqual(tagged.clip.graphics, { ...animated.clip.graphics, badge: 'PART TWO' })
+  assert.equal(animated.clip.graphics?.badge, undefined)
+  assert.throws(
+    () => buildHookVariants(project, 0, [{ graphics: { badge: 'NEW' }, hookSound: 'ding' }]),
+    /MULTIPLE_VARIABLES/,
+  )
+  assert.equal(hookVariantSpec.safeParse({ graphics: { pace: 1 } }).success, false)
 })
 
 test('compare graphic controls as separate variables', () => {
