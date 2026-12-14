@@ -486,6 +486,7 @@ try {
   await overlayBatch.getByLabel('Required source').fill('Interview')
   await overlayBatch.getByLabel('Required hashtags').fill('demo')
   await overlayBatch.getByLabel('Final mention').fill('host')
+  await overlayBatch.getByLabel('Strict title template').check()
   assert.ok(await overlayBatch.evaluate((el) => el.scrollWidth <= el.clientWidth))
   await overlayBatch.getByRole('button', { name: 'Save profile' }).click()
   await overlayBatch.locator('.cut .copy-flags').first().waitFor()
@@ -499,6 +500,8 @@ try {
   await overlayCopy.locator('input').fill('Host explains the setup')
   await overlayCopy.locator('textarea').first().fill('From Interview @host')
   await overlayCopy.locator('textarea').last().fill('#demo')
+  await overlayCopy.locator('.copy-flags').waitFor()
+  await overlayCopy.locator('input').fill('Host explains the setup in Interview @host')
   assert.equal(await overlayCopy.locator('.copy-flags').count(), 0)
   await overlayPage.locator('.save').click()
   await overlayPage.waitForFunction(() => document.querySelector('.save').disabled)
@@ -589,7 +592,9 @@ try {
     .getByText('Title exceeds 100 characters on Shorts')
     .waitFor()
   await overlayCopy.locator('.platform-customize').click()
-  await overlayCopy.locator('.platform-override input').fill('Host explains the short setup')
+  await overlayCopy
+    .locator('.platform-override input')
+    .fill('Host explains the short setup in Interview @host')
   assert.equal(await overlayCopy.locator('.platform-warn').count(), 0)
   assert.ok(await overlayCopy.evaluate((el) => el.scrollWidth <= el.clientWidth))
   assert.equal(
@@ -604,7 +609,7 @@ try {
   await overlayCopy.locator('.platform-tabs').getByRole('tab', { name: 'Shorts' }).click()
   assert.equal(
     await overlayCopy.locator('.platform-override input').inputValue(),
-    'Host explains the short setup',
+    'Host explains the short setup in Interview @host',
   )
   assert.ok(await overlayCopy.evaluate((el) => el.scrollWidth <= el.clientWidth))
   // Voice polish, expanded SFX and one-click pause tightener on desktop + mobile.

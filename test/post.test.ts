@@ -9,8 +9,9 @@ import {
   cleanPlatformOverrides,
   formatPlatformPost,
   tailorAllPosts,
+  tailorClipPosts,
 } from '../src/post.ts'
-import { batch } from '../src/server/batch.ts'
+import { batch, postRules } from '../src/server/batch.ts'
 import { Store } from '../src/server/store.ts'
 
 test('tailors base publication copy for TikTok, Instagram Reels and YouTube Shorts', () => {
@@ -188,4 +189,47 @@ test('persists platform overrides in Store while preserving render reuse in batc
     store.db.close()
     await rm(temp, { recursive: true, force: true })
   }
+})
+
+test('strict title templates enforce position and placement on each platform independently', () => {
+  const rules = postRules.parse({
+    strictTitle: true,
+    titlePrefix: 'Alex',
+    allowedVerbs: ['enseña', 'habla de'],
+    source: 'podcast Demo',
+    finalMention: '@alex',
+    hashtags: ['#demo'],
+  })
+  const post = {
+    title: 'Alex critica a quien enseña marketing',
+    description: 'en podcast Demo @alex',
+    hashtags: '#demo',
+  }
+  const bad = ['POST_TITLE_VERB', 'POST_SOURCE', 'POST_FINAL_MENTION']
+  assert.deepEqual(postChecksFor({ ...rules, strictTitle: false }, post), [])
+  assert.deepEqual(postChecksFor(rules, post), bad)
+  const title = 'Alex enseña marketing en podcast Demo @alex'
+  const all = tailorClipPosts(
+    { title, hook: '', post: { ...post, platforms: { shorts: { title } } } },
+    rules,
+  )
+  assert.deepEqual(all.shorts.campaignChecks, [])
+  assert.deepEqual(all.tiktok.campaignChecks, bad)
+  assert.deepEqual(tailorClipPosts({ title, hook: '' }, rules).shorts.campaignChecks, [
+    'POST_TITLE',
+    'POST_HASHTAGS',
+  ])
+  assert.deepEqual(
+    postChecksFor(rules, {
+      ...post,
+      title: 'Alex habla de marketing en podcast Demo @alex',
+      description: 'More details',
+    }),
+    [],
+  )
+  assert.deepEqual(postChecksFor(rules, { ...post, title: title + ' hoy' }), ['POST_FINAL_MENTION'])
+  assert.deepEqual(
+    postChecksFor({ strictTitle: true, allowedVerbs: ['enseña'] }, { ...post, title: 'Enseñamos' }),
+    ['POST_TITLE_VERB'],
+  )
 })

@@ -11,6 +11,7 @@ export interface OverlayDeclaration {
 export type OverlayStatus = 'none' | 'undeclared' | 'verified' | 'stale'
 export interface PostRules {
   requireTitle?: boolean
+  strictTitle?: boolean
   titlePrefix?: string
   allowedVerbs?: string[]
   source?: string
@@ -120,15 +121,22 @@ export function postChecksFor(
   if (!rules) return []
   const flags: string[] = []
   const explicitTitle = options?.hasExplicitTitle ?? true
-  if (rules.requireTitle && (!explicitTitle || !post.title.trim())) flags.push('POST_TITLE')
+  if ((rules.requireTitle || rules.strictTitle) && (!explicitTitle || !post.title.trim()))
+    flags.push('POST_TITLE')
   const rest = rules.titlePrefix ? afterPrefix(post.title, rules.titlePrefix) : undefined
   if (rules.titlePrefix && rest === null) flags.push('POST_TITLE_PREFIX')
   if (rules.allowedVerbs?.length) {
     const scope = rest !== undefined && rest !== null ? rest : post.title
-    if (!rules.allowedVerbs.some((verb) => containsPhrase(scope, verb)))
-      flags.push('POST_TITLE_VERB')
+    const valid = rules.allowedVerbs.some((verb) =>
+      rules.strictTitle
+        ? rest !== null && afterPrefix(scope, verb) !== null
+        : containsPhrase(scope, verb),
+    )
+    if (!valid) flags.push('POST_TITLE_VERB')
   }
-  const prose = [post.title, post.description].filter(Boolean).join(' ')
+  const prose = rules.strictTitle
+    ? post.title
+    : [post.title, post.description].filter(Boolean).join(' ')
   if (rules.source && !containsPhrase(prose, rules.source)) flags.push('POST_SOURCE')
   const full = [post.title, post.description, post.hashtags].filter(Boolean).join('\n')
   if (rules.hashtags?.length) {
@@ -138,7 +146,9 @@ export function postChecksFor(
     if (!rules.hashtags.every((t) => found.has(t.normalize('NFC').toLowerCase())))
       flags.push('POST_HASHTAGS')
   }
-  if (rules.finalMention) {
+  if (rules.finalMention && rules.strictTitle) {
+    if (!endsWithMention(post.title, rules.finalMention)) flags.push('POST_FINAL_MENTION')
+  } else if (rules.finalMention) {
     const body = [post.title, post.description].filter(Boolean).join('\n')
     const tags = post.hashtags.trim()
     const onlyTags =

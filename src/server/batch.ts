@@ -18,6 +18,7 @@ const mention = z
 export const postRules = z
   .object({
     requireTitle: z.boolean().optional(),
+    strictTitle: z.boolean().optional(),
     titlePrefix: z.string().trim().min(1).max(80).optional(),
     allowedVerbs: z.array(z.string().trim().min(1).max(40)).min(1).max(40).optional(),
     source: z.string().trim().min(1).max(120).optional(),

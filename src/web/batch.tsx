@@ -80,6 +80,7 @@ function Profile({
         : '@' + rawMention
       : undefined
     const next: PostRules = {
+      ...(r.strictTitle ? { strictTitle: true } : {}),
       ...(r.requireTitle ? { requireTitle: true } : {}),
       ...(titlePrefix ? { titlePrefix } : {}),
       ...(allowedVerbs.length ? { allowedVerbs } : {}),
@@ -240,6 +241,22 @@ function Profile({
               />
               {t('Exigir texto de publicación', 'Require explicit post copy')}
             </label>
+            <label className="wide row">
+              <input
+                type="checkbox"
+                checked={!!c.postRules?.strictTitle}
+                onChange={(e) => patchRules({ strictTitle: e.target.checked })}
+              />
+              {t('Plantilla estricta de título', 'Strict title template')}
+            </label>
+            {c.postRules?.strictTitle && (
+              <small className="wide">
+                {t(
+                  'Escribe el título del post. Si configuras un verbo, debe ir al inicio o justo después del prefijo. Incluye la fuente y termina con la mención si las exiges.',
+                  'Write an explicit post title. A required verb must come first or immediately after the prefix. Include the source and end with the mention if required.',
+                )}
+              </small>
+            )}
             <label>
               {t('Prefijo del título del post', 'Post title prefix')}
               <input
