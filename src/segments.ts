@@ -53,6 +53,24 @@ export function validSegments(segments: Segment[], duration: number) {
   return sorted.every((s, i) => !i || s.start >= sorted[i - 1].end)
 }
 
+export function overlapUs(a: Timed, b: Timed) {
+  let total = 0
+  let first = Infinity
+  let last = -1
+  for (const sa of clipSegments(a)) {
+    for (const sb of clipSegments(b)) {
+      const start = Math.max(sa.start, sb.start)
+      const end = Math.min(sa.end, sb.end)
+      if (end > start) {
+        total += end - start
+        first = Math.min(first, start)
+        last = Math.max(last, end)
+      }
+    }
+  }
+  return { total, sharedSource: last > first ? { start: first, end: last } : null }
+}
+
 export function segmentAtSource(clip: Timed, sourceUs: number) {
   return clipSegments(clip).find((s) => sourceUs >= s.start && sourceUs < s.end)
 }

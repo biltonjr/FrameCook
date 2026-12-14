@@ -176,3 +176,27 @@ test('produce creates an independent project on the same immutable source and qu
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('review and production use retained segments, including interleaved cuts', async () => {
+  const { review } = await import('../src/review.ts')
+  const store = new Store(':memory:')
+  const root = await mkdtemp(join(tmpdir(), 'fc-gaps-'))
+  try {
+    const range = (a: number, b: number) => ({ start: a * 1e6, end: b * 1e6 })
+    const a = { ...p.clips[0], ...range(0, 18), segments: [range(0, 6), range(12, 18)] }
+    const b = { ...p.clips[0], ...range(6, 12) }
+    const source = { ...p, clips: [a, b] }
+    store.create(source)
+    await writeFile(join(root, p.id + '.video'), 'fixture')
+    const run = (clips: Project['clips']) =>
+      produce(store, root, p.id, { version: 1, name: 'Segments', clips })
+    assert.deepEqual(review(source, 0).related, [])
+    assert.ok((await run([a, b])).id)
+    await assert.rejects(run([a, { ...b, end: 13e6 }]), /OVERLAPPING_CUTS/)
+    const repeated = { ...a, ...range(18, 42), segments: [range(36, 42), range(18, 24)] }
+    await assert.rejects(run([repeated, { ...b, ...range(24, 36) }]), /REPEATED_CUT/)
+  } finally {
+    store.db.close()
+    await rm(root, { recursive: true, force: true })
+  }
+})

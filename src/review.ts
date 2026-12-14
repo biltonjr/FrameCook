@@ -6,7 +6,7 @@ import { direct } from './direction.ts'
 import { zoomSpans, suggestBeat } from './zoom.ts'
 import { hookSpans } from './hooks.ts'
 import { cueGaps, cueSource, highlights } from './captions.ts'
-import { clipCues, clipDuration, clipSegments } from './segments.ts'
+import { clipCues, clipDuration, clipSegments, overlapUs } from './segments.ts'
 import type { Project } from './model.ts'
 
 // Provide evidence for editorial review, leaving the recommendation to a person or agent.
@@ -62,7 +62,7 @@ export function review(p: Project, index: number) {
     : null
   const related = p.clips.flatMap((other, i) => {
     if (i === index) return []
-    const overlap = Math.max(0, Math.min(end, other.end) - Math.max(start, other.start))
+    const overlap = overlapUs(clip, other).total
     const shorter = Math.min(duration, clipDuration(other))
     const samePassage = shorter > 0 && overlap >= shorter * 0.5
     const repeatedHook =

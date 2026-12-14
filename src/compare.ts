@@ -1,28 +1,16 @@
 import type { Edit } from './model.ts'
-import { clipDuration, clipSegments, outputToSource, sourceToOutput } from './segments.ts'
+import {
+  clipDuration,
+  clipSegments,
+  overlapUs,
+  outputToSource,
+  sourceToOutput,
+} from './segments.ts'
 
 export type VariantVariable =
   'hook' | 'framing' | 'music' | 'captions' | 'audio' | 'timing' | 'overlays'
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
-
-function overlapUs(a: Edit, b: Edit) {
-  let total = 0
-  let first = Infinity
-  let last = -1
-  for (const sa of clipSegments(a)) {
-    for (const sb of clipSegments(b)) {
-      const start = Math.max(sa.start, sb.start)
-      const end = Math.min(sa.end, sb.end)
-      if (end > start) {
-        total += end - start
-        first = Math.min(first, start)
-        last = Math.max(last, end)
-      }
-    }
-  }
-  return { total, sharedSource: last > first ? { start: first, end: last } : null }
-}
 
 // Identify which editorial dimensions differ between two versions and whether
 // they represent variants of the same passage rather than separate publishable clips.

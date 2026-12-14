@@ -1,4 +1,5 @@
 import type { Project } from './model.ts'
+import { overlapUs } from './segments.ts'
 import { SECOND } from './time.ts'
 
 export type Signal =
@@ -149,7 +150,8 @@ export function scoutReport(
       norm += (b > a ? ' ' : '') + normalized[b]
       if (text.length > 3500) break
       if (length < min || text.length < 35) continue
-      if (exclude && p.clips.some((c) => intersects({ start: u.start, end: v.end }, c))) break
+      if (exclude && p.clips.some((c) => overlapUs({ start: u.start, end: v.end }, c).total > 0))
+        break
       if (ad.test(norm)) break
       if (query && !norm.includes(query)) continue
       const signals: Signal[] = []
@@ -270,7 +272,7 @@ export function scoutReport(
       signals,
       before: units[a - 1]?.text ?? '',
       after: units[b + 1]?.text ?? '',
-      overlaps: p.clips.flatMap((c, i) => (intersects({ start, end }, c) ? [i] : [])),
+      overlaps: p.clips.flatMap((c, i) => (overlapUs({ start, end }, c).total > 0 ? [i] : [])),
       ...(mediaSummary ? { media: mediaSummary } : {}),
     })
     seen.push({ words, payoff: cleanPayoff })

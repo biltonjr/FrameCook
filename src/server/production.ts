@@ -6,7 +6,7 @@ import { direct } from '../direction.ts'
 import { verifiedInsert } from './cutaways.ts'
 import { scoutReport } from '../moments.ts'
 import { scanMediaSignals } from './media.ts'
-import { within } from '../captions.ts'
+import { clipCues, overlapUs } from '../segments.ts'
 import type { Project, Edit } from '../model.ts'
 import { profile } from './batch.ts'
 import { edit, type Store } from './store.ts'
@@ -84,9 +84,8 @@ function validateRanges(p: Project, clips: Edit[]) {
   const seen = new Set<string>()
   for (const [i, c] of clips.entries()) {
     if (c.start + 500000 > c.end || c.end > p.duration) throw Error('INVALID_RANGE')
-    if (clips.slice(0, i).some((x) => x.start < c.end && x.end > c.start))
-      throw Error('OVERLAPPING_CUTS')
-    const text = within(p.cues, c.start, c.end)
+    if (clips.slice(0, i).some((x) => overlapUs(x, c).total > 0)) throw Error('OVERLAPPING_CUTS')
+    const text = clipCues(c, p.cues)
       .map((q) => q.text)
       .join(' ')
       .toLowerCase()
