@@ -15,7 +15,7 @@ const clip: Edit = {
   wordWindow: 2,
   hook: 'First words',
   hookStyle: 'split',
-  graphics: { ...defaults.impact, focus: 1 },
+  graphics: { ...defaults.impact, focus: 1, badge: 'SERIES A' },
   hookLevel: -23,
   hookSound: 'tap',
   captionBand: true,
@@ -40,13 +40,13 @@ test('a saved look strips all source-specific fields and emphasis', () => {
     captionBand: false,
     hookSound: 'off' as const,
     style: 'white' as const,
-    graphics: { ...defaults.marker, focus: 2 },
+    graphics: { ...defaults.marker, focus: 2, badge: 'DAY 12' },
   }
   const result = applyLook(target, look)
   assert.deepEqual(JSON.parse(JSON.stringify(result)), {
     ...target,
     style: 'karaoke',
-    graphics: { ...defaults.impact, focus: 2 },
+    graphics: { ...defaults.impact, focus: 2, badge: 'DAY 12' },
   })
   assert.equal(target.graphics.template, 'marker')
 })

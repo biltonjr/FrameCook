@@ -19,6 +19,7 @@ export const visualFields = {
       pace: z.number().min(0.6).max(1.6),
       matchCaptions: z.boolean(),
       focus: z.number().int().min(0).max(79).optional(),
+      badge: z.string().trim().max(32).optional(),
     })
     .strict()
     .optional(),
@@ -33,7 +34,7 @@ export const visualFields = {
 // Word emphasis belongs to the destination text. Keep assets, geometry and audio out of presets.
 const lookSchema = z.object({
   ...visualFields,
-  graphics: visualFields.graphics.unwrap().omit({ focus: true }).strip().optional(),
+  graphics: visualFields.graphics.unwrap().omit({ focus: true, badge: true }).strip().optional(),
 })
 export type Look = z.infer<typeof lookSchema>
 export const lookOf = (clip: Edit) => lookSchema.parse(clip)
@@ -214,7 +215,11 @@ export function applyLook(clip: Edit, look: Look): Edit {
     captionMotion: look.captionMotion,
     captionTheme,
     progressBar,
-    graphics: graphics && { ...graphics, focus: clip.graphics?.focus },
+    graphics: graphics && {
+      ...graphics,
+      focus: clip.graphics?.focus,
+      ...(clip.graphics?.badge ? { badge: clip.graphics.badge } : {}),
+    },
     hookStyle: hidden ? 'off' : hookStyle,
     hookMotion,
     hookDuration,

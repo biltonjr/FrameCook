@@ -53,6 +53,8 @@ export function StyleLibrary({
     marker: t('Trazo', 'Marker'),
     impact: t('Impacto', 'Impact'),
     editorial: 'Editorial',
+    headline: t('Titular', 'Headline'),
+    kinetic: t('Cinético', 'Kinetic'),
   }
   const captions = {
     karaoke: 'Karaoke × ' + (look.wordWindow ?? 4),

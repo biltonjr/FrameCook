@@ -2,7 +2,7 @@ import { hookSpans } from './hooks.ts'
 import type { Edit } from './model.ts'
 import { SECOND } from './time.ts'
 
-export const designs = ['marker', 'impact', 'editorial'] as const
+export const designs = ['marker', 'impact', 'editorial', 'headline', 'kinetic'] as const
 export type Design = (typeof designs)[number]
 export type Graphics = {
   template: Design
@@ -10,14 +10,17 @@ export type Graphics = {
   pace: number
   matchCaptions: boolean
   focus?: number
+  badge?: string
 }
 export const defaults: Record<Design, Graphics> = {
   marker: { template: 'marker', color: '#ffd364', pace: 1, matchCaptions: true },
   impact: { template: 'impact', color: '#c1fa52', pace: 1.25, matchCaptions: true },
   editorial: { template: 'editorial', color: '#71e1d6', pace: 0.85, matchCaptions: true },
+  headline: { template: 'headline', color: '#ff5c5c', pace: 1.1, matchCaptions: true },
+  kinetic: { template: 'kinetic', color: '#ffd364', pace: 1.3, matchCaptions: true },
 }
 export const fps = 30,
-  stripHeight = 320,
+  stripHeight = 380,
   stripInset = 20
 export const frameAt = (us: number) => Math.floor((us * fps) / SECOND)
 export function graphicPlan(c: Edit) {
@@ -37,7 +40,15 @@ export function graphicPlan(c: Edit) {
     }
   })
   const { template, color, pace } = c.graphics
-  return { template, color, pace, phrases, frames: phrases.at(-1)!.to }
+  const badge = c.graphics.badge?.trim() || undefined
+  return {
+    template,
+    color,
+    pace,
+    ...(badge ? { badge } : {}),
+    phrases,
+    frames: phrases.at(-1)!.to,
+  }
 }
 export type GraphicPlan = NonNullable<ReturnType<typeof graphicPlan>>
 export function captionColor(c: Edit) {
@@ -46,14 +57,39 @@ export function captionColor(c: Edit) {
 export function readableOn(hex: string) {
   const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
   const [r, g, b] = channels.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-  return r * 0.2126 + g * 0.7152 + b * 0.0722 > 0.2 ? '#10141a' : '#ffffff'
+  return r * 0.2126 + g * 0.7152 + b * 0.722 > 0.2 ? '#10141a' : '#ffffff'
 }
 
 export function layoutWords(widths: number[], template: Design) {
-  const maxWidth = template === 'editorial' ? 824 : 866
-  const target = template === 'impact' ? 96 : template === 'marker' ? 84 : 76
+  const maxWidth =
+    template === 'headline'
+      ? 808
+      : template === 'editorial'
+        ? 824
+        : template === 'kinetic'
+          ? 840
+          : 866
+  const target =
+    template === 'impact'
+      ? 96
+      : template === 'kinetic'
+        ? 86
+        : template === 'marker'
+          ? 84
+          : template === 'editorial'
+            ? 76
+            : 74
+  const gapFactor = template === 'impact' ? 0.37 : template === 'kinetic' ? 0.3 : 0.25
+  const lineFactor =
+    template === 'impact'
+      ? 1.32
+      : template === 'kinetic'
+        ? 1.28
+        : template === 'headline'
+          ? 1.22
+          : 1.18
   for (let size = target; size >= 26; size -= 2) {
-    const gap = size * (template === 'impact' ? 0.37 : 0.25)
+    const gap = size * gapFactor
     const lines = [{ width: 0, tokens: [] as { index: number; x: number; w: number }[] }]
     for (const [index, em] of widths.entries()) {
       const w = Math.min(maxWidth, Math.ceil(em * size))
@@ -66,7 +102,7 @@ export function layoutWords(widths: number[], template: Design) {
       line.tokens.push({ index, x, w })
       line.width = x + w
     }
-    const height = size * (template === 'impact' ? 1.32 : 1.18) * lines.length
+    const height = size * lineFactor * lines.length
     if (lines.length === 2 && widths.length <= 4 && size > target * 0.73) continue
     if (
       size === 26 ||

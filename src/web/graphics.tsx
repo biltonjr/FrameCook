@@ -62,18 +62,28 @@ export function GraphicsPanel({
   }, [])
   const g = clip.graphics
   const plan = graphicPlan(clip)
-  const names = {
+  const names: Record<(typeof designs)[number], string> = {
     marker: t('Trazo', 'Marker'),
     impact: t('Impacto', 'Impact'),
     editorial: 'Editorial',
+    headline: t('Titular', 'Headline'),
+    kinetic: t('Cinético', 'Kinetic'),
   }
-  const notes = {
+  const notes: Record<(typeof designs)[number], string> = {
     marker: t(
       'Entrada por palabra y subrayado a mano.',
       'Word reveals and a hand-drawn underline.',
     ),
     impact: t('Golpes rápidos, mayúsculas y contraste.', 'Fast punches, capitals and contrast.'),
     editorial: t('Entrada por línea con una barra de color.', 'Line reveals with a colored rule.'),
+    headline: t(
+      'Tarjeta de alto contraste con barra superior y realce.',
+      'High-contrast editorial card with top accent bar and highlight.',
+    ),
+    kinetic: t(
+      'Rebote enérgico por palabra y etiqueta inclinada en el foco.',
+      'Springy word pops with a tilted sticker pill on the focus word.',
+    ),
   }
   const frame = Math.max(0, Math.min(frameAt(elapsed), (plan?.frames ?? 1) - 1))
   const words = plan?.phrases.flatMap((v) => v.words) ?? []
@@ -116,7 +126,12 @@ export function GraphicsPanel({
                 aria-pressed={g.template === id}
                 onClick={() =>
                   change({
-                    graphics: { ...defaults[id], focus: g.focus, matchCaptions: g.matchCaptions },
+                    graphics: {
+                      ...defaults[id],
+                      focus: g.focus,
+                      badge: g.badge,
+                      matchCaptions: g.matchCaptions,
+                    },
                   })
                 }
               >
@@ -128,6 +143,16 @@ export function GraphicsPanel({
             ))}
           </div>
           <small>{notes[g.template]}</small>
+          <label className="badge-field">
+            {t('Etiqueta superior (opcional)', 'Top badge (optional)')}
+            <input
+              type="text"
+              maxLength={32}
+              value={g.badge ?? ''}
+              placeholder={t('Ej. TÍBET · 4.600M', 'e.g. 1 HP · 1v4')}
+              onChange={(e) => adjust({ badge: e.target.value || undefined })}
+            />
+          </label>
           <div className="swatches" role="group" aria-label={t('Color de énfasis', 'Accent color')}>
             {palette.map((color) => (
               <button

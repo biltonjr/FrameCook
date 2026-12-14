@@ -66,6 +66,40 @@
   align-self: center;
   color: var(--mint);
 }
+.type-sample.sample-headline {
+  font-size: 17px;
+  line-height: 1.1;
+  background: #fafaf7;
+  color: #10141a;
+  padding: 3px 7px 2px;
+  border-radius: 5px;
+  border-top: 3px solid #ff5c5c;
+  align-self: center;
+}
+.type-sample.sample-kinetic {
+  font-size: 18px;
+  line-height: 1.1;
+  background: var(--gold);
+  color: #10141a;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 2px solid #10141a;
+  transform: rotate(-3deg);
+  align-self: center;
+}
+.badge-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.badge-field input {
+  background: #15171c;
+  color: var(--ink);
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 8px;
+}
 .graphics-tools .swatches {
   display: flex;
   justify-content: space-between;

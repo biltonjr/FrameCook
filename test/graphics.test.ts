@@ -50,6 +50,9 @@ test('reuse strips across camera, position and sound changes, invalidate visual 
     { hook: 'Other' },
     { hookDuration: 2000000 },
     { graphics: defaults.impact },
+    { graphics: defaults.headline },
+    { graphics: defaults.kinetic },
+    { graphics: { ...defaults.marker, badge: 'TIBET 4600M' } },
     { graphics: { ...defaults.marker, pace: 1.4 } },
     { graphics: { ...defaults.marker, color: '#FF7700' } },
   ])
@@ -57,8 +60,22 @@ test('reuse strips across camera, position and sound changes, invalidate visual 
   assert.notEqual(key({}), key({}, 'v2'))
 })
 test('limit visual input, fit long accents and adapt foreground contrast', () => {
-  for (const v of [{ color: 'url(file)' }, { pace: 0 }, { template: 'missing' }, { focus: -1 }])
+  for (const v of [
+    { color: 'url(file)' },
+    { pace: 0 },
+    { template: 'missing' },
+    { focus: -1 },
+    { badge: 'x'.repeat(33) },
+  ])
     assert(!edit.safeParse({ ...c, graphics: { ...defaults.marker, ...v } }).success)
+  assert.equal(
+    graphicPlan({ ...c, graphics: { ...defaults.headline, badge: '  1v4 CLUTCH  ' } })?.badge,
+    '1v4 CLUTCH',
+  )
+  assert.equal(
+    graphicPlan({ ...c, graphics: { ...defaults.kinetic, badge: '   ' } })?.badge,
+    undefined,
+  )
   assert.equal(readableOn('#ffffff'), '#10141a')
   assert.equal(readableOn('#111111'), '#ffffff')
   for (const design of designs) {
