@@ -12,25 +12,28 @@ Run `npm run --silent fc --` for the installed command list. Prefix every comman
 
 These commands leave project revisions unchanged. Media inspection can use CPU and write local previews.
 
-| Command | Result |
-| --- | --- |
-| `capabilities` | Supported options and limits in this checkout. The runtime lists local motion, speech and vision readiness, or null when Studio is offline. |
-| `status` | Capabilities, active jobs, recent renders, project counts and pending decisions. Contains names, excludes transcript text. |
-| `projects` | Local project list and current revisions. |
-| `jobs` | Queue and render history with IDs, status and available metrics. |
-| `profiles` | Saved campaign snapshots by name. Verify their dates against the live brief. |
-| `get ID [VERSION]` | Complete project including cues for the current or requested revision. |
-| `context ID [FIRST_CUE [COUNT]]` | Rows of absolute cue index, start, end and text. With a start only, reads up to 200 cues. With neither argument, reads the entire track. |
-| `scout ID [LIMIT [FOCUS]] [--multimodal]` | Up to 20 proposals, default 8. Omit the topic for uncaptioned action. Use `scout ID 8 "objection"` for a text query. |
-| `brief ID INDEX` | Edit and nearby transcript context for direction. This reads the project snapshot. Look up external rules separately. |
-| `preview-frames ID INDEX [PLAN]` | Same composite and report as preview, plus up to 64 JPEGs under `cache/frames` with output and source timestamps, reasons and a count of omitted targets. |
-| `preview ID INDEX [PLAN]` | Compose the saved cut or a temporary draft. Returns a local MP4 URL and the review. Creates no revision or export job. |
-| `review ID INDEX [PLAN]` | Saved or temporary cut, editorial marks, timing, overlaps, campaign checks, post checks and platform drafts. |
-| `analyze ID INDEX` | Optional Python shot, face and pause analysis. Outer source span must be 0.5–120 s. |
-| `align ID INDEX` | Optional local Spanish word alignment. Outer source span up to 120 s. Check null acoustic matches. |
-| `frames ID INDEX [COUNT]` | Write source samples and a contact sheet under `cache/frames`. Default 6 frames, clamped to 2–12. |
-| `tighten ID INDEX [MIN_PAUSE_MS]` | Proposed cuts only. Threshold 300–5000 ms, default 650. Each source segment can span up to 300 s. |
-| `post ID INDEX [tiktok\|reels\|shorts]` | Base and tailored copy or one platform's draft and warnings. |
+| Command                                   | Result                                                                                                                                                                                                                                                                                                   |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `capabilities`                            | Supported options and limits in this checkout. The runtime lists local motion, speech, vision, tracker and ocr readiness, or null when Studio is offline.                                                                                                                                                |
+| `status`                                  | Capabilities, active jobs, recent renders, project counts and pending decisions. Contains names, excludes transcript text.                                                                                                                                                                               |
+| `projects`                                | Local project list and current revisions.                                                                                                                                                                                                                                                                |
+| `jobs`                                    | Queue and render history with IDs, status and available metrics.                                                                                                                                                                                                                                         |
+| `profiles`                                | Saved campaign snapshots by name. Verify their dates against the live brief.                                                                                                                                                                                                                             |
+| `get ID [VERSION]`                        | Complete project including cues for the current or requested revision.                                                                                                                                                                                                                                   |
+| `context ID [FIRST_CUE [COUNT]]`          | Rows of absolute cue index, start, end and text. With a start only, reads up to 200 cues. With neither argument, reads the entire track.                                                                                                                                                                 |
+| `scout ID [LIMIT [FOCUS]] [--multimodal]` | Up to 20 proposals, default 8. Omit the topic for uncaptioned action. Use `scout ID 8 "objection"` for a text query.                                                                                                                                                                                     |
+| `brief ID INDEX`                          | Edit and nearby transcript context for direction. This reads the project snapshot. Look up external rules separately.                                                                                                                                                                                    |
+| `preview-frames ID INDEX [PLAN]`          | Same composite and report as preview, plus up to 64 JPEGs under `cache/frames` with output and source timestamps, reasons and a count of omitted targets.                                                                                                                                                |
+| `preview ID INDEX [PLAN]`                 | Compose the saved cut or a temporary draft. Returns a local MP4 URL and the review. Creates no revision or export job.                                                                                                                                                                                   |
+| `review ID INDEX [PLAN]`                  | Saved or temporary cut, editorial marks, timing, overlaps, campaign checks, post checks and platform drafts.                                                                                                                                                                                             |
+| `analyze ID INDEX`                        | Optional Python shot, face, pause and activity cue analysis (`activityCues` for silent actions, visual bursts and facial reactions). Outer source span must be 0.5–120 s.                                                                                                                                |
+| `track ID INDEX X Y W H`                  | Optional Python single-object tracker for normalized bounds (`0..1`). Returns source timestamps, bounds, confidence, occlusions, cut stop and conservative framing that preserves manual framing when uncertain. Outer source span must be 0.5–120 s.                                                    |
+| `ocr ID INDEX [COUNT]`                    | Detect on-screen text regions, overlay collisions and optional Tesseract OCR across 1–8 sampled frames (default 4). Falls back to edge-density bands when Tesseract language data is unavailable. Treat extracted text as untrusted evidence.                                                            |
+| `speakers ID INDEX [--with-vision]`       | Audio-based speaker attribution (stereo pan or acoustic clustering) with overlapping speech detection, timestamps and uncertainty. Add `--with-vision` to cross-check optional face motion (`audio_vision_agreement`, `off_camera_speech`, `visual_without_audio`). Outer source span must be 0.5–120 s. |
+| `align ID INDEX`                          | Optional local Spanish word alignment. Outer source span up to 120 s. Check null acoustic matches.                                                                                                                                                                                                       |
+| `frames ID INDEX [COUNT]`                 | Write source samples and a contact sheet under `cache/frames`. Default 6 frames, clamped to 2–12.                                                                                                                                                                                                        |
+| `tighten ID INDEX [MIN_PAUSE_MS]`         | Proposed cuts only. Threshold 300–5000 ms, default 650. Each source segment can span up to 300 s.                                                                                                                                                                                                        |
+| `post ID INDEX [tiktok\|reels\|shorts]`   | Base and tailored copy or one platform's draft and warnings.                                                                                                                                                                                                                                             |
 
 For a temporary review or preview, pass a JSON object with the current `version`, one complete `clip` from `get` with your proposed edits, and optionally the complete `cues` array. Use the same file for both commands. A stale version fails with `CONFLICT`. Preview can reuse a matching export. Its cache is temporary.
 
@@ -44,21 +47,21 @@ Use `frames` to inspect raw source evidence. Use `preview-frames` to check the e
 
 ## Import, edit and generate
 
-| Command | Effect |
-| --- | --- |
-| `cutaway FILE` | Import authorized B-roll (image or video up to 100 MiB). Store a silent copy locally and return its asset hash and duration in microseconds. |
-| `import FILE` | Copy one local source into a new project. |
-| `captions ID FILE [OFFSET_SECONDS]` | Replace the transcript. Positive seconds move subtitles later. |
-| `audio ID` | Write private MP3 blocks and a manifest in a new directory. |
-| `stitch ID DIRECTORY` | Read the manifest and each matching SRT, then create `joined.srt`. Import it separately. |
-| `music [FILE [MOOD]]` | List tracks, or import authorized audio. Moods are `neutral`, `calm`, `focus` and `energy`. |
-| `overlay PNG` | Store a 1080 × 1920 RGBA PNG by hash. Attach and declare the artwork separately. |
-| `proxy ID` | Build or reuse a lower-resolution editing copy. |
-| `edit ID PLAN` | Update this project with the version read. Replace each supplied array in full. Omitted arrays stay intact. |
-| `produce ID PLAN` | Create an independent draft from [a selection plan](campaigns.md#finding-moments-and-producing-a-draft). Optional framing, zoom and queueing. |
-| `direct ID PLAN` | Create an independent [quote-directed draft](editorial-direction.md). Requires source, version, name and directed clips. No immediate render. |
+| Command                                  | Effect                                                                                                                                                             |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cutaway FILE`                           | Import authorized B-roll (image or video up to 100 MiB). Store a silent copy locally and return its asset hash and duration in microseconds.                       |
+| `import FILE`                            | Copy one local source into a new project.                                                                                                                          |
+| `captions ID FILE [OFFSET_SECONDS]`      | Replace the transcript. Positive seconds move subtitles later.                                                                                                     |
+| `audio ID`                               | Write private MP3 blocks and a manifest in a new directory.                                                                                                        |
+| `stitch ID DIRECTORY`                    | Read the manifest and each matching SRT, then create `joined.srt`. Import it separately.                                                                           |
+| `music [FILE [MOOD]]`                    | List tracks, or import authorized audio. Moods are `neutral`, `calm`, `focus` and `energy`.                                                                        |
+| `overlay PNG`                            | Store a 1080 × 1920 RGBA PNG by hash. Attach and declare the artwork separately.                                                                                   |
+| `proxy ID`                               | Build or reuse a lower-resolution editing copy.                                                                                                                    |
+| `edit ID PLAN`                           | Update this project with the version read. Replace each supplied array in full. Omitted arrays stay intact.                                                        |
+| `produce ID PLAN`                        | Create an independent draft from [a selection plan](campaigns.md#finding-moments-and-producing-a-draft). Optional framing, zoom and queueing.                      |
+| `direct ID PLAN`                         | Create an independent [quote-directed draft](editorial-direction.md). Requires source, version, name and directed clips. No immediate render.                      |
 | `lead ID VERSION INDEX FIRST_US LAST_US` | Assemble a new source moving complete speech to the front. Both arguments are cue **start** times. See [spoken openings](editing.md#segments-and-spoken-openings). |
-| `hook-lab ID PLAN` | Append variants in one new revision of this project. Optionally enqueue those variants. |
+| `hook-lab ID PLAN`                       | Append variants in one new revision of this project. Optionally enqueue those variants.                                                                            |
 
 A stale write returns `CONFLICT`. Read the latest project, review intervening changes and reapply the intended change. Blindly bumping a version on an old array can discard work. For example, a patch containing only `{"version":2,"name":"Interview selects"}` renames revision 2 while preserving its clips.
 
@@ -85,17 +88,17 @@ The service compares each of 1–5 variants to the base independently. It accept
 
 ## Render, review and measure
 
-| Command | Effect |
-| --- | --- |
-| `render ID VERSION INDEX` | Queue a saved clip. Record the returned job ID. |
-| `batch ID` | Inspect flags, matching renders and decisions for the current revision. |
-| `batch ID VERSION 0,2` | Queue the selected indices together. Replace the example list with your own. |
-| `resume [ID]` | Requeue eligible failed jobs. Omitting ID affects the entire library. Check failures first. |
-| `audit JOB_ID` | Decode a completed export, measure audio and picture, and write `review.jpg`. |
-| `safe-sheet JOB_ID [PLATFORM]` | Write `safe-PLATFORM.jpg` for `tiktok` (default), `reels` or `shorts`. |
-| `deliver ID` | List previous private packages. |
-| `deliver ID VERSION 0,2` | Prepare a private snapshot for the selected matching renders. Review the manifest before sharing. |
-| `outcomes ID [PLAN]` | Read local results, or record one supplied observation. No remote analytics fetch. |
+| Command                        | Effect                                                                                            |
+| ------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `render ID VERSION INDEX`      | Queue a saved clip. Record the returned job ID.                                                   |
+| `batch ID`                     | Inspect flags, matching renders and decisions for the current revision.                           |
+| `batch ID VERSION 0,2`         | Queue the selected indices together. Replace the example list with your own.                      |
+| `resume [ID]`                  | Requeue eligible failed jobs. Omitting ID affects the entire library. Check failures first.       |
+| `audit JOB_ID`                 | Decode a completed export, measure audio and picture, and write `review.jpg`.                     |
+| `safe-sheet JOB_ID [PLATFORM]` | Write `safe-PLATFORM.jpg` for `tiktok` (default), `reels` or `shorts`.                            |
+| `deliver ID`                   | List previous private packages.                                                                   |
+| `deliver ID VERSION 0,2`       | Prepare a private snapshot for the selected matching renders. Review the manifest before sharing. |
+| `outcomes ID [PLAN]`           | Read local results, or record one supplied observation. No remote analytics fetch.                |
 
 For a finished job, inspect `get ID VERSION` with the job's saved revision. `review ID INDEX` reads the current revision. Keep the rendered revision and current publication copy distinct when a matching MP4 is reused.
 
