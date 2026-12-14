@@ -113,7 +113,7 @@ export async function produce(store: Store, home: string, source: string, raw: u
   const uncertain: number[] = []
   for (const [i, item] of data.clips.entries()) {
     const c: Edit = { ...item }
-    if (campaign?.requireLogo && campaign.logo && !c.overlay) {
+    if (campaign?.requireLogo && campaign.logo && !c.overlay && !c.brandOverlay) {
       c.overlay = campaign.logo
       c.captionBand ??= true
       if (c.captionBand) c.position = 16

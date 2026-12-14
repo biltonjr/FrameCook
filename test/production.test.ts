@@ -8,6 +8,7 @@ import { Store } from '../src/server/store.ts'
 import { produce, scout } from '../src/server/production.ts'
 import { moments, scoutReport } from '../src/moments.ts'
 import { scanMediaSignals } from '../src/server/media.ts'
+import { registerOverlay } from '../src/server/overlay.ts'
 import type { Project } from '../src/model.ts'
 
 const campaign = {
@@ -269,5 +270,54 @@ test('scan preserves absolute timestamps beyond the old audio and video limits',
     assert.ok(evidence.coverage!.audioUs < 305e6)
   } finally {
     await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('produce preserves brandOverlay and caption position when campaign requires a logo', async () => {
+  const store = new Store(':memory:')
+  const root = await mkdtemp(join(tmpdir(), 'fc-brand-'))
+  try {
+    const brandPng = join(root, 'brand.png')
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=white@0.2:s=1080x1920,format=rgba',
+      '-frames:v',
+      '1',
+      brandPng,
+    ])
+    const { overlay: brandHash } = await registerOverlay(brandPng, root)
+    const branded = {
+      ...p,
+      campaign: { ...campaign, requireLogo: true, logo: brandHash },
+    }
+    store.create(branded)
+    await writeFile(join(root, p.id + '.video'), 'fixture')
+    const result = await produce(store, root, p.id, {
+      version: 1,
+      name: 'Branded cut',
+      clips: [
+        {
+          start: 0,
+          end: 10e6,
+          title: 'With brand',
+          hook: 'What changes?',
+          position: 31,
+          brandOverlay: brandHash,
+        },
+      ],
+    })
+    const fresh = store.read(result.id)
+    assert.deepEqual(result.flags, [[]])
+    assert.equal(fresh.clips[0].brandOverlay, brandHash)
+    assert.equal(fresh.clips[0].overlay, undefined)
+    assert.equal(fresh.clips[0].captionBand, undefined)
+    assert.equal(fresh.clips[0].position, 31)
+  } finally {
+    store.db.close()
+    await rm(root, { recursive: true, force: true })
   }
 })
