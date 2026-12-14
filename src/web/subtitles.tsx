@@ -105,7 +105,7 @@ export function CalloutPreview({ clip, outAt }: Props) {
                 isLower
                   ? {
                       transform: 'translateX(' + -3.7 * (1 - progress) + 'cqw)',
-                      opacity: Math.min(1, progress * 1.3),
+                      opacity: 0.35 + 0.65 * Math.min(1, progress * 1.3),
                     }
                   : { transform: 'scale(' + (0.86 + 0.14 * progress) + ')' }
               }
