@@ -262,7 +262,8 @@ export function layerMotionAt(layer: PlacedLayer, outUs: number) {
   if (layer.resolvedMotion === 'none') {
     return { alpha: layer.resolvedOpacity, scaleMul: 1, offsetX: 0, offsetY: 0 }
   }
-  const p = inUs > 0 ? easeOutCubic(age / inUs) : 1
+  // Lead by one 30 fps frame so a newly placed layer is immediately visible when paused on its first frame.
+  const p = inUs > 0 ? easeOutCubic((age + 33_333) / inUs) : 1
   if (layer.resolvedMotion === 'fade') {
     return { alpha: layer.resolvedOpacity * p * fadeOut, scaleMul: 1, offsetX: 0, offsetY: 0 }
   }
