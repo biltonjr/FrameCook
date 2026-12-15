@@ -90,7 +90,12 @@ export function usePreview(p: Project, index: number, dirty: boolean, t: Transla
               )
             : code === 'STALE_DIRECTION'
               ? t('Revisa las marcas de dirección.', 'Review the direction marks.')
-              : t(
+              : code === 'MISSING_PANEL_IMAGE'
+                ? t(
+                    'Elige o sube una imagen inferior para este clip.',
+                    'Choose or upload a bottom image for this clip.',
+                  )
+                : t(
                   'No se pudo preparar la vista final. Reintenta o elige Rápida.',
                   'Final preview failed. Retry or select Quick.',
                 ),

@@ -26,6 +26,7 @@ import { ZoomControls } from './zoom.tsx'
 import { usePreview } from './preview.ts'
 import { pictureFrame, SecondView } from './picture.tsx'
 import { Opening } from './opening.tsx'
+import { PanelPicker } from './split-photo.tsx'
 import { hookSpans, hookFrame, hookDefault } from '../hooks.ts'
 import { ShotReview } from './assistant.tsx'
 import { direct } from '../direction.ts'
@@ -57,7 +58,7 @@ import {
   X,
 } from 'lucide-react'
 import { overlayRoles, overlayStatus } from '../campaign.ts'
-import { layouts, platforms, safeAreaWarnings, safeZone } from '../layout.ts'
+import { layouts, platforms, safeAreaWarnings, safeZone, usesSplitPhoto } from '../layout.ts'
 import { cueGaps, cueSource, highlights, nudgeWordStart, type TimingSource } from '../captions.ts'
 import { clock, SECOND } from '../time.ts'
 import {
@@ -425,6 +426,15 @@ export function Editor({
   const zoom = clip.zoom ?? 100
   const [preset, setPreset] = useState(() => localStorage.getItem('caption-look'))
   const layout = layoutAt(clip, at)
+  const band = clip.captionBand && !usesSplitPhoto(clip)
+  const shortLayout = (m: (typeof layouts)[number]) =>
+    m === 'split'
+      ? t('Dividida', 'Split')
+      : m === 'fit'
+        ? t('Ancho', 'Fit')
+        : m === 'split-photo'
+          ? t('Dividida + imagen', 'Split + image')
+          : t('Vertical', 'Fill')
   const currentSplitX = splitXAt(clip, at)
   const currentSplitRatio = splitRatioAt(clip, at)
   const panY = Math.round(panYAt(clip, at))
@@ -790,7 +800,7 @@ export function Editor({
             <div
               className={
                 'preview ' +
-                (original ? 'original' : composed ? 'composed' : clip.captionBand ? 'band' : '')
+                (original ? 'original' : composed ? 'composed' : band ? 'band' : '')
               }
               style={original ? { aspectRatio: p.width + '/' + p.height } : undefined}
             >
@@ -850,7 +860,8 @@ export function Editor({
                     panY={picture.panY}
                     camRect={clip.camRect}
                     topTransform={picture.style.transform}
-                    band={clip.captionBand}
+                    band={band}
+                    panelImage={clip.panelImage}
                   />
                 )}
                 {!original && !composed && inside && insert && (
@@ -1117,11 +1128,17 @@ export function Editor({
                                   }
                                 : s,
                             ),
+                            ...(mode === 'split-photo' && clip.position < 50
+                              ? { position: 59 }
+                              : {}),
                           }
                         : {
                             layout: mode === 'fill' ? undefined : mode,
                             ...(mode === 'split' && clip.splitX === undefined
                               ? { splitX: 75 }
+                              : {}),
+                            ...(mode === 'split-photo' && clip.position < 50
+                              ? { position: 59 }
                               : {}),
                           },
                     )
@@ -1131,10 +1148,15 @@ export function Editor({
                     ? t('Vertical', 'Vertical')
                     : mode === 'fit'
                       ? t('Ancho + blur', 'Fit + blur')
-                      : t('Dividida', 'Split')}
+                      : mode === 'split'
+                        ? t('Dividida', 'Split')
+                        : t('Dividida + imagen', 'Split + image')}
                 </button>
               ))}
             </div>
+            {layout === 'split-photo' && (
+              <PanelPicker panelImage={clip.panelImage} t={t} change={change} />
+            )}
             <ShotReview
               key={[p.id, p.version, idx, clip.start, clip.end].join('-')}
               p={p}
@@ -1373,11 +1395,7 @@ export function Editor({
               <div className="shot-pills">
                 <button className={!shot ? 'chosen' : ''} onClick={() => seek(segs[0].start)}>
                   {clock(0, true)} ·{' '}
-                  {(clip.layout ?? 'fill') === 'split'
-                    ? t('Dividida', 'Split')
-                    : (clip.layout ?? 'fill') === 'fit'
-                      ? t('Ancho', 'Fit')
-                      : t('Vertical', 'Fill')}
+                  {shortLayout(clip.layout ?? 'fill')}
                 </button>
                 {clip.shots
                   .filter((s) => !s.smooth)
@@ -1391,11 +1409,7 @@ export function Editor({
                         onClick={() => seek(s.at)}
                       >
                         {clock(out ?? s.at - clip.start, true)} ·{' '}
-                        {m === 'split'
-                          ? t('Dividida', 'Split')
-                          : m === 'fit'
-                            ? t('Ancho', 'Fit')
-                            : t('Vertical', 'Fill')}
+                        {shortLayout(m)}
                       </button>
                     )
                   })}
@@ -1646,7 +1660,7 @@ export function Editor({
               <input
                 type="range"
                 min="10"
-                max="45"
+                max="60"
                 value={clip.position}
                 onChange={(e) => change({ position: +e.target.value })}
               />

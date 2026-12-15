@@ -39,6 +39,30 @@ test('live framing follows render spans through reordered cuts and changing layo
   assert.equal(frame(1e6).splitX, 80)
   assert.equal(frame(1e6).style.transform, undefined)
   assert.match(frame(1.4e6).style.transform!, /scale\(1\.1\)/)
+  const photoClip: Edit = {
+    ...clip,
+    layout: 'split-photo',
+    panelImage: 'a'.repeat(64),
+    segments: undefined,
+    shots: undefined,
+    start: 0,
+    end: 5e6,
+    hook: '',
+  }
+  const photo = pictureFrame({ width: 1920, height: 1080 }, photoClip, renderSpans(photoClip), 1e6)
+  assert.equal(photo.layout, 'split-photo')
+  assert.equal(photo.style.top, '0%')
+  assert.equal(photo.style.height, '50%')
+  assert.equal(photo.style.objectFit, 'cover')
+  assert.match(photo.style.objectPosition!, /^50% 50%$/)
+  assert.match(photo.style.transform!, /^scale\(/)
+  const banded = pictureFrame(
+    { width: 1920, height: 1080 },
+    { ...photoClip, captionBand: true },
+    renderSpans({ ...photoClip, captionBand: true }),
+    0,
+  )
+  assert.equal(banded.style.height, '50%')
 })
 
 test('preview shows simultaneous cards and timed karaoke on the output clock', () => {

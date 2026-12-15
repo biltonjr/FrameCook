@@ -9,6 +9,7 @@ import { once } from 'node:events'
 const temp = await mkdtemp(join(process.cwd(), '.framecook-smoke-'))
 const file = join(temp, 'Demo.mp4')
 const srt = join(temp, 'Demo.srt')
+const panelPng = join(temp, 'Panel.png')
 const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/start.ts'], {
   env: {
     ...process.env,
@@ -42,6 +43,18 @@ try {
     '-c:a',
     'aac',
     file,
+  ])
+  execFileSync('ffmpeg', [
+    '-v',
+    'error',
+    '-y',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=0x66ccff:s=320x240',
+    '-frames:v',
+    '1',
+    panelPng,
   ])
   await writeFile(
     srt,
@@ -136,7 +149,7 @@ try {
   await opening.locator('input').first().press('ArrowLeft')
   await style('Fijo').click()
   await page.locator('#hook-top').press('End')
-  assert.equal(await page.locator('.hook').evaluate((e) => e.style.top), '40%')
+  assert.equal(await page.locator('.hook').evaluate((e) => e.style.top), '50%')
   await style('Restablecer').click()
   await style('Pulso').click()
   await style('Toque').click()
@@ -547,7 +560,7 @@ try {
   await overlayPage.locator('.layout-choices').getByRole('button', { name: 'Fit + blur' }).click()
   await overlayPage.locator('.picture.fit-view canvas.bg-blur').waitFor()
   assert.equal(await overlayPage.locator('.picture video').count(), 1)
-  await overlayPage.locator('.layout-choices').getByRole('button', { name: 'Split' }).click()
+  await overlayPage.locator('.layout-choices').getByRole('button', { name: 'Split', exact: true }).click()
   await overlayPage.locator('.picture.split-view canvas.split-bottom').waitFor()
   assert.ok(
     await overlayPage.locator('.picture.split-view').evaluate((el) => {
@@ -556,6 +569,29 @@ try {
       return top.bottom === bottom.top && top.height === bottom.height
     }),
   )
+  await overlayPage.locator('.layout-choices').getByRole('button', { name: 'Split + image' }).click()
+  await overlayPage.locator('.split-photo-panel').waitFor()
+  await overlayPage.locator('.split-photo-panel input[type=file]').setInputFiles(panelPng)
+  await overlayPage.locator('.picture.split-photo-view img.split-photo').waitFor()
+  await overlayPage.waitForFunction(() => {
+    const img = document.querySelector('.picture.split-photo-view img.split-photo')
+    return img && img.complete && img.naturalWidth > 0
+  })
+  assert.ok(
+    await overlayPage.locator('.picture.split-photo-view').evaluate((el) => {
+      const top = el.querySelector('.source-video').getBoundingClientRect()
+      const bottom = el.querySelector('.split-photo').getBoundingClientRect()
+      return (
+        Math.abs(top.bottom - bottom.top) < 1 &&
+        Math.abs(top.height - bottom.height) < 1 &&
+        Math.abs(top.width - bottom.width) < 1
+      )
+    }),
+  )
+  await overlayPage
+    .locator('.layout-choices')
+    .getByRole('button', { name: 'Split', exact: true })
+    .click()
   await overlayPage.locator('.safe-choices').getByRole('button', { name: 'TikTok' }).click()
   await overlayPage.locator('.safe-guide').waitFor()
   assert.equal(

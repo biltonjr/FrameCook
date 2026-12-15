@@ -180,7 +180,7 @@ export function Opening({ clip, t, change, replay, children, elapsed, seek }: Pr
               id="hook-top"
               type="range"
               min={3}
-              max={40}
+              max={50}
               value={top}
               onChange={(e) => change({ hookTop: Number(e.target.value) })}
             />

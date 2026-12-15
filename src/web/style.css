@@ -565,6 +565,42 @@ button.chosen {
   z-index: 2;
   pointer-events: none;
 }
+.split-photo-panel {
+  display: grid;
+  gap: 8px;
+}
+.split-photo-panel .panel-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 220px;
+  overflow: auto;
+}
+.split-photo-panel .panel-list button {
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  text-align: left;
+  min-width: 0;
+}
+.split-photo-panel .panel-list button.chosen {
+  border-color: var(--gold);
+  background: #373127;
+}
+.split-photo-panel .panel-list img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 8;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.split-photo-panel .panel-list span {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .safe-guide {
   position: absolute;
   inset: 0;
