@@ -11,6 +11,8 @@ import { moods, maxMusicDuration } from '../music.ts'
 import { leadPlan, reorder } from '../lead.ts'
 import { assemble } from './lead.ts'
 import { loadOverlay } from './overlay.ts'
+import { importPanel, listPanels, loadPanel } from './panels.ts'
+import { panelFileLimit } from '../panels.ts'
 import { inspect, trackObject } from './vision.ts'
 import { inspectOnScreenText } from './ocr.ts'
 import { analyzeSpeakers } from './speakers.ts'
@@ -129,6 +131,31 @@ export function application(home: string, port: number) {
   })
   app.get('/api/cutaways/:id', (req, res) =>
     res.type('video/mp4').sendFile(insertFile(root, req.params.id), { dotfiles: 'allow' }),
+  )
+  app.get('/api/panels', async (_, res) => res.json(await listPanels(root)))
+  app.get('/api/panels/:id', async (req, res) =>
+    res.type('image/png').send(await loadPanel(root, req.params.id)),
+  )
+  app.post(
+    '/api/panels',
+    multer({
+      dest: incoming,
+      limits: { fileSize: panelFileLimit + 5 * 1024 ** 2, files: 1, fields: 1 },
+    }).single('media'),
+    async (req, res) => {
+      if (!req.file) throw Error('INVALID_MEDIA')
+      try {
+        const supplied =
+          typeof req.body?.name === 'string' && req.body.name.trim()
+            ? req.body.name.trim()
+            : Buffer.from(req.file.originalname, 'latin1')
+                .toString()
+                .replace(/\.[^.]*$/, '')
+        res.status(201).json(await importPanel(root, req.file.path, supplied))
+      } finally {
+        await rm(req.file.path, { force: true })
+      }
+    },
   )
   app.post(
     '/api/cutaways',

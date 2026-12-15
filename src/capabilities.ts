@@ -20,6 +20,7 @@ import {
   pointerDirections,
 } from './layers.ts'
 import { layouts, platforms } from './layout.ts'
+import { panelHeight, panelWidth } from './panels.ts'
 import { motionAssetLimit } from './motion-assets.ts'
 import { visualFields } from './looks.ts'
 import { outcomeNiches, outcomePlatforms, outcomeTestedVariables } from './outcomes.ts'
@@ -45,7 +46,15 @@ export const capabilities = {
     joinTransitions,
     joinSounds,
   },
-  framing: { layouts, zoomModes, maxBeats, splitZoomTarget: 'upper', platforms },
+  framing: {
+    layouts,
+    zoomModes,
+    maxBeats,
+    splitZoomTarget: 'upper',
+    splitPhotoPanel: [panelWidth, panelHeight],
+    panels: 'panel [FILE [NAME]]',
+    platforms,
+  },
   titles: {
     hookStyles,
     hookMotions,

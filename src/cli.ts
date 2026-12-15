@@ -59,6 +59,13 @@ async function main() {
     if (arg) data.append('name', arg)
     return request('motion-assets', 'POST', data)
   }
+  if (op === 'panel') {
+    if (!id) return request('panels')
+    const data = new FormData()
+    data.append('media', await openAsBlob(id), basename(id))
+    if (arg) data.append('name', arg)
+    return request('panels', 'POST', data)
+  }
   if (op === 'motion-render' && id) {
     let width = 1080
     let height = 1920
@@ -129,6 +136,7 @@ async function main() {
         'cutaway FILE',
         'motion-asset [FILE [NAME]]',
         'motion-render ENTRY_JSX [--width=W] [--height=H] [--duration=S] [--name=NAME] [--props=JSON]',
+        'panel [FILE [NAME]]',
         'projects',
         'import FILE',
         'music [FILE [neutral|calm|focus|energy]]',
