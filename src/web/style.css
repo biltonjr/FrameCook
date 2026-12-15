@@ -548,6 +548,23 @@ button.chosen {
   z-index: 2;
   top: 50%;
 }
+.picture.split-photo-view .source-video,
+.picture.split-photo-view .hold {
+  bottom: auto;
+  height: 50%;
+  object-fit: cover;
+  z-index: 1;
+}
+.picture .split-photo {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 100%;
+  height: 50%;
+  object-fit: cover;
+  z-index: 2;
+  pointer-events: none;
+}
 .safe-guide {
   position: absolute;
   inset: 0;

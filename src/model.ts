@@ -61,6 +61,7 @@ export interface Edit {
   overlay?: string
   overlayDeclaration?: import('./campaign.ts').OverlayDeclaration
   brandOverlay?: string
+  panelImage?: string
   captionBand?: boolean
   zoom?: number
   zoomBeats?: ZoomBeat[]

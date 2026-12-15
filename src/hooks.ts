@@ -7,9 +7,11 @@ export const hookDefault = 3 * SECOND
 
 export function hookTop(clip: Edit) {
   return clip.hookTop === undefined
-    ? clip.captionBand
-      ? 68
-      : 180
+    ? clip.layout === 'split-photo'
+      ? 864
+      : clip.captionBand
+        ? 68
+        : 180
     : Math.round(19.2 * clip.hookTop)
 }
 

@@ -30,11 +30,11 @@ export const visualFields = {
     .optional(),
   wordWindow: z.union([z.literal(1), z.literal(2), z.literal(4)]).optional(),
   style: z.enum(['gold', 'white', 'karaoke', 'off']),
-  position: z.number().min(10).max(45),
+  position: z.number().min(10).max(60),
   hookMotion: z.enum(hookMotions).optional(),
   hookStyle: z.enum(hookStyles).optional(),
   hookDuration: z.number().int().min(500000).max(5000000).optional(),
-  hookTop: z.number().min(3).max(40).optional(),
+  hookTop: z.number().min(3).max(50).optional(),
 }
 // Word emphasis belongs to the destination text. Keep assets, geometry and audio out of presets.
 const lookSchema = z.object({
@@ -265,8 +265,9 @@ export function applyTemplate(clip: Edit, preset: Library[number], cues: Cue[]):
   const { keys, boost, hookSound, hookSoundAt, hookLevel, wordSound, wordLevel, voice } = options
   const suggestions = keys && !clip.keywords ? suggestKeys(clip, cues).slice(0, keys) : []
   const keywords = clip.keywords ?? (suggestions.length ? suggestions : undefined)
-  // Keep the reserved artwork gap on clips using a separate footer.
-  if (clip.captionBand && clip.overlay) result.position = clip.position
+  // Keep the reserved artwork gap on clips using a separate footer or a lower panel.
+  if ((clip.captionBand && clip.overlay) || clip.layout === 'split-photo')
+    result.position = clip.position
   const next = {
     ...result,
     keywords,

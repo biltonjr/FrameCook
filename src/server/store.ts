@@ -23,6 +23,7 @@ import { maxMusicDuration } from '../music.ts'
 import { hookSounds, hookSoundTimings, voicePresets, wordSoundModes } from '../sound.ts'
 import { maxBeats, zoomModes } from '../zoom.ts'
 import { overlayId } from './overlay.ts'
+import { panelId } from '../panels.ts'
 import { timingSources, validStarts } from '../captions.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
@@ -135,6 +136,7 @@ export const edit = z.object({
   overlay: overlayId.optional(),
   overlayDeclaration: overlayDeclaration.optional(),
   brandOverlay: overlayId.optional(),
+  panelImage: panelId.optional(),
   captionBand: z.boolean().optional(),
   zoom: z.number().int().min(100).max(130).optional(),
   zoomBeats: z

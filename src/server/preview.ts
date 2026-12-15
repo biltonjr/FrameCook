@@ -39,8 +39,10 @@ export function previews(root: string, store: Store) {
     if (project.version !== version) throw Error('CONFLICT')
     const draft = validate({ ...project, clips: [clip], cues })
     const cut = cutKey(draft, 0)
+    const splitZoom = (layout: string | undefined) =>
+      layout === 'split' || layout === 'split-photo'
     const needsSplitZoom =
-      (clip.layout === 'split' || clip.shots?.some((s) => s.layout === 'split')) &&
+      (splitZoom(clip.layout) || clip.shots?.some((s) => splitZoom(s.layout))) &&
       (clip.zoomBeats?.length || clip.direction?.steps.some((s) => s.zoom && !s.disabled))
     const requiredVersion = hasMotionLayers(clip)
       ? renderVersion

@@ -1,6 +1,6 @@
 import { editorialPlan } from './editorial.ts'
 import { checks, overlayStatus, postChecks, postManualChecks } from './campaign.ts'
-import { platforms, safeAreaWarnings } from './layout.ts'
+import { platforms, safeAreaWarnings, usesSplitPhoto } from './layout.ts'
 import { tailorClipPosts } from './post.ts'
 import { hookSoundTimes } from './sound.ts'
 import { direct } from './direction.ts'
@@ -31,6 +31,7 @@ export function review(p: Project, index: number) {
   const flags: string[] = []
   if (overlay.status === 'stale') flags.push('OVERLAY_UNVERIFIED')
   if (!track.length) flags.push('NO_TRANSCRIPT')
+  if (usesSplitPhoto(clip) && !clip.panelImage) flags.push('MISSING_PANEL_IMAGE')
   if (first && first.start < firstSeg.start) flags.push('PARTIAL_FIRST_CUE')
   if (last && last.end > lastSeg.end) flags.push('PARTIAL_LAST_CUE')
   if (track.length && track[0].start > 1e6) flags.push('CHECK_OPENING_GAP')
@@ -108,6 +109,7 @@ export function review(p: Project, index: number) {
     duration,
     ...(clip.segments?.length ? { segments } : {}),
     layout: clip.layout ?? 'fill',
+    ...(clip.panelImage ? { panelImage: clip.panelImage } : {}),
     ...(clip.splitX !== undefined ? { splitX: clip.splitX } : {}),
     ...(clip.safePlatform ? { safePlatform: clip.safePlatform } : {}),
     ...(safeWarnings.length ? { safeAreaWarnings: safeWarnings } : {}),

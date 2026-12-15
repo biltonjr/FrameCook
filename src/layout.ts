@@ -2,8 +2,15 @@ import { calloutWidthPx, clipCallouts } from './callouts.ts'
 import { hookSpans, hookTop } from './hooks.ts'
 import type { Edit } from './model.ts'
 
-export const layouts = ['fill', 'fit', 'split'] as const
+export const layouts = ['fill', 'fit', 'split', 'split-photo'] as const
 export type Layout = (typeof layouts)[number]
+
+// A split-photo clip stacks video over a private still panel instead of a second source crop.
+export function usesSplitPhoto(clip: Pick<Edit, 'layout' | 'shots'>) {
+  return (
+    clip.layout === 'split-photo' || !!clip.shots?.some((s) => s.layout === 'split-photo')
+  )
+}
 
 export const platforms = ['tiktok', 'reels', 'shorts'] as const
 export type Platform = (typeof platforms)[number]

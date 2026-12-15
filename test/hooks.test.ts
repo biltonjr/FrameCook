@@ -18,6 +18,7 @@ test('preserve legacy hooks and cap titles at the clip boundary', () => {
   assert.deepEqual(hookSpans(clip), [{ text: clip.hook, start: 0, end: 3e6, look: 'classic' }])
   assert.equal(hookTop(clip), 180)
   assert.equal(hookTop({ ...clip, captionBand: true }), 68)
+  assert.equal(hookTop({ ...clip, layout: 'split-photo' }), 864)
   assert.equal(hookTop({ ...clip, hookTop: 25 }), 480)
   assert.equal(hookSpans({ ...clip, end: 7.5e6, hookDuration: 5e6 })[0].end, 500000)
   assert.doesNotMatch(subtitles({ ...clip, hookStyle: 'off' }, []), /Dialogue:/)
@@ -51,6 +52,7 @@ test('two beats share clip-relative times between the player and escaped ASS', (
   }
 })
 test('accept saved controls and reject unsupported hook settings', () => {
+  assert.equal(edit.safeParse({ ...clip, hookTop: 50 }).success, true)
   const fields = { hookTop: 10, hookStyle: 'card', hookDuration: 2500000 }
   assert.deepEqual(edit.parse({ ...clip, ...fields }), { ...clip, ...fields })
   for (const field of [
@@ -58,7 +60,7 @@ test('accept saved controls and reject unsupported hook settings', () => {
     { hookDuration: 5000001 },
     { hookStyle: 'other' },
     { hookTop: 2 },
-    { hookTop: 41 },
+    { hookTop: 51 },
   ])
     assert.equal(edit.safeParse({ ...clip, ...field }).success, false)
 })

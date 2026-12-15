@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
-import { fitHeight } from '../layout.ts'
+import { fitHeight, usesSplitPhoto } from '../layout.ts'
 import {
   layoutAt,
   panAt,
@@ -26,7 +26,7 @@ export function pictureFrame(
   style: {
     top?: string
     height?: string
-    objectFit?: 'fill'
+    objectFit?: 'fill' | 'cover'
     objectPosition?: string
     transform?: string
   }
@@ -38,12 +38,35 @@ export function pictureFrame(
   const edit = span ? segmentClip(clip, span) : clip
   const panY = panYAt(edit, at)
   const fx = zoomBoostAt(edit, at)
+  const band = clip.captionBand && !usesSplitPhoto(clip)
   const shakeShift =
     fx.dxPx || fx.dyPx
       ? ` translate(${((fx.dxPx / 1080) * 100).toFixed(3)}%, ${((fx.dyPx / 1920) * 100).toFixed(3)}%)`
       : ''
+  if (layout === 'split-photo') {
+    const scale = zoomAt(edit, at) / 100
+    const shake =
+      fx.dxPx || fx.dyPx
+        ? ` translate(${((fx.dxPx / 1080) * 100).toFixed(3)}%, ${((fx.dyPx / 960) * 100).toFixed(3)}%)`
+        : ''
+    const transform =
+      scale !== 1 || shake ? `scale(${scale})${shake}` : undefined
+    return {
+      layout,
+      splitX,
+      splitRatio: 50,
+      panY,
+      style: {
+        top: '0%',
+        height: '50%',
+        objectFit: 'cover',
+        objectPosition: panAt(edit, at) + '% ' + panY + '%',
+        ...(transform ? { transform } : {}),
+      },
+    }
+  }
   if (layout === 'split') {
-    const height = Math.floor(((clip.captionBand ? 1296 : 1920) * splitRatio) / 200) * 2
+    const height = Math.floor(((band ? 1296 : 1920) * splitRatio) / 200) * 2
     const scale = 1 + fx.boost / 100
     const shift = (px: number, size: number) =>
       Math.sign(px) * Math.min(Math.abs(px / size), (scale - 1) / 2) * 100
@@ -63,7 +86,7 @@ export function pictureFrame(
     }
   }
   if (layout === 'fit') {
-    const picture = clip.captionBand ? 1296 : 1920
+    const picture = band ? 1296 : 1920
     const height = fitHeight(source.width, source.height, picture)
     const fitTransform =
       fx.boost > 0 || shakeShift ? `scale(${(100 + fx.boost) / 100})${shakeShift}` : undefined
@@ -102,19 +125,22 @@ export function SecondView({
   camRect,
   topTransform,
   band,
+  panelImage,
 }: {
   video: RefObject<HTMLVideoElement | null>
-  layout: 'split' | 'fit'
+  layout: 'split' | 'fit' | 'split-photo'
   splitX: number
   splitRatio?: number
   panY?: number
   camRect?: CamRect
   topTransform?: string
   band?: boolean
+  panelImage?: string
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const topCanvas = useRef<HTMLCanvasElement>(null)
   const fit = layout === 'fit'
+  const photo = layout === 'split-photo'
   const picH = band ? 1296 : 1920
   const topH = Math.max(2, Math.floor((picH * splitRatio) / 200) * 2)
   const botH = picH - topH
@@ -122,6 +148,7 @@ export function SecondView({
   const height = fit ? 160 : botH
   const x = fit ? 50 : splitX
   useLayoutEffect(() => {
+    if (photo) return
     const source = video.current
     const ctx = canvas.current?.getContext('2d')
     const topCtx = topCanvas.current?.getContext('2d')
@@ -182,7 +209,16 @@ export function SecondView({
       source.removeEventListener('loadeddata', draw)
       source.removeEventListener('seeked', draw)
     }
-  }, [video, width, height, x, fit, panY, camRect, topH])
+  }, [video, width, height, x, fit, photo, panY, camRect, topH])
+  if (photo)
+    return panelImage ? (
+      <img
+        className="split-photo"
+        src={'/api/panels/' + panelImage}
+        alt=""
+        aria-hidden="true"
+      />
+    ) : null
   return (
     <>
       {!fit && camRect && (

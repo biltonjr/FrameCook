@@ -15,7 +15,9 @@ import { wordEffect } from '../emphasis.ts'
 import { captionColor, fps, graphicPlan, readableOn, stripInset } from '../graphics.ts'
 import { captionLayer, clipLayers, layerAssEvents, layerAssStyleLine } from '../layers.ts'
 import { layer } from './graphics.ts'
-import { fitHeight } from '../layout.ts'
+import { fitHeight, usesSplitPhoto } from '../layout.ts'
+import { panelHeight } from '../panels.ts'
+import { loadPanel, panelFile } from './panels.ts'
 import { activity, writeBed } from './music.ts'
 import { speechWindows } from '../music.ts'
 import {
@@ -417,6 +419,9 @@ export async function render(
       await rm(join(dir, 'mlayer' + i + '.mov'), { force: true })
   }
 }
+function filterPath(path: string) {
+  return "'" + path.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll(':', '\\:') + "'"
+}
 function panExpr(clip: Edit) {
   let pan = ''
   for (const s of panSegments(clip)) {
@@ -464,6 +469,7 @@ function cropChain(
   srcH: number,
   tag: number,
   hold = '',
+  panel = '',
 ) {
   const layout = clip.layout ?? 'fill'
   const pan = panExpr(clip)
@@ -474,6 +480,26 @@ function cropChain(
     shake
       ? `,crop=${w}:${h}:x='clip((iw-ow)/2-(${shake.dx}),0,iw-ow)':y='clip((ih-oh)/2-(${shake.dy}),0,ih-oh)'`
       : `,crop=${w}:${h}`
+  if (layout === 'split-photo') {
+    if (!panel) throw Error('MISSING_PANEL_IMAGE')
+    const paneH = panelHeight
+    const zoom = clip.zoom ?? 100
+    const magnify =
+      emphasis || zoom === 100
+        ? ''
+        : `,crop=w=trunc(iw*100/${zoom})*2:h=trunc(ih*100/${zoom})*2`
+    const resize = emphasis
+      ? `,scale=w='4*round(1080*(${zoom}+${emphasis})/400)':h='4*round(${paneH}*(${zoom}+${emphasis})/400)':eval=frame${cropArgs(1080, paneH)}`
+      : `,scale=1080:${paneH}`
+    return (
+      `crop=w=trunc(min(iw\\,ih*1080/${paneH})/2)*2:h=trunc(min(ih\\,iw*${paneH}/1080)/2)*2:x=(iw-ow)*${pan}:y=(ih-oh)*${panY}` +
+      magnify +
+      resize +
+      `,setsar=1,pad=1080:${picture}:0:0[top${tag}];` +
+      `movie=${filterPath(panel)},setsar=1[panel${tag}];` +
+      `[top${tag}][panel${tag}]overlay=0:${paneH}:shortest=0${hold}`
+    )
+  }
   if (layout === 'fit') {
     const fgH = fitHeight(srcW, srcH, picture)
     const y = Math.floor((picture - fgH) / 2)
@@ -591,6 +617,11 @@ async function renderProject(
   preview?: { signal: AbortSignal },
 ) {
   preview?.signal.throwIfAborted()
+  const splitPhoto = usesSplitPhoto(clip)
+  if (splitPhoto && !clip.panelImage) throw Error('MISSING_PANEL_IMAGE')
+  const panelId = splitPhoto ? clip.panelImage! : undefined
+  if (panelId) await loadPanel(home, panelId)
+  const panelPath = panelId ? resolve(panelFile(home, panelId)) : undefined
   if (clip.overlay) await writeFile(join(dir, 'overlay.png'), await loadOverlay(home, clip.overlay))
   if (clip.brandOverlay)
     await writeFile(join(dir, 'brand.png'), await loadOverlay(home, clip.brandOverlay))
@@ -621,7 +652,7 @@ async function renderProject(
     holdOut === undefined
       ? ''
       : ',trim=end=' + holdOut / SECOND + ',tpad=stop_mode=clone:stop_duration=0.6'
-  const picture = clip.captionBand ? 1296 : 1920
+  const picture = clip.captionBand && !splitPhoto ? 1296 : 1920
   const plan = graphicPlan(clip)
   const motion = plan
     ? '[base];movie=graphics.mov:dec_threads=1[words];[base][words]overlay=x=0:y=' +
@@ -643,7 +674,7 @@ async function renderProject(
     : ',ass=clip.ass'
   const finish =
     insertFilter(outItems, 0, picture) +
-    (clip.captionBand ? ',pad=1080:1920:0:0:color=0x111419' : '') +
+    (clip.captionBand && !splitPhoto ? ',pad=1080:1920:0:0:color=0x111419' : '') +
     motionUnder +
     assFilter +
     motion +
@@ -731,7 +762,15 @@ async function renderProject(
       const nextFrame = (i === spans.length - 1 ? Math.ceil : Math.round)((cursor * 30) / SECOND)
       const frames = Math.max(1, nextFrame - prevFrame)
       prevFrame = nextFrame
-      const chain = cropChain(segmentClip(clip, s), picture, input.width, input.height, 0)
+      const chain = cropChain(
+        segmentClip(clip, s),
+        picture,
+        input.width,
+        input.height,
+        0,
+        '',
+        panelPath,
+      )
       const key = createHash('sha256')
         .update(
           JSON.stringify([
@@ -858,7 +897,15 @@ async function renderProject(
         )
       } else {
         const base =
-          cropChain(segmentClip(clip, spans[0]), picture, input.width, input.height, 0, hold) +
+          cropChain(
+            segmentClip(clip, spans[0]),
+            picture,
+            input.width,
+            input.height,
+            0,
+            hold,
+            panelPath,
+          ) +
           joinFx +
           finish
         graphArgs.push(
