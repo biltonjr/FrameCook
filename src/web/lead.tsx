@@ -28,7 +28,14 @@ export function SpokenOpening({
   return (
     <details className="spoken">
       <summary>{t('Gancho hablado', 'Spoken opening')}</summary>
-      {usable ? (
+      {clip.sourceAudio?.length ? (
+        <small>
+          {t(
+            'Resincroniza el audio de origen antes de crear una copia con otra grabación.',
+            'Relink source dialogue before creating a copy with a different recording.',
+          )}
+        </small>
+      ) : usable ? (
         <div>
           <small>
             {t(

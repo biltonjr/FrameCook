@@ -1,9 +1,12 @@
+import { SourceAudioPanel } from './source-audio.tsx'
+import { validSourceAudio } from '../audio.ts'
 import { SegmentsPanel } from './segments.tsx'
 import { CalloutsPanel } from './callouts.tsx'
 import { LayerPreview, LayersPanel, MotionLayerPreview } from './layers.tsx'
 import { AudioClipsPanel } from './audio-clips.tsx'
 import { captionFonts, captionThemes, type CaptionFont, type CaptionTheme } from '../callouts.ts'
 import {
+  clipDuration,
   clipCues,
   clipSegments,
   inClip,
@@ -166,8 +169,15 @@ export function Editor({
   const current = activeIndex < 0 ? p.cues.findIndex((c) => c.start > at) : activeIndex
   const shot = shotAt(clip, at)
   const pan = Math.round(panAt(clip, at))
+  const [audioConflict, warnAudio] = useState(false)
   function change(part: Partial<Edit>) {
-    update({ ...p, clips: p.clips.map((c, i) => (i === idx ? { ...c, ...part } : c)) })
+    const next = { ...clip, ...part }
+    if (next.sourceAudio && !validSourceAudio(next.sourceAudio, p.duration, clipDuration(next))) {
+      warnAudio(true)
+      return
+    }
+    warnAudio(false)
+    update({ ...p, clips: p.clips.map((c, i) => (i === idx ? next : c)) })
   }
   function seek(us: number) {
     stopAt.current = undefined
@@ -246,6 +256,17 @@ export function Editor({
       playOnLoad.current = 'source'
     } else startVideo()
   }
+  function listenInContext(start: number, end: number) {
+    vid.current?.pause()
+    setLoopRange(undefined)
+    seek(start)
+    stopAt.current = end
+    source(true)
+    if (composed) {
+      preview.clear()
+      playOnLoad.current = 'source'
+    } else startVideo()
+  }
   function changeOpening(patch: Partial<Edit>) {
     const elapsed = sourceToOutput(clip, at) ?? -1
     source(false)
@@ -280,7 +301,10 @@ export function Editor({
     search('')
     edit(-1)
   }
-  useEffect(reset, [idx])
+  useEffect(() => {
+    reset()
+    warnAudio(false)
+  }, [idx])
   function toggle() {
     const video = vid.current!
     stopAt.current = undefined
@@ -366,7 +390,9 @@ export function Editor({
         const desiredRate = original ? 1 : (segs[0]?.speed ?? 1)
         if (video.playbackRate !== desiredRate) video.playbackRate = desiredRate
       }
-      const limit = Math.min(clip.end, stopAt.current ?? clip.end)
+      const limit = original
+        ? (stopAt.current ?? p.duration)
+        : Math.min(clip.end, stopAt.current ?? clip.end)
       if (now >= limit) {
         video?.pause()
         seek(limit)
@@ -733,6 +759,7 @@ export function Editor({
             {!original && (
               <button
                 className="preview-mode"
+                disabled={!!clip.sourceAudio?.length}
                 aria-pressed={preview.enabled}
                 title={t(
                   'Vista final con el render de exportación o edición rápida',
@@ -780,6 +807,7 @@ export function Editor({
                       inserts: undefined,
                       layers: undefined,
                       audioClips: undefined,
+                      sourceAudio: undefined,
                       segments: undefined,
                       overlay: undefined,
                       overlayDeclaration: undefined,
@@ -799,8 +827,7 @@ export function Editor({
           <div className="stage">
             <div
               className={
-                'preview ' +
-                (original ? 'original' : composed ? 'composed' : band ? 'band' : '')
+                'preview ' + (original ? 'original' : composed ? 'composed' : band ? 'band' : '')
               }
               style={original ? { aspectRatio: p.width + '/' + p.height } : undefined}
             >
@@ -1096,7 +1123,27 @@ export function Editor({
               }}
               playJoin={playJoin}
             />
+            {audioConflict && (
+              <small role="alert">
+                {t(
+                  'Recorte cancelado. Acorta o resincroniza el audio de origen que quedaría fuera del montaje.',
+                  'Trim cancelled. Shorten or relink source dialogue that would extend past the edit.',
+                )}
+              </small>
+            )}
           </section>
+          <SourceAudioPanel
+            key={idx}
+            {...{ p, clip, t, at, outAt }}
+            original={listenInContext}
+            replay={replayOutput}
+            change={(patch) => {
+              vid.current?.pause()
+              source(false)
+              setLoopRange(undefined)
+              change(patch)
+            }}
+          />
           <section>
             <div className="row">
               <Crop />
@@ -1394,8 +1441,7 @@ export function Editor({
             {!!clip.shots?.filter((s) => !s.smooth).length && (
               <div className="shot-pills">
                 <button className={!shot ? 'chosen' : ''} onClick={() => seek(segs[0].start)}>
-                  {clock(0, true)} ·{' '}
-                  {shortLayout(clip.layout ?? 'fill')}
+                  {clock(0, true)} · {shortLayout(clip.layout ?? 'fill')}
                 </button>
                 {clip.shots
                   .filter((s) => !s.smooth)
@@ -1408,8 +1454,7 @@ export function Editor({
                         className={shot === s ? 'chosen' : ''}
                         onClick={() => seek(s.at)}
                       >
-                        {clock(out ?? s.at - clip.start, true)} ·{' '}
-                        {shortLayout(m)}
+                        {clock(out ?? s.at - clip.start, true)} · {shortLayout(m)}
                       </button>
                     )
                   })}

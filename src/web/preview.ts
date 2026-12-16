@@ -6,6 +6,7 @@ import type { Translate } from './timeline.tsx'
 
 export function needsComposition(clip: Edit) {
   return !!(
+    clip.sourceAudio?.length ||
     clip.segments?.length ||
     clip.shots?.length ||
     clip.graphics ||
@@ -95,10 +96,15 @@ export function usePreview(p: Project, index: number, dirty: boolean, t: Transla
                     'Elige o sube una imagen inferior para este clip.',
                     'Choose or upload a bottom image for this clip.',
                   )
-                : t(
-                  'No se pudo preparar la vista final. Reintenta o elige Rápida.',
-                  'Final preview failed. Retry or select Quick.',
-                ),
+                : clip.sourceAudio?.length
+                  ? t(
+                      'No se pudo preparar el audio de origen. Verifica que la grabación tenga sonido.',
+                      'Could not prepare source dialogue. Check that the recording has audio.',
+                    )
+                  : t(
+                      'No se pudo preparar la vista final. Reintenta o elige Rápida.',
+                      'Final preview failed. Retry or select Quick.',
+                    ),
       )
     } finally {
       if (!signal.aborted) {
@@ -107,5 +113,13 @@ export function usePreview(p: Project, index: number, dirty: boolean, t: Transla
       }
     }
   }
-  return { enabled: choice ?? needsComposition(clip), choose, prepare, clear, loading, error, url }
+  return {
+    enabled: !!clip.sourceAudio?.length || (choice ?? needsComposition(clip)),
+    choose,
+    prepare,
+    clear,
+    loading,
+    error,
+    url,
+  }
 }

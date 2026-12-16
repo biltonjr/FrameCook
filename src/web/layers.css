@@ -102,3 +102,19 @@
   width: 14px;
   height: 14px;
 }
+.source-audio .seg-entry,
+.source-audio .seg-form {
+  font-size: 12px;
+}
+.source-audio input,
+.source-audio label,
+.source-audio .seg-form {
+  width: 100%;
+  min-width: 0;
+}
+.source-audio .layer-jump {
+  max-width: 100%;
+}
+.source-audio .seg-form {
+  grid-template-columns: minmax(0, 1fr);
+}
