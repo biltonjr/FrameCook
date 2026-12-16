@@ -1,4 +1,4 @@
-import { audioAnchors, maxAudioClips } from './audio.ts'
+import { audioAnchors, maxAudioClips, minAudioClipDuration } from './audio.ts'
 import {
   captionFonts,
   captionThemes,
@@ -79,6 +79,7 @@ export const capabilities = {
   },
   inserts: { insertModes, insertLimit, maxInserts, import: 'cutaway FILE' },
   audio: {
+    sourceAudio: { maxRanges: maxAudioClips, minDuration: minAudioClipDuration, anchor: 'output' },
     hookSounds,
     hookSoundTimings,
     wordSoundModes,

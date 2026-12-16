@@ -143,3 +143,9 @@ npm run --silent fc -- captions ID DIRECTORY/joined.srt
 Use the directory returned by `audio`. It contains a manifest and mono MP3 files up to 29 minutes and 50 seconds long with five seconds of shared audio. Transcribe them manually with a service such as TurboScribe or an offline tool. FrameCook does not upload them.
 
 `stitch` expects every SRT and writes a new file without changing the project. It reconciles matching phrases in the overlap. Review the reported join times for split or repeated sentences before importing. A pre-existing `joined.srt` must be moved aside before another run.
+
+### Source dialogue across picture cuts
+
+Use `sourceAudio` on a clip to replace the recording's sound for part of the output. For example, `[{"at":0,"start":8000000,"end":9500000}]` plays the original recording from 8 to 9.5 seconds over the first 1.5 seconds of picture. All times are integer microseconds. The replacement plays once at normal speed even across cuts. Captions, karaoke and SRT follow it. At the end, linked sound resumes at the current picture position and speed. Custom sounds and music still mix separately.
+
+Supply up to 16 ranges in output order, each at least 50 ms, with no overlaps or overhangs. Remove a range to restore sync. Check `fc review` for both the picture segments and the effective audio segments. Review both original passages before using a juxtaposition. The legacy spoken-opening copy changes the source recording and requires linked sound.

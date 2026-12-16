@@ -7,6 +7,8 @@ import { SECOND } from './time.ts'
 import { zoomSpans } from './zoom.ts'
 
 export function leadChoices(clip: Edit, cues: Cue[]) {
+  // A newly assembled recording cannot address external source ranges.
+  if (clip.sourceAudio?.length) return []
   const kept = clipSegments(clip)
   return cues.filter((c) => kept.some((s) => c.start >= s.start && c.end <= s.end))
 }

@@ -30,7 +30,7 @@ export const minSegment = 200000
 export const minClipDuration = 500000
 export const joinHalfUs = 110000
 
-type Timed = Pick<Edit, 'start' | 'end' | 'segments'>
+type Timed = Pick<Edit, 'start' | 'end' | 'segments' | 'sourceAudio'>
 
 export function segmentSpeed(s: Pick<Segment, 'speed'>): number {
   const v = s.speed
@@ -71,6 +71,39 @@ export function clipSegments(clip: Timed): PlacedSegment[] {
     out += segmentOutputDuration(s)
     return { index, ...keepJoin(s), outStart, outEnd: out }
   })
+}
+
+// Replace the sound, not the picture. An inserted line runs once at natural speed
+// even across picture cuts. The next linked sample resumes at the picture clock.
+export function audioSegments(clip: Timed): PlacedSegment[] {
+  const picture = clipSegments(clip)
+  if (!clip.sourceAudio?.length) return picture
+  const spans: PlacedSegment[] = []
+  let cursor = 0
+  function linked(until: number) {
+    for (const s of picture) {
+      const outStart = Math.max(s.outStart, cursor)
+      const outEnd = Math.min(s.outEnd, until)
+      if (outEnd <= outStart) continue
+      const speed = segmentSpeed(s)
+      const source = (t: number) => s.start + Math.round((t - s.outStart) * speed)
+      spans.push({
+        index: spans.length,
+        outStart,
+        outEnd,
+        start: source(outStart),
+        end: outEnd === s.outEnd ? s.end : source(outEnd),
+        ...(s.speed ? { speed } : {}),
+      })
+    }
+  }
+  for (const { at, start, end } of clip.sourceAudio) {
+    linked(at)
+    cursor = at + (end - start)
+    spans.push({ index: spans.length, start, end, outStart: at, outEnd: cursor })
+  }
+  linked(picture.at(-1)!.outEnd)
+  return spans
 }
 
 export interface SegmentJoin {
@@ -286,7 +319,7 @@ export function segmentClip(
 // Project source cues onto the ordered output clock, preserving word marks per segment.
 export function clipCues(clip: Timed, track: Cue[]): Cue[] {
   const result: Cue[] = []
-  for (const s of clipSegments(clip)) {
+  for (const s of audioSegments(clip)) {
     const speed = segmentSpeed(s)
     const maxOut = s.outEnd
     for (const c of within(track, s.start, s.end)) {

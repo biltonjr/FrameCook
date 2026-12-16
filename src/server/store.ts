@@ -1,4 +1,4 @@
-import { audioClipSchema, maxAudioClips } from '../audio.ts'
+import { audioClipSchema, maxAudioClips, sourceAudioSchema, validSourceAudio } from '../audio.ts'
 import { calloutSchema, maxCallouts } from '../callouts.ts'
 import { layerSchema, maxLayers } from '../layers.ts'
 import { overlayRoles } from '../campaign.ts'
@@ -87,6 +87,7 @@ export const edit = z.object({
     .max(maxLayers)
     .refine((items) => new Set(items.map((l) => l.id)).size === items.length)
     .optional(),
+  sourceAudio: z.array(sourceAudioSchema).max(maxAudioClips).optional(),
   audioClips: z
     .array(audioClipSchema)
     .max(maxAudioClips)
@@ -189,6 +190,8 @@ export function validate(p: Project) {
   for (const c of p.clips) {
     if (c.segments && !validSegments(c.segments, p.duration)) throw Error('INVALID_RANGE')
     const total = clipDuration(c)
+    if (c.sourceAudio && !validSourceAudio(c.sourceAudio, p.duration, total))
+      throw Error('INVALID_RANGE')
     if (c.music?.enabled && total > maxMusicDuration) throw Error('MUSIC_LENGTH')
     if (c.holdAt !== undefined) {
       const holdOut = sourceToOutput(c, c.holdAt)

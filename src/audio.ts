@@ -12,6 +12,28 @@ export const maxAudioClips = 16
 
 const us = z.number().int().nonnegative()
 
+// A replacement on the output clock. Gaps retain the synchronous recording.
+export const sourceAudioSchema = z.object({ at: us, start: us, end: us }).strict()
+export type SourceAudio = z.infer<typeof sourceAudioSchema>
+
+export function validSourceAudio(items: SourceAudio[], duration: number, length: number) {
+  let cursor = 0
+  if (items.length > maxAudioClips) return false
+  for (const { at, start, end } of items) {
+    if (
+      ![at, start, end].every(Number.isSafeInteger) ||
+      at < cursor ||
+      start < 0 ||
+      end > duration ||
+      end - start < minAudioClipDuration ||
+      end - start > length - at
+    )
+      return false
+    cursor = at + (end - start)
+  }
+  return true
+}
+
 export interface AudioAsset {
   id: string
   name: string

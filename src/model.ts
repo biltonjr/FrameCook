@@ -37,6 +37,7 @@ export interface Edit {
   progressBar?: boolean
   callouts?: import('./callouts.ts').Callout[]
   layers?: import('./layers.ts').Layer[]
+  sourceAudio?: import('./audio.ts').SourceAudio[]
   audioClips?: import('./audio.ts').AudioClip[]
   keywords?: string[]
   inserts?: import('./cutaways.ts').Cutaway[]

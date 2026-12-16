@@ -7,7 +7,14 @@ import { direct } from './direction.ts'
 import { zoomSpans, suggestBeat } from './zoom.ts'
 import { hookSpans } from './hooks.ts'
 import { cueGaps, cueSource, highlights } from './captions.ts'
-import { clipCues, clipDuration, clipSegments, overlapUs, samePassage } from './segments.ts'
+import {
+  audioSegments,
+  clipCues,
+  clipDuration,
+  clipSegments,
+  overlapUs,
+  samePassage,
+} from './segments.ts'
 import type { Project } from './model.ts'
 
 // Provide evidence for editorial review, leaving the recommendation to a person or agent.
@@ -20,8 +27,9 @@ export function review(p: Project, index: number) {
   const duration = clipDuration(clip)
   const openingTitle = hookSpans(clip)
   const hook = openingTitle.map((s) => s.text).join(' ')
-  const firstSeg = segments[0],
-    lastSeg = segments.at(-1)!
+  const audio = audioSegments(clip)
+  const firstSeg = audio[0],
+    lastSeg = audio.at(-1)!
   const firstCues = p.cues.filter((c) => c.end > firstSeg.start && c.start < firstSeg.end)
   const lastCues = p.cues.filter((c) => c.end > lastSeg.start && c.start < lastSeg.end)
   const first = firstCues.at(0)
@@ -108,6 +116,7 @@ export function review(p: Project, index: number) {
     end,
     duration,
     ...(clip.segments?.length ? { segments } : {}),
+    ...(clip.sourceAudio?.length ? { audioSegments: audio } : {}),
     layout: clip.layout ?? 'fill',
     ...(clip.panelImage ? { panelImage: clip.panelImage } : {}),
     ...(clip.splitX !== undefined ? { splitX: clip.splitX } : {}),

@@ -24,7 +24,7 @@ import {
   clipCues,
   clipDuration,
   clipInserts,
-  clipSegments,
+  audioSegments,
   joinHalfUs,
   renderSpans,
   segmentClip,
@@ -485,9 +485,7 @@ function cropChain(
     const paneH = panelHeight
     const zoom = clip.zoom ?? 100
     const magnify =
-      emphasis || zoom === 100
-        ? ''
-        : `,crop=w=trunc(iw*100/${zoom})*2:h=trunc(ih*100/${zoom})*2`
+      emphasis || zoom === 100 ? '' : `,crop=w=trunc(iw*100/${zoom})*2:h=trunc(ih*100/${zoom})*2`
     const resize = emphasis
       ? `,scale=w='4*round(1080*(${zoom}+${emphasis})/400)':h='4*round(${paneH}*(${zoom}+${emphasis})/400)':eval=frame${cropArgs(1080, paneH)}`
       : `,scale=1080:${paneH}`
@@ -605,6 +603,12 @@ function joinFilter(clip: Edit, picture: number) {
   return chain
 }
 
+function audioSlice(input: number, speed: number, seconds: number, label: string) {
+  const fade = Math.min(0.004, seconds / 4)
+  const tempo = speed !== 1 ? `,atempo=${speed}` : ''
+  return `[${input}:a:0]aresample=48000:first_pts=0${tempo},apad,atrim=duration=${seconds},asetpts=N/SR/TB,afade=t=in:d=${fade},afade=t=out:st=${seconds - fade}:d=${fade}[${label}]`
+}
+
 async function renderProject(
   source: string,
   dir: string,
@@ -625,7 +629,8 @@ async function renderProject(
   if (clip.overlay) await writeFile(join(dir, 'overlay.png'), await loadOverlay(home, clip.overlay))
   if (clip.brandOverlay)
     await writeFile(join(dir, 'brand.png'), await loadOverlay(home, clip.brandOverlay))
-  const segs = clipSegments(clip)
+  const segs = audioSegments(clip)
+  const replaceAudio = !!clip.sourceAudio?.length
   const spans = renderSpans(clip)
   const multi = spans.length > 1 || spans.some((s) => s.speed !== 1)
   const outItems = clipInserts(clip)
@@ -687,6 +692,7 @@ async function renderProject(
     // Keep all layout, text and overlay operations in export coordinates.
     (preview ? ',scale=540:960:flags=fast_bilinear,setsar=1' : '')
   const input = await probe(source)
+  if (replaceAudio && !input.audio) throw Error('NO_AUDIO')
   const accents = packAccents(mixAccents(clip, track))
   if (accents.length) {
     // Seek over silence so sparse effects stay inexpensive even on long cuts.
@@ -712,7 +718,8 @@ async function renderProject(
   const layers: string[] = []
   const filters: string[] = []
   const channels = input.audio ? input.channels : music || customAudio.length ? 2 : 1
-  const baseInputs = multi ? spans.length : 1
+  const pictureInputs = multi ? spans.length : 1
+  const baseInputs = pictureInputs + (replaceAudio ? segs.length : 0)
   function addLayer(path: string, format: string, count: number) {
     const index = baseInputs + layers.length
     extras.push('-f', format, '-ar', String(sampleRate), '-ac', String(count), '-i', path)
@@ -791,10 +798,8 @@ async function renderProject(
       } else {
         // A concurrent export may be preparing the same cache key.
         const tmp = join(preview ? dir : cacheDir, '.' + key + '.mkv')
-        const fade = Math.min(0.004, outSec / 4)
-        const tempo = speed !== 1 ? `,atempo=${speed}` : ''
         const pts = speed !== 1 ? `setpts=(PTS-STARTPTS)/${speed}` : 'setpts=PTS-STARTPTS'
-        const af = `[0:a:0]aresample=48000:first_pts=0${tempo},apad,atrim=duration=${outSec},asetpts=N/SR/TB,afade=t=in:d=${fade},afade=t=out:st=${Math.max(0, outSec - fade)}:d=${fade}[a0]`
+        const af = audioSlice(0, speed, outSec, 'a0')
         const vf = `[0:v:0]${chain},${pts},fps=30,tpad=stop_mode=clone:stop_duration=0.2,trim=end_frame=${frames},setpts=PTS-STARTPTS[v0]`
         await run(
           'ffmpeg',
@@ -841,7 +846,7 @@ async function renderProject(
       segCacheFiles.push(cached)
       sourceInputs.push(...restrict, '-i', cached)
     }
-    if (input.audio) {
+    if (input.audio && !replaceAudio) {
       multiAudio.push(
         `${spans.map((_, i) => `[${i}:a:0]`).join('')}concat=n=${spans.length}:v=0:a=1[srca]`,
       )
@@ -849,9 +854,32 @@ async function renderProject(
   } else {
     sourceInputs.push(...restrict, '-ss', String(spans[0].start / SECOND), '-i', source)
   }
+  if (replaceAudio) {
+    // Seek only the retained sound ranges. Separate inputs keep picture caching
+    // independent and prevent mixing the displaced dialogue back into the track.
+    const labels = segs.map((s, i) => {
+      sourceInputs.push(
+        ...restrict,
+        '-threads',
+        '1',
+        '-ss',
+        String(s.start / SECOND),
+        '-t',
+        String((s.end - s.start) / SECOND),
+        '-i',
+        source,
+      )
+      const label = 'line' + i
+      multiAudio.push(
+        audioSlice(pictureInputs + i, s.speed ?? 1, (s.outEnd - s.outStart) / SECOND, label),
+      )
+      return '[' + label + ']'
+    })
+    multiAudio.push(labels.join('') + 'concat=n=' + labels.length + ':v=0:a=1[srca]')
+  }
   const speechFilter = input.audio ? voiceFilter(clip.voice) : ''
   const audioFilters = [...multiAudio, ...filters]
-  let speechLabel = multi ? '[srca]' : '[0:a:0]'
+  let speechLabel = multi || replaceAudio ? '[srca]' : '[0:a:0]'
   if (speechFilter) {
     audioFilters.push(`${speechLabel}${speechFilter}[voice]`)
     speechLabel = '[voice]'
@@ -870,7 +898,7 @@ async function renderProject(
     audioMap.push('-map', '[mixed]')
   } else if (speechFilter) {
     audioMap.push('-map', '[voice]')
-  } else if (multi) {
+  } else if (multi || replaceAudio) {
     if (input.audio) audioMap.push('-map', '[srca]')
   } else {
     audioMap.push('-map', '0:a:0?')

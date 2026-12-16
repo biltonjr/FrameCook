@@ -1,6 +1,6 @@
 import { highlights, within, type Cue } from './captions.ts'
 import type { Edit } from './model.ts'
-import { clipSegments, sourceToOutput } from './segments.ts'
+import { audioSegments, sourceToOutput } from './segments.ts'
 
 export const captionMotions = ['still', 'keys', 'all'] as const
 function token(word: string) {
@@ -17,7 +17,7 @@ const ignored = new Set(
 
 // Use the same trimmed word clock as the karaoke exporter. Source and output times stay linked.
 export function wordHits(clip: Edit, track: Cue[]) {
-  return clipSegments(clip)
+  return audioSegments(clip)
     .flatMap((seg) => {
       const speed = seg.speed ?? 1
       return within(track, seg.start, seg.end).flatMap((c) =>
