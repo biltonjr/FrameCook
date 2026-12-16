@@ -59,6 +59,8 @@ try {
   await audio.getByRole('searchbox').fill('altern')
   await audio.getByText('Alternative').click()
   await audio.getByText('Aplicar audio').click()
+  await page.locator('.cue.included .phrase', { hasText: 'Alternative' }).waitFor()
+  assert.equal(await page.locator('.cue[data-active="true"] .phrase').textContent(), 'Alternative')
   await page.locator('.save').click()
   await page.waitForFunction(() => document.querySelector('.save').disabled)
   assert.deepEqual(store.read(id).clips[0].sourceAudio, [{ at: 0, start: 3e6, end: 4e6 }])

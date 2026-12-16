@@ -1,6 +1,6 @@
 import { highlights, within, type Cue } from './captions.ts'
 import type { Edit } from './model.ts'
-import { audioSegments, sourceToOutput } from './segments.ts'
+import { audioSegments, outputToSource, sourceToOutput } from './segments.ts'
 
 export const captionMotions = ['still', 'keys', 'all'] as const
 function token(word: string) {
@@ -21,14 +21,26 @@ export function wordHits(clip: Edit, track: Cue[]) {
     .flatMap((seg) => {
       const speed = seg.speed ?? 1
       return within(track, seg.start, seg.end).flatMap((c) =>
-        highlights(c, 1).map((s) => ({
-          at: seg.start + s.start,
-          end: seg.start + s.end,
-          outAt: seg.outStart + Math.round(s.start / speed),
-          outEnd: seg.outStart + Math.round(s.end / speed),
-          key: token(s.words[0]),
-          timed: !!c.wordStarts,
-        })),
+        highlights(c, 1).map((s) => {
+          const outAt = seg.outStart + Math.round(s.start / speed)
+          const outEnd = seg.outStart + Math.round(s.end / speed)
+          // Keyword zooms and editor seeks target the visible shot, even for borrowed speech.
+          const shot = clip.sourceAudio?.length ? outputToSource(clip, outAt) : undefined
+          const at = shot?.source ?? seg.start + s.start
+          return {
+            at,
+            end: shot
+              ? Math.min(
+                  shot.segment.end,
+                  at + Math.round((outEnd - outAt) * (shot.segment.speed ?? 1)),
+                )
+              : seg.start + s.end,
+            outAt,
+            outEnd,
+            key: token(s.words[0]),
+            timed: !!c.wordStarts,
+          }
+        }),
       )
     })
     .filter((s) => s.key && s.end > s.at)

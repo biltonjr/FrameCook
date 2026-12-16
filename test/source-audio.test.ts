@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import type { Edit, Project } from '../src/model.ts'
 import { audioSegments, clipCues } from '../src/segments.ts'
+import { wordHits } from '../src/emphasis.ts'
 import { render } from '../src/server/media.ts'
 import { validate } from '../src/server/store.ts'
 import { review } from '../src/review.ts'
@@ -41,6 +42,14 @@ const project: Project = {
 
 test('source dialogue spans picture cuts, survives picture trims and resumes at picture speed', () => {
   validate(project)
+  assert.deepEqual(
+    wordHits(clip, project.cues).map((hit) => [hit.key, hit.at, hit.outAt]),
+    [
+      ['new', 0, 0],
+      ['voice', 1000000, 500000],
+      ['story', 1500000, 1000000],
+    ],
+  )
   const line = { start: 0, end: 1e6, text: 'New voice', wordStarts: [0, 500000] }
   assert.deepEqual(review(project, 0).opening, [line, { start: 1e6, end: 1500000, text: 'Story' }])
   const trim = {

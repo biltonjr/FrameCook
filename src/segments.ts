@@ -227,7 +227,10 @@ export function sourceEndToOutput(clip: Timed, end: number) {
 }
 
 export function outputToSource(clip: Timed, outUs: number) {
-  const segs = clipSegments(clip)
+  return sourceOnTrack(clipSegments(clip), outUs)
+}
+
+export function sourceOnTrack(segs: PlacedSegment[], outUs: number) {
   const total = segs.at(-1)?.outEnd ?? 0
   if (!segs.length) return
   const clamped = Math.max(0, Math.min(outUs, total))

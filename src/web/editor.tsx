@@ -6,6 +6,8 @@ import { LayerPreview, LayersPanel, MotionLayerPreview } from './layers.tsx'
 import { AudioClipsPanel } from './audio-clips.tsx'
 import { captionFonts, captionThemes, type CaptionFont, type CaptionTheme } from '../callouts.ts'
 import {
+  audioSegments,
+  sourceOnTrack,
   clipDuration,
   clipCues,
   clipSegments,
@@ -165,8 +167,12 @@ export function Editor({
   const segIdx = useRef(0)
   const file = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
-  const activeIndex = p.cues.findIndex((c) => c.start <= at && c.end > at)
-  const current = activeIndex < 0 ? p.cues.findIndex((c) => c.start > at) : activeIndex
+  const audio = useMemo(() => audioSegments(clip), [clip])
+  const outputTime = sourceToOutput(clip, at)
+  const inEdit = !original && !loopRange && !!clip.sourceAudio?.length
+  const audioAt = inEdit && outputTime !== undefined ? sourceOnTrack(audio, outputTime)!.source : at
+  const activeIndex = p.cues.findIndex((c) => c.start <= audioAt && c.end > audioAt)
+  const current = activeIndex < 0 ? p.cues.findIndex((c) => c.start > audioAt) : activeIndex
   const shot = shotAt(clip, at)
   const pan = Math.round(panAt(clip, at))
   const [audioConflict, warnAudio] = useState(false)
@@ -447,7 +453,7 @@ export function Editor({
     }
   }
   const cue = p.cues[activeIndex]
-  const outAt = sourceToOutput(clip, at) ?? 0
+  const outAt = outputTime ?? 0
   const outCues = useMemo(() => clipCues(clip, p.cues), [clip, p.cues])
   const zoom = clip.zoom ?? 100
   const [preset, setPreset] = useState(() => localStorage.getItem('caption-look'))
@@ -603,16 +609,14 @@ export function Editor({
               <div className="phrases" ref={list}>
                 {!matches.length && <p>{t('Sin resultados', 'No results')}</p>}
                 {matches.map(({ c, i }) => {
+                  const audioSpan = audio.find((s) => c.end > s.start && c.start < s.end)
                   const prov = cueSource(c)
                   const isLooping = loopRange?.start === c.start && loopRange?.end === c.end
                   const words = editing === i ? c.text.trim().split(/\s+/) : []
                   const wordTimes = editing === i ? highlights(c, 1) : []
                   return (
                     <div
-                      className={
-                        'cue ' +
-                        (segs.some((s) => c.end > s.start && c.start < s.end) ? 'included' : '')
-                      }
+                      className={'cue ' + (audioSpan ? 'included' : '')}
                       key={i}
                       data-active={i === current}
                     >
@@ -715,12 +719,17 @@ export function Editor({
                           onClick={() => {
                             setLoopRange(undefined)
                             vid.current?.pause()
-                            seek(
-                              Math.max(
-                                c.start,
+                            if (!original && audioSpan && clip.sourceAudio?.length) {
+                              seekOutput(
+                                audioSpan.outStart +
+                                  Math.round(
+                                    Math.max(0, c.start - audioSpan.start) / (audioSpan.speed ?? 1),
+                                  ),
+                              )
+                            } else
+                              seek(
                                 c.start < clip.start && c.end > clip.start ? clip.start : c.start,
-                              ),
-                            )
+                              )
                           }}
                         >
                           {c.text}

@@ -159,3 +159,5 @@ Open **Batch → Compare A/B → Hook Lab**. Pick a base clip, choose **Replace 
 **From start** compares elapsed output time up to the shorter cut, including completely different openings. **Shared footage** follows matching source moments when available. Switch between A and B or mute both, replay the join, and expand **Source ranges** to inspect the picture and dialogue clocks. Loudness matching requires two exports. **Mark preferred** stores a local bookmark for this revision in the browser. Review decisions and project history remain untouched.
 
 For a focused desktop and mobile check after building, run `node --import tsx test/studio-openings.mjs` with Chromium installed.
+
+In the edited view the transcript highlights the audible line. Clicking a borrowed phrase seeks its first retained occurrence in the montage. Keyword zooms follow the visible shot under that word. Source mode and the cue loop still address the original recording.
