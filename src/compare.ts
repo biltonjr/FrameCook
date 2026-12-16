@@ -23,17 +23,25 @@ function animated(c: Edit) {
 function audioTracks(c: Edit) {
   return (c.audioClips ?? []).filter((a) => !a.muted).map(({ id, muted, ...rest }) => rest)
 }
+function sourceRanges(c: Edit) {
+  return c.sourceAudio?.map(({ at, start, end }) => [at, start, end]) ?? []
+}
+export function sourceAudioChanged(a: Edit, b: Edit) {
+  return !same(sourceRanges(a), sourceRanges(b))
+}
 function directed(c: Edit, kind: 'sound' | 'emphasis' | 'zoom' | 'insert') {
   return (c.direction?.steps ?? [])
     .filter((s) => !s.disabled && s[kind])
     .map((s) => [s.visual?.at, s.cue, s.quote, s.focus ?? 0, s[kind]])
 }
 function joins(c: Edit) {
-  return clipSegments(c)
-    .slice(0, -1)
-    // A teaser can split an earlier segment without changing this outgoing sound.
-    .sort((a, b) => a.end - b.end)
-    .flatMap((s) => (s.joinSound ? [[s.end, s.joinSound]] : []))
+  return (
+    clipSegments(c)
+      .slice(0, -1)
+      // A teaser can split an earlier segment without changing this outgoing sound.
+      .sort((a, b) => a.end - b.end)
+      .flatMap((s) => (s.joinSound ? [[s.end, s.joinSound]] : []))
+  )
 }
 function timing(c: Edit) {
   return clipSegments(c).map(({ joinSound, ...rest }) => rest)
@@ -132,6 +140,7 @@ export function diffVariants(a: Edit, b: Edit) {
   )
     changed.push('captions')
   if (
+    sourceAudioChanged(a, b) ||
     !same(
       [
         a.hookSound ?? 'off',

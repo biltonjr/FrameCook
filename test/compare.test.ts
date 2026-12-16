@@ -253,3 +253,47 @@ test('a teaser keeps the existing outgoing sound when a split shifts its segment
   }
   assert.deepEqual(diffVariants(base, changed).changedVariables, ['audio'])
 })
+
+test('opening alternatives preserve the story clock and require explicit creative pairing', () => {
+  const base = { ...clipA, hook: '' }
+  const p = {
+    id: 'p',
+    version: 1,
+    name: 'p',
+    width: 160,
+    height: 90,
+    duration: 12e6,
+    cues: [],
+    clips: [base],
+  }
+  const openingAudio = { start: 7e6, end: 8e6 }
+  const openingPicture = { start: 9e6, end: 10e6 }
+  const [voice] = buildHookVariants(p, 0, [{ openingAudio }])
+  assert.deepEqual(voice.diff.changedVariables, ['audio'])
+  assert.deepEqual(voice.clip.sourceAudio, [{ at: 0, ...openingAudio }])
+  const both = { openingAudio, openingPicture }
+  assert.throws(() => buildHookVariants(p, 0, [both]), /MULTIPLE_VARIABLES/)
+  const [creative] = buildHookVariants(p, 0, [hookVariantSpec.parse({ ...both, creative: true })])
+  assert.equal(creative.diff.singleVariable, false)
+  assert.deepEqual(creative.diff.changedVariables, ['audio', 'timing'])
+  assert.deepEqual(creative.clip.segments, [openingPicture, { start: 2e6, end: 6e6 }])
+  assert.equal(alignSourceTime(base, creative.clip, 0), undefined)
+  assert.equal(alignSourceTime(base, creative.clip, 1e6)?.targetOutUs, 1e6)
+  assert.throws(
+    () => buildHookVariants(p, 0, [{ ...both, creative: true, hook: 'Extra' }]),
+    /MULTIPLE_VARIABLES/,
+  )
+  assert.throws(
+    () => buildHookVariants(p, 0, [{ openingPicture: { start: 3e6, end: 4e6 } }]),
+    /INVALID_RANGE/,
+  )
+  assert.throws(
+    () => buildHookVariants(p, 0, [{ openingAudio: { start: 10e6, end: 14e6 } }]),
+    /INVALID_RANGE/,
+  )
+  assert.throws(
+    () => buildHookVariants({ ...p, clips: [voice.clip] }, 0, [{ hookSound: 'tap' }]),
+    /INACTIVE_HOOK/,
+  )
+  assert.deepEqual(p.clips, [{ ...clipA, hook: '' }])
+})

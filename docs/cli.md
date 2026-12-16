@@ -90,6 +90,28 @@ The service compares each of 1–5 variants to the base independently. It accept
 
 `IDENTICAL_VARIANT`, `MULTIPLE_VARIABLES` and `INACTIVE_HOOK` reject the request before saving. A label alone changes no render category. Animated layers count separately from fixed artwork. Custom audio and join accents count as audio. Hidden layers and muted sounds are ignored. Same-passage checks compare retained source duration regardless of speed. Related title settings share one category, so keep one setting different for a controlled test. The response contains `project`, `createdIndices`, `diffs` and `jobs`.
 
+### Audiovisual openings
+
+Hook Lab also accepts an `openingAudio` or `openingPicture` source interval in microseconds. Both begin at output zero. The picture replaces an equal duration of the opening at normal speed and preserves the rest of the timeline. Choose footage disjoint from the retained tail. Use either a picture replacement or a teaser. Linked audio follows the picture unless an explicit dialogue range covers it. The audio replaces any previous range starting at zero and must end before the next independent line.
+
+```json
+{
+  "version": 2,
+  "index": 0,
+  "variants": [
+    { "openingAudio": { "start": 8000000, "end": 9500000 } },
+    {
+      "label": "Creative alternative",
+      "creative": true,
+      "openingPicture": { "start": 11000000, "end": 12500000 },
+      "openingAudio": { "start": 6000000, "end": 7500000 }
+    }
+  ]
+}
+```
+
+Only the explicit creative option allows a combined picture and dialogue change. The returned diff still reports both variables and `singleVariable: false`. A new line can be tested without a title. Preview the return to the story and check for repeated words or misleading reactions.
+
 ## Render, review and measure
 
 | Command                                                                           | Effect                                                                                                                                                                                                                  |
