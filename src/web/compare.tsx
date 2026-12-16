@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Pause, Play, SlidersHorizontal, Sparkles, Volume2 } from 'lucide-react'
+import { Pause, Play, SlidersHorizontal, Volume2 } from 'lucide-react'
 import { diffVariants, matchedPlaybackVolumes, type VariantVariable } from '../compare.ts'
 import type { Edit, Project } from '../model.ts'
 import { clipDuration, outputToSource, sourceToOutput } from '../segments.ts'
-import { designs, type Design } from '../graphics.ts'
-import { hookSettings, variantIssue } from '../hooklab.ts'
-import { hookSounds } from '../sound.ts'
 import { clock, SECOND } from '../time.ts'
 import type { Translate } from './timeline.tsx'
+import { HookLab } from './hook-lab.tsx'
+import { useDraftPair, SourceTimes } from './compare-drafts.tsx'
 import './compare.css'
 
 export interface RenderedVariant {
+  draft?: boolean
   job: string
   version: number
   index: number
@@ -19,44 +19,46 @@ export interface RenderedVariant {
   integratedLUFS?: number
 }
 
-export function ComparePanel({
-  p,
-  index,
-  t,
-  api,
-  exportsKey,
-  onCreated,
-}: {
+export type CompareProps = {
   p: Project
   index: number
   t: Translate
   api: (path: string, method?: string, body?: unknown) => Promise<any>
   exportsKey: string
   onCreated?: (project: Project, nextIndex: number) => void
-}) {
-  const [items, setItems] = useState<RenderedVariant[]>([])
+}
+export function ComparePanel(props: CompareProps) {
+  const { p, index, t, api, exportsKey } = props
+  const hookLabBox = <HookLab {...props} />
+  const [exports, setItems] = useState<RenderedVariant[]>([])
+  const items = useMemo<RenderedVariant[]>(
+    () => [
+      ...p.clips.map((clip, i) => ({
+        draft: true,
+        job: 'draft-' + p.version + '-' + i,
+        version: p.version,
+        index: i,
+        label: clip.title,
+        clip,
+      })),
+      ...exports,
+    ],
+    [p.clips, p.version, exports],
+  )
+  const [bySource, align] = useState(false)
+  const prefKey = 'framecook:preferred:' + p.id
+  const [preferred, prefer] = useState(() => localStorage.getItem(prefKey))
+  const [playError, setPlayError] = useState(false)
   const [aId, setA] = useState('')
   const [bId, setB] = useState('')
-  const [listen, setListen] = useState<'a' | 'b'>('a')
+  const [listen, setListen] = useState<'a' | 'b' | 'mute'>('a')
   const [playing, setPlaying] = useState(false)
   const [sourceAt, setSourceAt] = useState(0)
   const [matchLoudness, setMatchLoudness] = useState(false)
   const [matchingBusy, setMatchingBusy] = useState(false)
   const [lufsMap, setLufsMap] = useState<Record<string, number>>({})
-  const [labIdx, setLabIdx] = useState(index)
-  const [labHook, setLabHook] = useState('')
-  const [labTemplate, setLabTemplate] = useState<Design | ''>('')
-  const [labBadge, setLabBadge] = useState('')
-  const [labSound, setLabSound] = useState<(typeof hookSounds)[number] | ''>('')
-  const [labRender, setLabRender] = useState(false)
-  const [labBusy, setLabBusy] = useState(false)
-  const [labNote, setLabNote] = useState('')
   const vidA = useRef<HTMLVideoElement>(null)
   const vidB = useRef<HTMLVideoElement>(null)
-
-  useEffect(() => {
-    setLabIdx((old) => (p.clips[old] ? old : 0))
-  }, [p.clips.length])
 
   useEffect(() => {
     let live = true
@@ -70,10 +72,6 @@ export function ComparePanel({
             if (typeof item.integratedLUFS === 'number') next[item.job] = item.integratedLUFS
           return next
         })
-        if (list.length >= 2) {
-          setB((old) => (list.some((x) => x.job === old) ? old : list[0].job))
-          setA((old) => (list.some((x) => x.job === old) ? old : list[1].job))
-        }
       })
       .catch(() => {})
     return () => {
@@ -81,10 +79,22 @@ export function ComparePanel({
     }
   }, [api, p.id, exportsKey])
 
-  const a = items.find((x) => x.job === aId) ?? items[1]
-  const b = items.find((x) => x.job === bId) ?? items[0]
+  const a = items.find((x) => x.job === aId) ?? items[index] ?? items[0]
+  const b =
+    items.find((x) => x.job === bId) ??
+    (p.clips.length > 1 ? items[p.clips.length - 1 === index ? 0 : p.clips.length - 1] : exports[0])
+  const pair = useDraftPair(p, a, b, t)
   const diff = useMemo(() => (a && b ? diffVariants(a.clip, b.clip) : undefined), [a, b])
-  const shared = diff?.sharedSource ?? (a ? { start: a.clip.start, end: a.clip.end } : null)
+  const sourceMode = bySource && !!diff?.sharedSource
+  const shared = useMemo(
+    () =>
+      sourceMode
+        ? diff!.sharedSource
+        : a && b
+          ? { start: 0, end: Math.min(clipDuration(a.clip), clipDuration(b.clip)) }
+          : null,
+    [sourceMode, diff, a, b],
+  )
   const lufsA = a ? lufsMap[a.job] : undefined
   const lufsB = b ? lufsMap[b.job] : undefined
   const volumes = useMemo(() => matchedPlaybackVolumes(lufsA, lufsB), [lufsA, lufsB])
@@ -95,10 +105,10 @@ export function ComparePanel({
   }, [matchLoudness, volumes, a?.job, b?.job])
 
   useEffect(() => {
-    if (!shared) return
-    setSourceAt(shared.start)
-    seekBoth(shared.start)
-  }, [a?.job, b?.job])
+    pauseBoth()
+    setPlayError(false)
+    if (shared) seekBoth(shared.start)
+  }, [a?.job, b?.job, sourceMode, pair.ready])
 
   async function toggleMatchLoudness() {
     if (matchLoudness) {
@@ -123,69 +133,10 @@ export function ComparePanel({
     }
   }
 
-  const base = p.clips[labIdx]
-  const graphics = {
-    ...(labTemplate ? { template: labTemplate } : {}),
-    ...(labBadge.trim() ? { badge: labBadge.trim() } : {}),
-  }
-  const variant = {
-    ...(Object.keys(graphics).length ? { graphics } : {}),
-    ...(labHook.trim() ? { hook: labHook.trim() } : {}),
-    ...(labSound ? { hookSound: labSound } : {}),
-  }
-  const issue =
-    base && Object.keys(variant).length
-      ? variantIssue(base, hookSettings(base, variant))
-      : undefined
-  const problems = {
-    IDENTICAL_VARIANT: t(
-      'Estos ajustes son idénticos al original.',
-      'These settings match the original.',
-    ),
-    MULTIPLE_VARIABLES: t(
-      'Cambia solo el gancho o solo el sonido.',
-      'Change only the hook or only the sound.',
-    ),
-    INACTIVE_HOOK: t(
-      'Activa el cartel inicial para probar esta variante.',
-      'Enable the opening title to test this variant.',
-    ),
-  }
-
-  async function createVariant() {
-    if (issue || !base || !Object.keys(variant).length) return
-    setLabBusy(true)
-    setLabNote('')
-    try {
-      const result = await api('projects/' + p.id + '/hook-lab', 'POST', {
-        version: p.version,
-        index: labIdx,
-        variants: [variant],
-        render: labRender,
-      })
-      setLabHook('')
-      setLabTemplate('')
-      setLabBadge('')
-      setLabSound('')
-      setLabNote(
-        t('Variante creada', 'Variant created') +
-          ' (#' +
-          (result.createdIndices[0] + 1) +
-          ')' +
-          (labRender ? ' · ' + t('En cola', 'Queued') : ''),
-      )
-      onCreated?.(result.project, result.createdIndices[0])
-    } catch {
-      setLabNote(t('No se pudo crear la variante.', 'Could not create variant.'))
-    } finally {
-      setLabBusy(false)
-    }
-  }
-
   function seekBoth(srcUs: number) {
     if (!a || !b) return
-    const outA = sourceToOutput(a.clip, srcUs)
-    const outB = sourceToOutput(b.clip, srcUs)
+    const outA = sourceMode ? sourceToOutput(a.clip, srcUs) : srcUs
+    const outB = sourceMode ? sourceToOutput(b.clip, srcUs) : srcUs
     if (vidA.current && outA !== undefined) vidA.current.currentTime = outA / SECOND
     if (vidB.current && outB !== undefined) vidB.current.currentTime = outB / SECOND
     setSourceAt(srcUs)
@@ -197,17 +148,21 @@ export function ComparePanel({
     setPlaying(false)
   }
 
-  function togglePlay() {
-    if (!a || !b || !shared) return
-    if (playing) {
+  function togglePlay(restart = false) {
+    if (!a || !b || !shared || !pair.ready) return
+    if (playing && !restart) {
       pauseBoth()
       return
     }
-    const startFrom = sourceAt >= shared.end - 50000 ? shared.start : sourceAt
+    setPlayError(false)
+    const startFrom = restart || sourceAt >= shared.end - 50000 ? shared.start : sourceAt
     seekBoth(startFrom)
     setPlaying(true)
-    void vidA.current?.play().catch(() => {})
-    void vidB.current?.play().catch(() => {})
+    void Promise.all([vidA.current?.play(), vidB.current?.play()]).catch((e) => {
+      if (e.name === 'AbortError') return
+      pauseBoth()
+      setPlayError(true)
+    })
   }
 
   useEffect(() => {
@@ -217,13 +172,15 @@ export function ComparePanel({
       const va = vidA.current,
         vb = vidB.current
       if (!va || !vb) return
-      const mapped = outputToSource(a!.clip, Math.round(va.currentTime * SECOND))
-      if (!mapped || mapped.source >= shared!.end) {
+      const time = Math.round(va.currentTime * SECOND)
+      const position = sourceMode ? outputToSource(a!.clip, time)?.source : time
+      if (position === undefined || position >= shared!.end || va.ended || vb.ended) {
         pauseBoth()
+        setSourceAt(shared!.end)
         return
       }
-      setSourceAt(mapped.source)
-      const expectedB = sourceToOutput(b!.clip, mapped.source)
+      setSourceAt(position)
+      const expectedB = sourceMode ? sourceToOutput(b!.clip, position) : time
       if (expectedB !== undefined && Math.abs(vb.currentTime - expectedB / SECOND) > 0.08) {
         vb.currentTime = expectedB / SECOND
       }
@@ -231,7 +188,7 @@ export function ComparePanel({
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [playing, a, b, shared])
+  }, [playing, a, b, shared, sourceMode])
 
   const varNames: Record<VariantVariable, string> = {
     hook: t('Gancho', 'Hook'),
@@ -246,108 +203,13 @@ export function ComparePanel({
     progressBar: t('Barra de progreso', 'Progress bar'),
   }
 
-  const hookLabBox = (
-    <div className="hook-lab">
-      <div className="row">
-        <Sparkles />
-        <b>{t('Hook Lab · Nueva variante (1 variable)', 'Hook Lab · New variant (1 variable)')}</b>
-      </div>
-      <div className="hook-lab-grid">
-        <label>
-          {t('Clip base', 'Base clip')}
-          <select value={labIdx} onChange={(e) => setLabIdx(+e.target.value)}>
-            {p.clips.map((c, ci) => (
-              <option key={ci} value={ci}>
-                #{ci + 1} · {c.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t('Gancho alternativo', 'Alternative hook')}
-          <input
-            maxLength={80}
-            placeholder={t('Ej. ¿Por qué nadie habla de esto?', 'e.g. Why nobody talks about this')}
-            value={labHook}
-            onChange={(e) => setLabHook(e.target.value)}
-          />
-        </label>
-        <label>
-          {t('Plantilla del gancho', 'Hook template')}
-          <select
-            value={labTemplate}
-            onChange={(e) => setLabTemplate(e.target.value as Design | '')}
-          >
-            <option value="">{t('Igual al base', 'Same as base')}</option>
-            {designs.map((design) => (
-              <option key={design} value={design}>
-                {design}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t('Etiqueta del gancho', 'Hook badge')}
-          <input
-            maxLength={32}
-            placeholder={t('Igual al base', 'Same as base')}
-            value={labBadge}
-            onChange={(e) => setLabBadge(e.target.value)}
-          />
-        </label>
-        <label>
-          {t('Sonido del gancho', 'Hook sound')}
-          <select
-            value={labSound}
-            onChange={(e) => setLabSound(e.target.value as (typeof hookSounds)[number] | '')}
-          >
-            <option value="">{t('Igual al base', 'Same as base')}</option>
-            {hookSounds.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className="row hook-lab-actions">
-        <label className="lab-check">
-          <input
-            type="checkbox"
-            checked={labRender}
-            onChange={(e) => setLabRender(e.target.checked)}
-          />
-          {t('Exportar al crear', 'Queue render')}
-        </label>
-        <button
-          type="button"
-          className="primary lab-create"
-          disabled={labBusy || !!issue || !base || !Object.keys(variant).length}
-          onClick={() => void createVariant()}
-        >
-          {labBusy ? t('Creando…', 'Creating…') : t('Crear variante A/B', 'Create A/B variant')}
-        </button>
-      </div>
-      {issue && (
-        <small className="compare-warn" role="alert">
-          {problems[issue]}
-        </small>
-      )}
-      {!issue && labNote && (
-        <small className="lab-note" role="status">
-          {labNote}
-        </small>
-      )}
-    </div>
-  )
-
   if (items.length < 2) {
     return (
       <div className="compare-empty">
         <p>
           {t(
-            'Exporta al menos dos versiones (cambiando una sola variable por vez: gancho, música o encuadre) para compararlas sincronizadas aquí.',
-            'Export at least two revisions (changing one variable at a time: hook, music or framing) to compare them synchronized here.',
+            'Crea una variante para comparar ambos borradores sin exportarlos.',
+            'Create a variant to compare both drafts without exporting them.',
           )}
         </p>
         {hookLabBox}
@@ -366,6 +228,7 @@ export function ComparePanel({
               {side === 'a' ? t('Versión A', 'Version A') : t('Versión B', 'Version B')}
               <select
                 value={val}
+                disabled={pair.busy}
                 onChange={(e) => {
                   pauseBoth()
                   if (side === 'a') setA(e.target.value)
@@ -374,8 +237,9 @@ export function ComparePanel({
               >
                 {items.map((item) => (
                   <option key={item.job} value={item.job}>
-                    v{item.version} · #{item.index + 1} {item.label} (
-                    {(clipDuration(item.clip) / SECOND).toFixed(1)} s)
+                    {item.draft ? t('Borrador', 'Draft') : 'MP4'} ·{' '}
+                    {item.job === preferred ? '★ ' : ''}v{item.version} · #{item.index + 1}{' '}
+                    {item.label} ({(clipDuration(item.clip) / SECOND).toFixed(1)} s)
                   </option>
                 ))}
               </select>
@@ -400,9 +264,8 @@ export function ComparePanel({
             </span>
           ) : (
             <strong className="compare-warn">
-              {t('Cambiaron varias variables: ', 'Multiple variables changed: ')}
-              {diff.changedVariables.map((v) => varNames[v]).join(' · ')} —{' '}
-              {t('prueba una variable por vez.', 'test one variable at a time.')}
+              {t('Alternativa creativa · ', 'Creative alternative · ')}
+              {diff.changedVariables.map((v) => varNames[v]).join(' · ')}
             </strong>
           )}
           {diff.samePassage && (
@@ -416,8 +279,42 @@ export function ComparePanel({
         </div>
       )}
 
-      {a && b && (
+      {!pair.ready && (
+        <div className="compare-controls">
+          <button
+            className="primary prepare-pair"
+            disabled={pair.busy || a?.job === b?.job}
+            onClick={() => void pair.prepare()}
+          >
+            {pair.busy
+              ? t('Preparando…', 'Preparing…')
+              : t('Preparar comparación', 'Prepare comparison')}
+          </button>
+          {pair.error && <small role="alert">{pair.error}</small>}
+        </div>
+      )}
+      {a && b && pair.ready && (
         <>
+          <div className="compare-controls">
+            <button aria-pressed={!sourceMode} onClick={() => align(false)}>
+              {t('Desde el inicio', 'From start')}
+            </button>
+            <button
+              aria-pressed={sourceMode}
+              disabled={!diff?.sharedSource}
+              onClick={() => align(true)}
+            >
+              {t('Origen compartido', 'Shared footage')}
+            </button>
+            <button aria-pressed={listen === 'mute'} onClick={() => setListen('mute')}>
+              {t('Silenciar ambas', 'Mute both')}
+            </button>
+            {playError && (
+              <small role="alert">
+                {t('No se pudo reproducir el par.', 'Could not play this pair.')}
+              </small>
+            )}
+          </div>
           <div className="compare-stage">
             {(
               [
@@ -443,10 +340,10 @@ export function ComparePanel({
                 <video
                   ref={ref}
                   key={item.job}
-                  src={'/api/jobs/' + item.job + '/clip.mp4'}
+                  src={pair.url(item)}
                   playsInline
                   muted={listen !== side}
-                  preload="metadata"
+                  preload="auto"
                   onLoadedMetadata={() => {
                     if (ref.current)
                       ref.current.volume =
@@ -455,36 +352,65 @@ export function ComparePanel({
                             ? volumes.a
                             : volumes.b
                           : 1
-                    if (shared) seekBoth(shared.start)
+                    if (shared && !playing) seekBoth(shared.start)
                   }}
                 />
+                <SourceTimes clip={item.clip} t={t} />
+                <button
+                  className="prefer"
+                  aria-pressed={item.job === preferred}
+                  title={t(
+                    'Preferencia local para esta versión. No cambia la revisión.',
+                    'Local preference for this version. Leaves review unchanged.',
+                  )}
+                  onClick={() => {
+                    if (item.job === preferred) {
+                      localStorage.removeItem(prefKey)
+                      prefer(null)
+                    } else {
+                      localStorage.setItem(prefKey, item.job)
+                      prefer(item.job)
+                    }
+                  }}
+                >
+                  {item.job === preferred
+                    ? t('★ Preferida', '★ Preferred')
+                    : t('☆ Marcar preferida', '☆ Mark preferred')}
+                </button>
               </div>
             ))}
           </div>
 
           {shared && (
             <div className="compare-transport">
-              <button className="primary" onClick={togglePlay}>
+              <button className="primary" onClick={() => togglePlay()}>
                 {playing ? <Pause /> : <Play />}
                 {playing ? t('Pausar A/B', 'Pause A/B') : t('Reproducir A/B', 'Play A/B')}
               </button>
-              <button
-                type="button"
-                className={'loudness-match' + (matchLoudness ? ' chosen' : '')}
-                aria-pressed={matchLoudness}
-                disabled={matchingBusy}
-                onClick={() => void toggleMatchLoudness()}
-              >
-                <SlidersHorizontal />
-                {matchingBusy
-                  ? t('Midiendo LUFS…', 'Measuring LUFS…')
-                  : matchLoudness && volumes.matched
-                    ? t('Volumen igualado', 'Loudness matched') + ' · Δ' + volumes.deltaDb + ' dB'
-                    : t('Igualar volumen', 'Match loudness')}
-              </button>
+              <button onClick={() => togglePlay(true)}>{t('Repetir A/B', 'Replay A/B')}</button>
+              {!a.draft && !b.draft && (
+                <button
+                  type="button"
+                  className={'loudness-match' + (matchLoudness ? ' chosen' : '')}
+                  aria-pressed={matchLoudness}
+                  disabled={matchingBusy}
+                  onClick={() => void toggleMatchLoudness()}
+                >
+                  <SlidersHorizontal />
+                  {matchingBusy
+                    ? t('Midiendo LUFS…', 'Measuring LUFS…')
+                    : matchLoudness && volumes.matched
+                      ? t('Volumen igualado', 'Loudness matched') + ' · Δ' + volumes.deltaDb + ' dB'
+                      : t('Igualar volumen', 'Match loudness')}
+                </button>
+              )}
               <input
                 type="range"
-                aria-label={t('Momento de origen compartido', 'Shared source moment')}
+                aria-label={
+                  sourceMode
+                    ? t('Momento de origen compartido', 'Shared source moment')
+                    : t('Tiempo del montaje', 'Output time')
+                }
                 min={shared.start}
                 max={shared.end}
                 step={20000}

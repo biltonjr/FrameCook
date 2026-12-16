@@ -126,3 +126,53 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.lab-ranges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 10px;
+  font-size: 13px;
+}
+.lab-ranges small {
+  grid-column: 1/-1;
+  color: var(--dim);
+}
+.lab-ranges label,
+.lab-ranges input,
+.compare-pickers label,
+.compare-card,
+.hook-lab-grid label {
+  min-width: 0;
+}
+.compare-card .row {
+  flex-wrap: wrap;
+}
+.compare-card video {
+  justify-self: center;
+}
+.source-times {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.source-times summary {
+  cursor: pointer;
+  color: var(--mint);
+}
+.source-times b {
+  display: block;
+  margin-top: 6px;
+}
+.source-times div {
+  font: 11px var(--mono);
+}
+.source-times time {
+  color: var(--mint);
+}
+.compare-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.compare-controls button {
+  font-size: 12px;
+}

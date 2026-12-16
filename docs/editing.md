@@ -151,3 +151,11 @@ In Studio open **Source dialogue** below the segment controls. Set the output pl
 Use `sourceAudio` on a clip to replace the recording's sound for part of the output. For example, `[{"at":0,"start":8000000,"end":9500000}]` plays the original recording from 8 to 9.5 seconds over the first 1.5 seconds of picture. All times are integer microseconds. The replacement plays once at normal speed even across cuts. Captions, karaoke and SRT follow it. At the end, linked sound resumes at the current picture position and speed. Custom sounds and music still mix separately.
 
 Supply up to 16 ranges in output order, each at least 50 ms, with no overlaps or overhangs. Remove a range to restore sync. Check `fc review` for both the picture segments and the effective audio segments. Review both original passages before using a juxtaposition. The legacy spoken-opening copy changes the source recording and requires linked sound.
+
+### Compare audiovisual openings
+
+Open **Batch → Compare A/B → Hook Lab**. Pick a base clip, choose **Replace at start** and enter source times in seconds. Use the creative alternative for a new shot with a separately chosen line. Creating a variant appends a draft. Exporting is optional. Return to **Compare A/B**, select the two drafts or previous renders, then choose **Prepare comparison** for drafts. Only the selected previews are prepared, one at a time.
+
+**From start** compares elapsed output time up to the shorter cut, including completely different openings. **Shared footage** follows matching source moments when available. Switch between A and B or mute both, replay the join, and expand **Source ranges** to inspect the picture and dialogue clocks. Loudness matching requires two exports. **Mark preferred** stores a local bookmark for this revision in the browser. Review decisions and project history remain untouched.
+
+For a focused desktop and mobile check after building, run `node --import tsx test/studio-openings.mjs` with Chromium installed.

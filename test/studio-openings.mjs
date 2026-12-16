@@ -71,8 +71,65 @@ try {
   await audio.getByText('Resincronizar').click()
   assert.equal(await audio.locator('.seg-entry').count(), 0)
   await page.reload()
+  await page.setViewportSize({ width: 1360, height: 850 })
+  await page.locator('.batch-open').click()
+  const batch = page.locator('.batch')
+  const compare = batch.getByRole('button', { name: 'Comparar A/B' })
+  await compare.click()
+  await batch.getByLabel('Reemplazar al inicio').selectOption('both')
+  const fields = batch.locator('.lab-ranges input')
+  for (const [i, v] of ['2', '3', '4', '5'].entries()) await fields.nth(i).fill(v)
+  await batch.locator('.lab-create').click()
+  await batch.locator('.cut').nth(1).waitFor()
+  assert.equal(store.read(id).clips.length, 2)
+  await compare.click()
+  await batch
+    .locator('.compare-summary')
+    .getByText(/Alternativa creativa/)
+    .waitFor()
+  await batch.locator('.prepare-pair').click()
+  const pair = batch.locator('.compare-stage video')
+  await pair.nth(1).waitFor({ timeout: 30000 })
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('.compare-stage video')].every((v) => v.readyState >= 2),
+  )
+  const times = () => pair.evaluateAll((vs) => vs.map((v) => v.currentTime))
+  assert.deepEqual(await times(), [0, 0])
+  await batch.getByText('Reproducir A/B').click()
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('.compare-stage video')].every((v) => v.currentTime > 1.1),
+  )
+  await batch.getByText('Escuchar B').click()
+  const muted = () => pair.evaluateAll((vs) => vs.map((v) => v.muted))
+  assert.deepEqual(await muted(), [true, false])
+  await batch.getByText('Silenciar ambas').click()
+  assert.deepEqual(await muted(), [true, true])
+  await batch.getByText('Repetir A/B').click()
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('.compare-stage video')].every(
+      (v) => !v.paused && v.currentTime < 0.8,
+    ),
+  )
+  await batch.getByText('Pausar A/B').click()
+  await batch.getByText('Origen compartido').click()
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('.compare-stage video')].every(
+      (v) => Math.abs(v.currentTime - 1) < 0.04,
+    ),
+  )
+  await batch.getByText('Desde el inicio').click()
+  await batch.locator('.prefer').nth(1).click()
+  assert.ok((await batch.locator('.prefer').nth(1).getAttribute('aria-pressed')) === 'true')
+  for (const width of [1360, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await batch.locator('.compare-stage').scrollIntoViewIfNeeded()
+    assert.ok(await batch.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  }
+  assert.equal(store.jobs().length, 0)
+  assert.equal(store.read(id).version, 3)
+  assert.equal(store.db.prepare('SELECT COUNT(*) as n FROM decisions').get().n, 0)
   assert.deepEqual(errors, [])
-  console.log('Source dialogue OK')
+  console.log('Source dialogue and draft comparison OK')
 } finally {
   await browser?.close()
   server.close()
