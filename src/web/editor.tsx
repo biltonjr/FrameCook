@@ -4,7 +4,13 @@ import { SegmentsPanel } from './segments.tsx'
 import { CalloutsPanel } from './callouts.tsx'
 import { LayerPreview, LayersPanel, MotionLayerPreview } from './layers.tsx'
 import { AudioClipsPanel } from './audio-clips.tsx'
-import { captionFonts, captionThemes, type CaptionFont, type CaptionTheme } from '../callouts.ts'
+import {
+  captionFonts,
+  captionScaleRange,
+  captionThemes,
+  type CaptionFont,
+  type CaptionTheme,
+} from '../callouts.ts'
 import {
   audioSegments,
   sourceOnTrack,
@@ -1551,6 +1557,19 @@ export function Editor({
                     ))}
                   </div>
                 </div>
+                <label>
+                  {t('Tamaño del subtítulo', 'Caption size')} · {clip.captionScale ?? 100}%
+                  <input
+                    type="range"
+                    min={captionScaleRange[0]}
+                    max={captionScaleRange[1]}
+                    value={clip.captionScale ?? 100}
+                    onChange={(e) => {
+                      const scale = e.currentTarget.valueAsNumber
+                      change({ captionScale: scale === 100 ? undefined : scale })
+                    }}
+                  />
+                </label>
                 <div className="caption-theme-row">
                   <small>{t('Tipografía', 'Font')}</small>
                   <div
@@ -1726,6 +1745,7 @@ export function Editor({
                     style: clip.style,
                     position: clip.position,
                     captionMotion: clip.captionMotion,
+                    captionScale: clip.captionScale,
                     wordWindow: clip.wordWindow,
                     captionBand: clip.captionBand,
                   })
@@ -1739,9 +1759,9 @@ export function Editor({
                 disabled={!preset}
                 onClick={() => {
                   if (!preset) return
-                  const { style, position, wordWindow, captionBand, captionMotion } =
+                  const { style, position, wordWindow, captionBand, captionMotion, captionScale } =
                     JSON.parse(preset)
-                  change({ style, position, wordWindow, captionBand, captionMotion })
+                  change({ style, position, wordWindow, captionBand, captionMotion, captionScale })
                 }}
               >
                 {t('Usar mi estilo', 'Use my style')}
