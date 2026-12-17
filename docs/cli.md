@@ -10,6 +10,8 @@ Run `npm run --silent fc --` for the installed command list. Prefix every comman
 
 ## Inspect and plan
 
+Set `captionScale` to an integer percentage from 75 to 150 to resize captions independently of the opening title. The default is 100. The multiplier applies to the selected theme and caption band in Studio, the ASS file and the video. Inspect long lines and emphasized words in a rendered preview.
+
 These commands leave project revisions unchanged. Media inspection can use CPU and write local previews.
 
 | Command                                   | Result                                                                                                                                                                                                                                                                                                   |

@@ -4,7 +4,9 @@ import { execFileSync } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { clipCallouts } from '../src/callouts.ts'
+import { diffVariants } from '../src/compare.ts'
+import { applyLook, lookOf } from '../src/looks.ts'
+import { captionSize, clipCallouts } from '../src/callouts.ts'
 import type { Edit } from '../src/model.ts'
 import { probe, render, subtitles } from '../src/server/media.ts'
 import { edit } from '../src/server/store.ts'
@@ -18,6 +20,24 @@ const base: Edit = {
   position: 20,
   hook: '',
 }
+
+test('caption scale follows the theme in looks, comparison and ASS output', () => {
+  const scaled = edit.parse({ ...base, captionTheme: 'highlight', captionScale: 125 })
+  assert.equal(captionSize(scaled), 93)
+  assert.equal(captionSize({ ...scaled, captionBand: true }), 105)
+  const ass = subtitles(scaled, [])
+  for (const name of ['Caption', 'CaptionBox']) {
+    assert.ok(ass.includes('Style: ' + name + ',DejaVu Sans,93,'))
+  }
+  assert.equal(applyLook(base, lookOf(scaled)).captionScale, 125)
+  assert.deepEqual(diffVariants(base, { ...base, captionScale: 140 }).changedVariables, [
+    'captions',
+  ])
+  assert.ok(diffVariants(base, { ...base, captionScale: 100 }).identical)
+  for (const captionScale of [74, 151, 82.5]) {
+    assert.equal(edit.safeParse({ ...base, captionScale }).success, false)
+  }
+})
 
 test('subtitles render all four caption themes and escape mid-clip callouts across segments', () => {
   const cues = [{ start: 0, end: 1.5e6, text: 'Huge stat' }]

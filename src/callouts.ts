@@ -106,7 +106,13 @@ export function calloutMarginV(position: CalloutPosition) {
   return Math.round(19.2 * calloutTopPct(position))
 }
 
-export function captionSize({
+export const captionScaleRange = [75, 150] as const
+
+export function captionSize(clip: Pick<Edit, 'captionTheme' | 'captionBand' | 'captionScale'>) {
+  return Math.round((baseCaptionSize(clip) * (clip.captionScale ?? 100)) / 100)
+}
+
+function baseCaptionSize({
   captionTheme,
   captionBand,
 }: Pick<Edit, 'captionTheme' | 'captionBand'>) {

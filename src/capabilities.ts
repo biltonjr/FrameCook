@@ -1,6 +1,7 @@
 import { audioAnchors, maxAudioClips, minAudioClipDuration } from './audio.ts'
 import {
   captionFonts,
+  captionScaleRange,
   captionThemes,
   calloutPositions,
   calloutStyles,
@@ -62,7 +63,13 @@ export const capabilities = {
     animatedBadge: true,
     placement: 'opening',
   },
-  captions: { styles: visualFields.style.options, captionFonts, captionThemes, captionMotions },
+  captions: {
+    styles: visualFields.style.options,
+    captionFonts,
+    captionThemes,
+    captionMotions,
+    captionScaleRange,
+  },
   callouts: { calloutPositions, calloutStyles, maxCallouts },
   layers: {
     kinds: layerKinds,
