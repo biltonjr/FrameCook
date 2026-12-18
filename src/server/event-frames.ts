@@ -11,6 +11,7 @@ import { SECOND } from '../time.ts'
 
 const run = promisify(execFile)
 type Review = ReturnType<typeof review>
+const frameLimit = 64
 
 function targets({ duration, plan }: Review) {
   const times = new Map<number, string[]>()
@@ -29,12 +30,40 @@ function targets({ duration, plan }: Review) {
   for (const w of plan.warnings) add(w.outputUs, w.code)
   for (const b of plan.beats) if (b.outputUs !== undefined && !b.disabled) add(b.outputUs, b.role)
   for (const e of plan.events) if (e.kind !== 'sound') add(e.outputUs, e.kind)
+  for (const e of plan.events) if (e.kind === 'sound') add(e.outputUs, 'sound start')
   for (const e of plan.events)
     if (e.endUs > e.outputUs) {
       add(Math.floor((e.outputUs + e.endUs) / 2), e.kind + ' active')
       add(e.endUs, e.kind + ' end')
     }
   return times
+}
+
+// A long stretch of the source can contain several shots with no timeline events.
+// Use spare slots only, splitting the longest displayed interval first.
+export function coverageFrames(pts: number[], events: Iterable<number>) {
+  const indices = [...events].sort((a, b) => a - b)
+  const extra: number[] = []
+  while (indices.length < frameLimit && extra.length < 12) {
+    let gap = 3 * SECOND
+    let split = 0
+    for (let i = 1; i < indices.length; i++) {
+      const a = indices[i - 1]
+      const b = indices[i]
+      if (b > a + 1 && pts[b] - pts[a] > gap) {
+        gap = pts[b] - pts[a]
+        split = i
+      }
+    }
+    if (!split) break
+    const start = indices[split - 1]
+    const middle = pts[start] + gap / 2
+    let frame = start + 1
+    while (frame + 1 < indices[split] && pts[frame + 1] <= middle) frame++
+    indices.splice(split, 0, frame)
+    extra.push(frame)
+  }
+  return extra
 }
 
 // Read the same cached composite as Studio. Only two server URL shapes are valid.
@@ -76,12 +105,13 @@ export async function eventFrames(url: string, clip: Edit, report: Review) {
       0,
       pts.findLastIndex((at) => at <= t),
     )
-    if (!selected.has(frame) && selected.size >= 64) {
+    if (!selected.has(frame) && selected.size >= frameLimit) {
       omitted++
       continue
     }
     selected.set(frame, [...(selected.get(frame) ?? []), ...reasons])
   }
+  for (const frame of coverageFrames(pts, selected.keys())) selected.set(frame, ['coverage'])
   const indices = [...selected.keys()].sort((a, b) => a - b)
   const info = await stat(file)
   const hash = createHash('sha256')

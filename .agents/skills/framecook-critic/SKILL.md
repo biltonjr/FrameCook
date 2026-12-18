@@ -19,13 +19,14 @@ Run `npm run --silent fc -- audit JOB_ID` and `npm run --silent fc -- safe-sheet
 ## Retention and over-editing audit
 
 - **3-Second Mute Test:** Inspect frames at ~0.0 s, 0.5 s, 1.5 s and 2.5 s with sound off. Confirm Frame 0 is visually clear, the badge/headline opens genuine curiosity without spoiling the payoff, and nothing collides with faces or platform chrome.
-- **Flat-stretch check:** Flag any stretch longer than ~5 seconds with no shot change, narrative turn, camera motion or visual clarification.
+- **Middle and ending.** Watch the payoff on mute as well. If a sound changes the meaning, check when the silent viewer can identify its cause. Inspect `coverage` samples and the picture at each `sound start` in `preview-frames`. Play through the intervals around them to catch missed reactions and sounds that anticipate the reveal. A sustained shot can work when anticipation builds.
 - **Over-editing check:** Flag cluttered frames (>2 simultaneous foreground graphics), unmotivated SFX spam, distracting zooms mid-gesture, or clashing color palettes. Keep editing choices serving clarity and pacing—never treat visual density as a guarantee of views.
 
 ## Batch ranking and disposition
 
 - Compare clips on the same criteria. Pick a lead and explain why the closest competitor teaches something different or should be held back. Describe reference patterns separately from observed audience metrics. Never infer retention from view counts.
 - Record each defect with clip time, evidence, proposed fix and whether a new render passed. Recheck the affected interval and both edges after a fix. Stop when verified or when further improvement needs missing evidence. Give a review disposition and any publisher checks still required. Do not publish or mark a submission approved.
+- For a batch spanning projects, match each user-facing project name and clip label to a completed job at the intended revision and index. Use a distinctive, searchable subject in each name. Verify the local playback link for each export before handing off the list.
 
 ## Campaign evidence
 

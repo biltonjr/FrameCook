@@ -11,6 +11,8 @@ Read the current brief and `npm run --silent fc -- context ID` in the FrameCook 
 - Find a specific decision, objection, demonstration or reversal. Locate its actual resolution before deciding where to start. Look for the shortest interval that keeps the speaker's reasoning and conditions. Check the two surrounding turns and the picture to establish who speaks.
 - Flag strong Frame-0 or peak-first visual beats (a sudden reaction, failed attempt, object close-up or clash) that can open the cut without dead air, and note whether the moment works best as an open-loop question, contrast/irony or visual proof.
 - Compare candidates by viewer takeaway. Combine near-duplicates into one choice even if their timings do not overlap. Prefer a demonstrated action over a slogan. Use examples of successful posts as hypotheses, never as evidence of future views.
+- For another batch, check previous cuts, including projects made from separate excerpts of the episode. Compare the actual question and answer across projects. A different timestamp can repeat the same joke.
+- Try the scene on someone unfamiliar with the host or topic. Name what they expect after the first two seconds, what changes that expectation and the exact image, line or sound that settles it. Pass on a striking fact if the opening already gives away everything worth seeing. When two scenes are equally clear, consider which adds a different feeling to the batch.
 - Hand off the cue range and source times, audience, open question, payoff with time, any missing context and one reason for passing on the nearest alternative. If the brief excludes all viable options, report the shortfall.
 
 ## Action and mixed footage

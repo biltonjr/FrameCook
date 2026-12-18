@@ -45,7 +45,9 @@ npm run --silent fc -- review "$ID" 0 .framecook/draft.json
 npm run --silent fc -- preview-frames "$ID" 0 .framecook/draft.json
 ```
 
-Use `frames` to inspect raw source evidence. Use `preview-frames` to check the edited opening, ending, joins, warnings, story beats and visual changes. The sampler groups requests that land on the same displayed frame and prioritizes the opening, ending and joins. `sourceUs` describes the underlying cut even when an insert covers the picture. Play the returned URL for sound, motion and any omitted events. A new preview usually uses a 540 × 960 render. Check fine details on the full export.
+Use `frames` to inspect raw source evidence. Use `preview-frames` to check the edited opening, ending, joins, warnings, story beats and visual changes. The sampler groups requests that land on the same displayed frame and prioritizes the opening, ending and joins. A `sound start` marks the picture at the planned onset of an added sound, which can precede the cut. After event sampling, up to 12 spare slots within the 64-frame limit show `coverage` frames from gaps longer than three seconds, longest first. These extra samples depend on available slots and do not count toward omitted events.
+
+`sourceUs` describes the underlying cut even when an insert covers the picture. Play the returned URL for sound, motion and any omitted events. A new preview usually uses a 540 × 960 render. Check fine details on the full export.
 
 ## Import, edit and generate
 

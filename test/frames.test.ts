@@ -5,6 +5,18 @@ import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { safeReviewSheet, sampleClipFrames, sampleTimestamps } from '../src/server/frames.ts'
+import { coverageFrames } from '../src/server/event-frames.ts'
+
+test('preview coverage splits sparse intervals by presentation time using only spare slots', () => {
+  const pts = Array.from({ length: 601 }, (_, i) => i * 1e6)
+  assert.deepEqual(coverageFrames(pts, [12, 0, 2]), [7, 4, 9])
+  assert.deepEqual(coverageFrames([0, 1e6, 2e6, 3e6, 6e6], [0, 4]), [3])
+  assert.deepEqual(coverageFrames([0, 5e6], [0, 1]), [])
+  assert.equal(coverageFrames(pts, [0, 600]).length, 12)
+  const dense = Array.from({ length: 62 }, (_, i) => i)
+  assert.deepEqual(coverageFrames(pts, [...dense, 600]), [330])
+  assert.deepEqual(coverageFrames(pts, [...dense, 62, 600]), [])
+})
 
 test('sampleTimestamps stays bounded inside clip edges and respects count clamp', () => {
   const times = sampleTimestamps(4_000_000, 6)

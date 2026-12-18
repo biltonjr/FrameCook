@@ -69,7 +69,7 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
       start: 0,
       end: 2500000,
       segments: [
-        { start: 1500000, end: 2500000 },
+        { start: 1500000, end: 2500000, joinSound: 'air' as const },
         { start: 0, end: 1000000 },
       ],
       hook: 'Test',
@@ -112,6 +112,7 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
     }
     assert.equal(await color('insert active', 180), 'red')
     assert.equal(await color('before cut', 450), 'blue')
+    assert.equal(await color('sound start', 450), 'blue')
     assert.equal(await color('cut', 450), 'red')
     assert.equal(await color('after cut', 450), 'red')
     const result = await fetch(preview.url)
