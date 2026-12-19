@@ -153,6 +153,7 @@ export function deliveries(store: Store, home: string) {
           ...(details.overlay ? { overlay: details.overlay } : {}),
           post,
           platformPosts,
+          ...(details.vocabulary?.length ? { vocabulary: details.vocabulary } : {}),
           checks,
           videoChecks,
           postChecks: copyChecks,

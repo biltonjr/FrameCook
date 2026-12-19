@@ -30,6 +30,7 @@ export interface Campaign {
   audio: 'optional' | 'required' | 'forbidden'
   mood: Mood
   notes: string
+  vocabulary?: import('./vocabulary.ts').Vocabulary
   postRules?: PostRules
 }
 export const decisions = ['pending', 'changes', 'keep', 'skip'] as const

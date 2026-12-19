@@ -196,6 +196,7 @@ test('delivery reflects verified fixed title overlays without forcing a re-rende
       version: 2,
       campaign: {
         ...store.read(id).campaign!,
+        vocabulary: [{ term: 'ShortNote', variants: ['Short note'] }],
         postRules: {
           titlePrefix: 'Speaker',
           allowedVerbs: ['explains'],
@@ -216,6 +217,9 @@ test('delivery reflects verified fixed title overlays without forcing a re-rende
       await readFile(join(flagged.folder, 'manifest.json'), 'utf8'),
     )
     assert.equal(flaggedManifest.items[0].renderVersion, 1)
+    assert.deepEqual(flaggedManifest.items[0].vocabulary, [
+      { field: 'post.description', found: 'Short note', expected: 'ShortNote', count: 1 },
+    ])
     assert(!flaggedManifest.items[0].videoChecks.includes('TITLE'))
     assert.deepEqual(flaggedManifest.items[0].postChecks, [
       'POST_TITLE_PREFIX',

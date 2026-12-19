@@ -1,3 +1,4 @@
+import { checkVocabulary } from './vocabulary.ts'
 import { editorialPlan } from './editorial.ts'
 import { checks, overlayStatus, postChecks, postManualChecks } from './campaign.ts'
 import { platforms, safeAreaWarnings, usesSplitPhoto } from './layout.ts'
@@ -133,6 +134,9 @@ export function review(p: Project, index: number) {
       spans: openingTitle,
     },
     flags,
+    ...(p.campaign?.vocabulary?.length && {
+      vocabulary: checkVocabulary(p.campaign.vocabulary, clip, hook, track),
+    }),
     campaignChecks: checks(p, index),
     postChecks: postChecks(p, index),
     ...(manual.length ? { postManualChecks: manual } : {}),

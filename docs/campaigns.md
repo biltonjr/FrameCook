@@ -32,6 +32,12 @@ When `requireLogo` is enabled, set `logo` to a private overlay hash to require t
 
 Timing bounds are inclusive. Audio rules (`optional`, `required` or `forbidden`) refer to added background music. A caption check establishes only that the style is enabled and a retained cue exists. It cannot prove that every spoken word has a caption.
 
+### Campaign vocabulary
+
+For a brief with verified names, add an optional list to the campaign snapshot via `edit`. For example, `"vocabulary": [{"term":"FrameCook","variants":["Frame Cook"]},{"term":"Río Azul","variants":["Rio Azul"]}]`. Use up to 32 terms with up to eight literal variants each. Keep each spelling unique across the campaign ignoring case. Case differences are detected automatically. Supply alternate accents explicitly.
+
+`review` reports `vocabulary` suggestions by field, with the first output cue or element start in microseconds where applicable, observed spelling, preferred spelling and occurrence count. Review checks retained transcript cues individually, including replacement audio, the opening text and badge, callouts and saved publication fields. It cannot check names split across cues or text baked into images. Check the recording and brief before correcting anything. The delivery manifest carries outstanding suggestions. No transcript or approval changes automatically.
+
 ### Publication copy
 
 The on-screen title, internal clip name and social post are separate. Set `post.title`, `post.description` and `post.hashtags` on the clip. Under `post.platforms`, override individual fields for `tiktok`, `reels` or `shorts`. Without explicit copy the clip title and visible hook provide a fallback draft. Keep the Shorts title within the editor's 100-character check.

@@ -218,3 +218,58 @@ test('post copy rules validate current copy separately from video without invali
   )
   s.db.close()
 })
+
+test('campaign vocabulary is local, literal and follows the retained audio clock', async () => {
+  const { review } = await import('../src/review.ts')
+  const s = new Store(':memory:')
+  try {
+    const vocab = [
+      { term: 'FrameCook', variants: ['Frame Cook'] },
+      { term: 'C++' },
+      { term: 'Río' },
+    ]
+    s.create(p)
+    const changed = s.change(p.id, {
+      version: 1,
+      campaign: { ...p.campaign, vocabulary: vocab },
+      clips: [
+        {
+          ...c,
+          hook: 'Frame Cook!',
+          sourceAudio: [{ at: 500000, start: 4e6, end: 5e6 }],
+          post: {
+            title: 'FrameCook',
+            description: 'C++',
+            hashtags: '#FrameCook',
+            platforms: { shorts: { title: 'c++' } },
+          },
+        },
+      ],
+      cues: [
+        { start: 500000, end: 1500000, text: 'framecook' },
+        { start: 4e6, end: 5e6, text: 'Frame Cook, Frame Cook! XFrameCook RíOna Ri\u0301o.' },
+      ],
+    })
+    assert.deepEqual(review(changed, 0).vocabulary, [
+      { field: 'hook', found: 'Frame Cook', expected: 'FrameCook', outputUs: 0, count: 1 },
+      {
+        field: 'transcript',
+        found: 'Frame Cook',
+        expected: 'FrameCook',
+        outputUs: 500000,
+        count: 2,
+      },
+      { field: 'post.shorts.title', found: 'c++', expected: 'C++', count: 1 },
+    ])
+    assert.deepEqual(s.read(p.id), changed)
+    assert.equal(review(s.read(p.id, 1), 0).vocabulary, undefined)
+    for (const vocabulary of [
+      [...vocab, { term: 'frame cook' }],
+      [{ term: ' ' }],
+      [{ term: 'Ok', variants: Array(9).fill('bad') }],
+    ])
+      assert.throws(() => s.change(p.id, { version: 2, campaign: { ...p.campaign, vocabulary } }))
+  } finally {
+    s.db.close()
+  }
+})

@@ -4,6 +4,7 @@ import { checks, decisions, postChecks, type BatchRow, type Decision } from '../
 import type { Project } from '../model.ts'
 import { clipCues } from '../segments.ts'
 import type { Store } from './store.ts'
+import { vocabularySchema } from '../vocabulary.ts'
 import { moods } from '../music.ts'
 import { overlayId } from './overlay.ts'
 
@@ -39,6 +40,7 @@ export const profile = z
     audio: z.enum(['optional', 'required', 'forbidden']),
     mood: z.enum(moods),
     notes: z.string().trim().max(2000),
+    vocabulary: vocabularySchema.optional(),
     postRules: postRules.optional(),
   })
   .refine((p) => p.minSeconds <= p.maxSeconds)
