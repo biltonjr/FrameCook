@@ -77,6 +77,12 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
     }
     const draft = { version: p.version, clip }
     await writeFile(file, JSON.stringify(draft))
+    const summary = await fc('story', p.id, '0', file)
+    assert.equal(summary.hook, 'Test')
+    assert.equal(summary.firstLine, null)
+    assert.deepEqual(summary.beats, [])
+    assert.equal(summary.platformPosts, undefined)
+    assert.equal(summary.segments[1].outStart, 1000000)
     const report = await fc('review', p.id, '0', file)
     assert.equal(report.duration, 2000000)
     assert.ok(report.plan.warnings.some((w: { code: string }) => w.code === 'POSSIBLE_OVERLAP'))
@@ -118,9 +124,32 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
     const result = await fetch(preview.url)
     assert.equal(result.status, 200)
     assert.ok((await result.arrayBuffer()).byteLength)
+    const directed = {
+      ...clip,
+      inserts: [{ ...clip.inserts[0], mode: 'full' }],
+      direction: {
+        intent: 'Recognize the color switch',
+        check: 'Can we see the blue frame?',
+        steps: [
+          { role: 'setup', visual: { at: 1900000, description: 'Blue' }, why: 'Show baseline' },
+          { role: 'payoff', visual: { at: 200000, description: 'Red' }, why: 'Show change' },
+        ],
+      },
+    }
+    await writeFile(file, JSON.stringify({ ...draft, clip: directed }))
+    const planned = await fc('story', p.id, '0', file)
+    assert.equal(planned.warnings[0].outputUs, 400000)
+    const inspected = await fc('preview-frames', p.id, '0', file)
+    assert.ok(
+      inspected.frames.some(
+        (f: { reasons: string[]; outputUs: number }) =>
+          f.reasons.includes('COVERED_VISUAL_BEAT') && f.outputUs === 400000,
+      ),
+    )
     assert.deepEqual(store.read(p.id), p)
     assert.deepEqual(store.jobs(), [])
     await writeFile(file, JSON.stringify({ ...draft, version: p.version + 1 }))
+    await assert.rejects(fc('story', p.id, '0', file), /CONFLICT/)
     await assert.rejects(fc('preview', p.id, '0', file), /CONFLICT/)
 
     // Reusing a pre-fix export here would silently remove the upper camera move.

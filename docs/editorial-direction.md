@@ -58,6 +58,34 @@ For a segmented cut, keep cue numbers and focus timestamps in source time. List 
 
 Rebuild a stale plan from the current brief after a version conflict. The initial import checks unresolved marks even when a step is disabled. In an existing draft, muting a step can help audition a change. Always inspect the actual joins after revising it.
 
+## Review the story
+
+Start with `npm run --silent fc -- story ID INDEX [PLAN]` when comparing candidates or passing an edit to another specialist. This uses the same version-checked [temporary draft](cli.md#inspect-and-plan) as `review`. It reads the current project and does not save, render or call a model. It omits platform copy, effect lists and technical detail. Empty beats mean no direction was supplied. First and last lines come from projected cues, even with captions off. An uncaptioned action may still carry the entire story.
+
+For a directed draft, reuse the existing fields. For example, a synthetic price guessing scene could carry this `direction` when the quoted line is cue 4.
+
+```json
+{
+  "intent": "A first-time bidder can compare a guess with the actual price.",
+  "check": "If the amount is legible on the tag before the guess, switch to explaining what the price includes.",
+  "steps": [
+    {"role":"setup","visual":{"at":1000000,"description":"A bidder holds up a boxed lamp."},"why":"The viewer can judge size against the bidder's hands."},
+    {"role":"turn","cue":4,"quote":"I guessed five.","focus":2,"why":"The guess gives us a reference point."},
+    {"role":"payoff","cue":5,"quote":"It cost ten euros.","focus":2,"why":"Ten resolves the comparison. Keep the unit audible."}
+  ]
+}
+```
+
+Interpret `segments` and any `audioSegments` in integer microseconds. Each maps source `start` and `end` to playback `outStart` and `outEnd`. Visual evidence uses source time. Check each beat's issue and disabled status before trusting its `outputUs`. `warnings[].beatIndex` points to the zero-based beat. A warning's `outputUs` locates the problem, which can precede the beat. The same warnings appear in `review.plan` and request samples in `preview-frames` within its frame budget.
+
+| Warning | Interpretation and comparison |
+| --- | --- |
+| `CAPTION_READ_AHEAD` | A static or grouped caption shows a spoken turn or payoff focus before its projected onset. Compare the warning time with the focus. Try `wordWindow: 2` or `1` in karaoke if the reveal matters. A procedure may benefit from reading ahead. |
+| `CHECK_QUOTE_AUDIO` | A `sourceAudio` replacement intersects the quote interval, possibly only a pause. Listen to the whole phrase before trusting the picture anchor. This check takes precedence over read-ahead for that quote. |
+| `COVERED_VISUAL_BEAT` | Full-frame B-roll covers a visual mark. Compare the original, an unobstructed hold and the insert. Confirm what the audience can see. |
+
+These checks use resolved, enabled marks. Read-ahead requires a matching projected focus token and can rely on estimated word starts. Verify actual audio, baked captions, hook text, crop, card placement, native UI and music separately. A clean report cannot establish comprehension.
+
 ## Inspect the output plan
 
 Run `review ID INDEX [PLAN]` before composing a draft. Here PLAN is the single-clip [preview file](cli.md#inspect-and-plan). Read `plan.intent`, `plan.check` and each beat's evidence, reason and requested effects. Check disabled flags and issues first. The service cannot infer missing intent or confirm what happened on screen.
