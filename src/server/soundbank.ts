@@ -1,8 +1,19 @@
 import { writeAudition } from './audition.ts'
 import { doubleTake, glimmer, impact, register, suspense, sweep } from './foley.ts'
-import { reunion, mischief } from './themes.ts'
+import { reunion, mischief, countdown, pursuit, horizon } from './themes.ts'
 
 const themes = [
+  { id: 'countdown', tags: 'suspense tension danger suspenso tensión peligro', render: countdown },
+  {
+    id: 'pursuit',
+    tags: 'action sport chase speed acción deporte persecución velocidad',
+    render: pursuit,
+  },
+  {
+    id: 'horizon',
+    tags: 'curiosity discovery travel adventure curiosidad descubrimiento viaje aventura',
+    render: horizon,
+  },
   { id: 'reunion', tags: 'emotion relief hope emoción alivio esperanza', render: reunion },
   { id: 'mischief', tags: 'playful humor comedy joke comedia chiste travesura', render: mischief },
 ]

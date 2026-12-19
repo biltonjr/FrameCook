@@ -1,21 +1,42 @@
 import { sampleRate } from '../sound.ts'
 
-type Voice = 'keys' | 'strings' | 'pizzicato' | 'marimba'
+type Voice = 'keys' | 'strings' | 'pizzicato' | 'marimba' | 'kick' | 'hat' | 'snare'
 type Play = (voice: Voice, beat: number, pitch: number, gain: number) => void
 type Bar = (play: Play, bar: number, progress: number) => void
 
 // Synthesize each pitch once per take, then sequence notes on the absolute beat grid.
 function instrument(voice: Voice, pitch: number) {
   const hz = 440 * 2 ** ((pitch - 69) / 12)
-  const seconds = { keys: 3, strings: 4, pizzicato: 0.56, marimba: 0.86 }[voice]
+  const seconds = {
+    keys: 3,
+    strings: 4,
+    pizzicato: 0.56,
+    marimba: 0.86,
+    kick: 0.48,
+    hat: 0.17,
+    snare: 0.26,
+  }[voice]
   const samples = new Float32Array(seconds * sampleRate)
+  let seed = 29,
+    low = 0
   for (let i = 0; i < samples.length; i++) {
     const t = i / sampleRate
     const p = 2 * Math.PI * hz * t
     const onset = Math.min(1, t * 330)
     const fade = Math.min(1, (seconds - t) * 22)
     let x
-    if (voice === 'strings') {
+    if (voice === 'kick') {
+      const phase = p + 16 * (1 - Math.exp(-57 * t))
+      x = (Math.sin(phase) + 0.35 * Math.sin(2 * phase)) * Math.exp(-12 * t)
+    } else if (voice === 'hat' || voice === 'snare') {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+      const noise = seed / 2147483648 - 1
+      low += (noise - low) * (voice === 'hat' ? 0.66 : 0.19)
+      x =
+        voice === 'hat'
+          ? (noise - low) * Math.exp(-46 * t) * 1.8
+          : (low * 1.6 + 0.52 * Math.sin(p)) * Math.exp(-21 * t)
+    } else if (voice === 'strings') {
       const swell = Math.sin((Math.PI * t) / seconds) ** 1.6
       const vibrato = 0.12 * Math.sin(31 * t)
       x =

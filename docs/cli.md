@@ -18,6 +18,8 @@ For a moving cut use `sweep` (380 ms lead). Let `suspense` crest 1.9 s after ons
 
 Music presets take an optional duration in seconds (2–120, default 20). Try `npm run --silent fc -- soundbank reunion /tmp/reunion.wav 18.5` for soft keys and a rising string arrangement. Use `mischief` for plucked bass and syncopated mallets with a rest every fourth bar. Generate the full intended length to keep the tail fade at the end. These scores are synthesized and include no external samples.
 
+Use `countdown` for an unresolved wait with accelerating ticks, `pursuit` for a chase with syncopated bass and a drum break, or `horizon` for a travel sequence with rising chords. Compare at matched dialogue volume before adding more percussion.
+
 ## Inspect and plan
 
 Set `captionScale` to an integer percentage from 75 to 150 to resize captions independently of the opening title. The default is 100. The multiplier applies to the selected theme and caption band in Studio, the ASS file and the video. Inspect long lines and emphasized words in a rendered preview.

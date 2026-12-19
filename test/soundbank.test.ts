@@ -70,3 +70,16 @@ test('scores fade out at the requested duration and reject unbounded lengths', (
   const wav = readFileSync(file)
   assert.equal(wav.readInt16LE(wav.length - 2), 0)
 })
+
+test('intent search pairs sound effects with scores in both languages', () => {
+  for (const [term, expected] of [
+    ['TENSIÓN', 'countdown'],
+    ['speed', 'pursuit'],
+    ['descubrimiento', 'horizon'],
+  ]) {
+    const matches = soundbank([term])
+    assert.ok(Array.isArray(matches))
+    assert.ok(matches.some((p) => p.importAs === 'music' && p.id === expected))
+    assert.ok(matches.some((p) => p.importAs === 'sound'))
+  }
+})
