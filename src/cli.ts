@@ -143,7 +143,7 @@ async function main() {
         'import FILE',
         'music [FILE [neutral|calm|focus|energy]]',
         'sound [FILE]',
-        'soundbank [QUERY] | soundbank PRESET FILE.wav',
+        'soundbank [QUERY] | soundbank PRESET FILE.wav [SECONDS]',
         'overlay PNG',
         'audio ID',
         'stitch ID DIRECTORY',

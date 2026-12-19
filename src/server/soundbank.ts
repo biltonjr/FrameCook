@@ -1,5 +1,11 @@
 import { writeAudition } from './audition.ts'
 import { doubleTake, glimmer, impact, register, suspense, sweep } from './foley.ts'
+import { reunion, mischief } from './themes.ts'
+
+const themes = [
+  { id: 'reunion', tags: 'emotion relief hope emoción alivio esperanza', render: reunion },
+  { id: 'mischief', tags: 'playful humor comedy joke comedia chiste travesura', render: mischief },
+]
 
 const effects = [
   {
@@ -35,18 +41,31 @@ const effects = [
   },
 ]
 
+const presets = [
+  ...effects.map((p) => ({ ...p, importAs: 'sound' as const })),
+  ...themes.map((p) => ({ ...p, cueUs: 0, importAs: 'music' as const })),
+]
+
 function fold(value: string) {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 }
 
 export function soundbank(args: string[]) {
-  const [id, file] = args
+  const [id, file, length] = args
   if (args.length < 2) {
-    return effects
+    return presets
       .filter((item) => fold(item.id + ' ' + item.tags).includes(fold(id ?? '')))
-      .map(({ id, tags, cueUs }) => ({ id, tags, cueUs, importAs: 'sound' }))
+      .map(({ id, tags, cueUs, importAs }) => ({ id, tags, cueUs, importAs }))
   }
-  const preset = effects.find((item) => item.id === id)
-  if (!preset || args.length !== 2) throw Error('INVALID_SOUND_PRESET')
-  return { id, cueUs: preset.cueUs, ...writeAudition(file, preset.render(), 'sound') }
+  const preset = presets.find((item) => item.id === id)
+  if (!preset || args.length > 3 || (preset.importAs === 'sound' && length !== undefined))
+    throw Error('INVALID_SOUND_PRESET')
+  const seconds = Number(length ?? 20)
+  if (!Number.isFinite(seconds) || seconds < 2 || seconds > 120)
+    throw Error('INVALID_SCORE_DURATION')
+  return {
+    id,
+    cueUs: preset.cueUs,
+    ...writeAudition(file, preset.render(seconds), preset.importAs),
+  }
 }

@@ -16,7 +16,8 @@ test('offline soundbank searches by intent and writes distinct repeatable WAVs',
   const files = []
   for (const preset of list) {
     const file = join(dir, preset.id + '.wav')
-    const result = soundbank([preset.id, file])
+    const options = preset.importAs === 'music' ? ['4'] : []
+    const result = soundbank([preset.id, file, ...options])
     assert.ok(!Array.isArray(result))
     assert.equal(result.importAs, preset.importAs)
     assert.ok(result.cueUs >= 0 && result.cueUs < result.duration)
@@ -25,9 +26,9 @@ test('offline soundbank searches by intent and writes distinct repeatable WAVs',
     assert.ok(bytes.subarray(44).some((x) => x !== 0))
     for (const other of files) assert.ok(!bytes.equals(other))
     files.push(bytes)
-    soundbank([preset.id, file + '.wav'])
+    soundbank([preset.id, file + '.wav', ...options])
     assert.deepEqual(bytes, readFileSync(file + '.wav'))
-    assert.throws(() => soundbank([preset.id, file]), /EEXIST/)
+    assert.throws(() => soundbank([preset.id, file, ...options]), /EEXIST/)
   }
   const file = join(dir, 'invalid.wav')
   assert.throws(() => soundbank(['constructor', file]), /INVALID_SOUND_PRESET/)
@@ -54,4 +55,18 @@ test('sweeps crest near their advertised synchronization point', (t) => {
     }
     assert.ok(Math.abs(peak - take.cueUs / 1e6) < 0.1)
   }
+})
+
+test('scores fade out at the requested duration and reject unbounded lengths', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'fc-score-'))
+  t.after(() => rmSync(dir, { force: true, recursive: true }))
+  const file = join(dir, 'song.wav')
+  for (const seconds of ['1.99', 'NaN', '121', 'Infinity'])
+    assert.throws(() => soundbank(['reunion', file, seconds]), /INVALID_SCORE_DURATION/)
+  const take = soundbank(['reunion', file, '4.125'])
+  assert.ok(!Array.isArray(take))
+  assert.equal(take.duration, 4125000)
+  assert.equal(take.importAs, 'music')
+  const wav = readFileSync(file)
+  assert.equal(wav.readInt16LE(wav.length - 2), 0)
 })
