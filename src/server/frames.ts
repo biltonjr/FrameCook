@@ -5,8 +5,8 @@ import { mkdir, stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { platforms, safeZone, type Platform } from '../layout.ts'
-import type { Job, Project } from '../model.ts'
-import { clipDuration, clipSegments, outputToSource } from '../segments.ts'
+import type { Edit, Job, Project } from '../model.ts'
+import { clipDuration, clipSegments, minClipDuration, outputToSource } from '../segments.ts'
 import { clock, SECOND } from '../time.ts'
 
 const run = promisify(execFile)
@@ -31,14 +31,54 @@ export function sampleTimestamps(duration: number, count: number) {
   )
 }
 
-// Extract keyframe samples and a single contact sheet from a private server-owned source.
-export async function sampleClipFrames(
+type SamplingOptions = { count?: number; home?: string }
+
+// Inspect a source passage before a clip exists. Keep transcript references absolute.
+export async function sampleScene(
   project: Project,
-  index: number,
-  options?: { count?: number; home?: string },
+  start: number,
+  end: number,
+  options?: SamplingOptions,
 ) {
+  if (
+    !Number.isSafeInteger(start) ||
+    !Number.isSafeInteger(end) ||
+    start < 0 ||
+    end > project.duration ||
+    end - start < minClipDuration
+  )
+    throw Error('INVALID_RANGE')
+  const samples = await sampleFrames(project, { start, end }, options)
+  const first = project.cues.findIndex((c) => c.end > start && c.start < end)
+  const last = project.cues.findLastIndex((c) => c.end > start && c.start < end)
+  const before = project.cues.findLastIndex((c) => c.end <= start)
+  const after = project.cues.findIndex((c) => c.start >= end)
+  const neighbor = (i: number) => (i < 0 ? null : { index: i, text: project.cues[i].text })
+  return {
+    ...samples,
+    start,
+    end,
+    first: first < 0 ? null : first,
+    last: last < 0 ? null : last,
+    before: neighbor(before),
+    after: neighbor(after),
+  }
+}
+
+export async function sampleClipFrames(project: Project, index: number, options?: SamplingOptions) {
   const clip = project.clips[index]
   if (!clip) throw Error('INVALID_CLIP')
+  return { index, ...(await sampleFrames(project, clip, options)) }
+}
+
+// Extract samples and a contact sheet from a private server-owned source.
+async function sampleFrames(
+  project: Project,
+  clip: Pick<Edit, 'start' | 'end' | 'segments'>,
+  options?: SamplingOptions,
+) {
+  if (options?.count !== undefined && !Number.isSafeInteger(options.count))
+    throw Error('INVALID_COUNT')
   const home = resolve(options?.home || process.env.FRAMECOOK_HOME || '.framecook')
   const source = join(home, project.id + '.video')
   if (!existsSync(source)) throw Error('MISSING_SOURCE')
@@ -68,6 +108,12 @@ export async function sampleClipFrames(
     const sourceUs = outputToSource(clip, outputUs)?.source ?? segs[0].start
     const file = join(dir, 'frame-' + String(i + 1).padStart(2, '0') + '.jpg')
     if (!existsSync(file)) {
+      // A seek inside the last displayed frame can land past the final presentation timestamp.
+      const seek = Math.min(sourceUs, Math.max(0, project.duration - SECOND))
+      const tail =
+        seek < sourceUs
+          ? `tpad=stop_mode=clone:stop_duration=1,trim=start=${(sourceUs - seek) / SECOND},`
+          : ''
       await run(
         'ffmpeg',
         [
@@ -79,13 +125,13 @@ export async function sampleClipFrames(
           '2',
           ...restrict,
           '-ss',
-          String(sourceUs / SECOND),
+          String(seek / SECOND),
           '-i',
           source,
           '-frames:v',
           '1',
           '-vf',
-          'scale=480:-2',
+          tail + 'scale=480:-2',
           '-q:v',
           '4',
           file,
@@ -129,7 +175,6 @@ export async function sampleClipFrames(
   return {
     project: project.id,
     version: project.version,
-    index,
     duration,
     timebase: 'microseconds' as const,
     sheet,

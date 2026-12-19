@@ -4,7 +4,12 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { safeReviewSheet, sampleClipFrames, sampleTimestamps } from '../src/server/frames.ts'
+import {
+  safeReviewSheet,
+  sampleClipFrames,
+  sampleScene,
+  sampleTimestamps,
+} from '../src/server/frames.ts'
 import { coverageFrames } from '../src/server/event-frames.ts'
 
 test('preview coverage splits sparse intervals by presentation time using only spare slots', () => {
@@ -73,6 +78,39 @@ test('extracts ordered keyframes and contact sheet for multi-segment clips and s
         },
       ],
     }
+    const uncut = {
+      ...project,
+      clips: [],
+      cues: [
+        { start: 0, end: 1e6, text: 'Before' },
+        { start: 1e6, end: 1.5e6, text: 'Wait' },
+        { start: 3e6, end: 4e6, text: 'After' },
+      ],
+    }
+    const scene = await sampleScene(uncut, 1e6, 3e6, { count: 3, home })
+    assert.deepEqual([scene.first, scene.last], [1, 1])
+    assert.deepEqual(scene.before, { index: 0, text: 'Before' })
+    assert.deepEqual(scene.after, { index: 2, text: 'After' })
+    assert.deepEqual(
+      scene.frames.map((f) => f.sourceUs),
+      [1100000, 2000000, 2900000],
+    )
+    const gap = await sampleScene(uncut, 1.5e6, 3e6, { count: 2, home })
+    assert.deepEqual([gap.first, gap.last, gap.before?.index, gap.after?.index], [null, null, 1, 2])
+    assert.notEqual(gap.sheet, scene.sheet)
+    const tail = await sampleScene(uncut, 3500000, 4000000, { count: 2, home })
+    assert.equal(tail.frames.at(-1)?.sourceUs, 3975000)
+    assert.ok((await stat(tail.sheet)).size > 0)
+    for (const [start, end] of [
+      [-1, 1e6],
+      [2e6, 1e6],
+      [1, 2],
+      [0, 5e6],
+      [NaN, 3e6],
+    ])
+      await assert.rejects(sampleScene(uncut, start, end, { home }), /INVALID_RANGE/)
+    await assert.rejects(sampleScene(uncut, 0, 1e6, { count: NaN, home }), /INVALID_COUNT/)
+
     const result = await sampleClipFrames(project, 0, { count: 4, home })
     assert.equal(result.frames.length, 4)
     // First output sample falls in the first segment (source 3s..4s); last falls in second segment (0..1.5s).

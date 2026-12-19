@@ -97,6 +97,7 @@ export const capabilities = {
     maxAudioClips,
   },
   inspection: [
+    'scene ID START_US END_US [COUNT]',
     'frames ID INDEX',
     'analyze ID INDEX',
     'track ID INDEX X Y W H',

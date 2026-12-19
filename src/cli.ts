@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { edit, patch, validate } from './server/store.ts'
 import { capabilities } from './capabilities.ts'
 import { audit } from './audit.ts'
-import { sampleClipFrames, safeReviewSheet } from './server/frames.ts'
+import { sampleClipFrames, sampleScene, safeReviewSheet } from './server/frames.ts'
 import type { Job } from './model.ts'
 import { alignClip } from './align.ts'
 import { registerOverlay } from './server/overlay.ts'
@@ -165,6 +165,7 @@ async function main() {
         'review ID INDEX [PLAN]',
         'preview ID INDEX [PLAN]',
         'preview-frames ID INDEX [PLAN]',
+        'scene ID START_US END_US [COUNT]',
         'frames ID INDEX [COUNT]',
         'tighten ID INDEX [MIN_PAUSE_MS]',
         'hook-lab ID FILE_OR_STDIN_DASH',
@@ -271,6 +272,10 @@ async function main() {
       op === 'preview-frames' ? await eventFrames(url, p.clips[index], report) : undefined
     return { url: new URL(url, base).href, review: report, ...samples }
   }
+  if (op === 'scene')
+    return sampleScene(p, Number(arg), Number(extra), {
+      count: process.argv[6] === undefined ? undefined : Number(process.argv[6]),
+    })
   if (op === 'frames')
     return sampleClipFrames(p, Number(arg), { count: extra ? Number(extra) : undefined })
   if (op === 'tighten')

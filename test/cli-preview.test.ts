@@ -60,6 +60,12 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
       cues: [],
       clips: [{ title: 'Demo', hook: '', start: 0, end: 3e6, style: 'off', position: 16, x: 50 }],
     })
+    const scene = await fc('scene', p.id, '1000000', '2000000', '3')
+    assert.equal(scene.frames[1].sourceUs, 1500000)
+    assert.equal(scene.first, null)
+    assert.equal(scene.version, p.version)
+    assert.deepEqual(store.read(p.id), p)
+    await assert.rejects(fc('scene', p.id, '0', '4000000'), /INVALID_RANGE/)
     const { asset } = await fc('cutaway', source)
     const file = join(root, 'draft.json')
     const clip = {
