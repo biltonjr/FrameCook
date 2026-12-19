@@ -22,9 +22,11 @@ Play the clean cut and the treatment at matched voice volume, then listen quietl
 
 ## Retention and over-editing audit
 
-- **3-Second Mute Test:** Inspect frames at ~0.0 s, 0.5 s, 1.5 s and 2.5 s with sound off. Confirm Frame 0 is visually clear, the badge/headline opens genuine curiosity without spoiling the payoff, and nothing collides with faces or platform chrome.
+- Compare the [story](../../../docs/editorial-direction.md#review-the-story) hypothesis to a cold playback. At the first readable frame and each turn, separate what is visible or audible from what you inferred. Name a plausible wrong interpretation and the exact cue that rules it out. If none does, restore context or narrow the claim.
+- For each `CAPTION_READ_AHEAD`, compare the flagged frame to the focus. Try a rolling window when it spoils a prediction. For `COVERED_VISUAL_BEAT` check the original alongside the insert. For `CHECK_QUOTE_AUDIO` listen through the whole line. Recheck after any change.
+- Test satisfaction by completing the opening promise in the viewer's own terms. Could they now recognize the situation, explain the mechanism, feel the release or use the result? If the last useful beat is a condition or reaction, compare cutting before and after it. Treat this as editorial judgment. Do not claim measured satisfaction.
 - **Middle and ending.** Watch the payoff on mute as well. If a sound changes the meaning, check when the silent viewer can identify its cause. Inspect `coverage` samples and the picture at each `sound start` in `preview-frames`. Play through the intervals around them to catch missed reactions and sounds that anticipate the reveal. A sustained shot can work when anticipation builds.
-- **Over-editing check:** Flag cluttered frames (>2 simultaneous foreground graphics), unmotivated SFX spam, distracting zooms mid-gesture, or clashing color palettes. Keep editing choices serving clarity and pacing—never treat visual density as a guarantee of views.
+- **Over-editing check:** When layers compete, name the detail the viewer loses. Compare without the competing layer, accent or camera move. Keep the simpler version if it preserves the change in meaning.
 
 ## Batch ranking and disposition
 
@@ -34,4 +36,4 @@ Play the clean cut and the treatment at matched voice volume, then listen quietl
 
 ## Campaign evidence
 
-Check `batch ID` and `post ID INDEX shorts` or the relevant destination. Verify the original channel, permitted episode and the visible brief pages. A clean render, an empty flag list and a real campaign approval represent different evidence. Separate unverified drafts from the publication shortlist. Record actual outcomes only when known, following the [outcomes guide](../../../docs/campaigns.md#publication-outcomes). Use `npm run --silent fc -- insights` to review recurring campaign rejection reasons separately from audience retention, ignore sparse buckets (`< 3` samples), preserve missing metrics and feed supported observations back strictly as open hypotheses without constraining creative choices.
+Check `batch ID` and `post ID INDEX shorts` or the relevant destination. Verify the original channel, permitted episode and the visible brief pages. A clean render, an empty flag list and a real campaign approval represent different evidence. Separate unverified drafts from the publication shortlist. Recheck the [requested destination](../framecook-editor/SKILL.md#destination) when copy or eligibility changes.

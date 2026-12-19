@@ -8,7 +8,7 @@ description: Choose, synthesize, place and mix music, sound effects or deliberat
 ## Listen before choosing
 
 1. Check the brief for permitted audio, required track and passage, branding and delivery limits. Listen through the unaltered scene and both cut boundaries. Identify existing score, ambience, meaningful noise, breaths and pauses. Preserve the sound that explains a reaction. Never add evidence of an event that did not happen.
-2. Name the viewer's question, when the answer first becomes knowable and what must remain audible. Mark the source time and the corresponding playback time. For a recut, check the actual voice against the picture, especially with `sourceAudio`.
+2. Name the viewer's question, when the answer first becomes knowable and what must remain audible. Mark the source time and the corresponding playback time. For a recut, listen through each `CHECK_QUOTE_AUDIO` in [story review](../../../docs/editorial-direction.md#review-the-story). Check the displaced phrase, replacement and return to sync. When the sound itself proves a change, compare the raw recording with any cleanup at matched volume. Noise reduction can erase the evidence.
 3. Use the [scene guide](../framecook-director/references/scene-effects.md) with the director. Start with the clean cut. Try music when a feeling needs to last across several shots, a short accent for one change, or a visual cue when attention must shift. Leave the original alone if it already does the job.
 
 ## Choose or make a take
