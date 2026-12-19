@@ -160,3 +160,30 @@ export function review(p: Project, index: number) {
     heldImageFrom: clip.holdAt ?? null,
   }
 }
+
+// Small handoff for comparing ideas before loading the full technical review.
+// Never infer story beats from an effect, silence or transcript position.
+export function story(report: ReturnType<typeof review>) {
+  const { version, index, title, hook, duration, plan, opening, closing, flags, campaignChecks } =
+    report
+  const beats = plan.beats.map(({ effects: _effects, ...beat }) => beat)
+  return {
+    version,
+    index,
+    title,
+    hook,
+    duration,
+    timebase:
+      'microseconds, picture and audio map source to output, beats use outputUs and sourceUs',
+    intent: plan.intent,
+    check: plan.check,
+    firstLine: opening[0]?.text ?? null,
+    lastLine: closing.at(-1)?.text ?? null,
+    segments: plan.segments,
+    audioSegments: report.audioSegments,
+    beats,
+    flags,
+    campaignChecks,
+    warnings: plan.warnings.filter((w) => w.beatIndex !== undefined),
+  }
+}

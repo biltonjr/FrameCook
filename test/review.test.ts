@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { review } from '../src/review.ts'
+import { review, story } from '../src/review.ts'
 const clip = {
   title: 'Answer',
   start: 1.2e6,
@@ -246,4 +246,82 @@ test('plan projects silent and spoken beats, layers and suppressed effects in cu
   assert.ok(plan.warnings.some((w) => w.code === 'INACTIVE_ZOOM' && w.outputUs === 1.8e6))
   assert.ok(plan.warnings.some((w) => w.layers.includes('captions') && w.outputUs === 2e6))
   assert.ok(!plan.warnings.some((w) => w.outputUs === 1e6))
+})
+
+function directedCut(): import('../src/model.ts').Project {
+  return {
+    name: 'Test',
+    id: 'source',
+    version: 1,
+    width: 320,
+    height: 180,
+    duration: 8e6,
+    cues: [{ start: 0, end: 4e6, text: 'Cuesta solo diez euros', wordStarts: [0, 1e6, 2e6, 3e6] }],
+    clips: [
+      {
+        ...clip,
+        start: 0,
+        end: 8e6,
+        segments: [
+          { start: 6e6, end: 8e6 },
+          { start: 0, end: 4e6, speed: 2 },
+        ],
+        direction: {
+          intent: 'Let the viewer guess the price',
+          check: 'Can they see the tag too early?',
+          steps: [
+            { role: 'setup', visual: { at: 6.5e6, description: 'Box' }, why: 'Identify the item' },
+            { role: 'payoff', cue: 0, quote: 'solo diez euros', focus: 1, why: 'Reveal price' },
+          ],
+        },
+      },
+    ],
+  }
+}
+
+test('locate read-ahead at the first visible caption, including retimed and reordered dialogue', () => {
+  const p = directedCut()
+  const c = p.clips[0]
+  const result = story(review(p, 0))
+  assert.equal(result.beats[1].outputUs, 3e6)
+  assert.deepEqual(result.warnings, [
+    { beatIndex: 1, code: 'CAPTION_READ_AHEAD', layers: ['payoff', 'captions'], outputUs: 2e6 },
+  ])
+  for (const wordWindow of [1, 2] as const) {
+    c.wordWindow = wordWindow
+    assert.deepEqual(story(review(p, 0)).warnings, [])
+  }
+  c.style = 'white'
+  assert.deepEqual(story(review(p, 0)).warnings, result.warnings)
+  c.style = 'off'
+  assert.deepEqual(story(review(p, 0)).warnings, [])
+  c.style = 'gold'
+  c.direction!.steps[1].disabled = true
+  assert.deepEqual(story(review(p, 0)).warnings, [])
+})
+
+test('warn on hidden visual evidence and dialogue replacements anywhere within a quote', () => {
+  const p = directedCut()
+  const c = p.clips[0]
+  c.inserts = [{ at: 6e6, duration: 1e6, offset: 0, asset: 'a'.repeat(64) }]
+  c.sourceAudio = [{ at: 2.5e6, start: 5e6, end: 5.25e6 }]
+  assert.deepEqual(
+    story(review(p, 0)).warnings.map((w) => [w.code, w.outputUs, w.beatIndex]),
+    [
+      ['COVERED_VISUAL_BEAT', 500000, 0],
+      ['CHECK_QUOTE_AUDIO', 2.5e6, 1],
+    ],
+  )
+  c.inserts[0].mode = 'card'
+  c.sourceAudio[0].at = 2.25e6
+  assert.deepEqual(
+    story(review(p, 0)).warnings.map((w) => w.code),
+    ['CAPTION_READ_AHEAD'],
+  )
+  c.inserts[0].mode = 'full'
+  c.inserts[0].duration = 500000
+  c.direction!.steps[1].quote = 'Not spoken'
+  const result = story(review(p, 0))
+  assert.equal(result.beats[1].issue, 'QUOTE_MISMATCH')
+  assert.deepEqual(result.warnings, [])
 })

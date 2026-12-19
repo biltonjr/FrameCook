@@ -6,7 +6,7 @@ import {
   captionSize,
   clipCallouts,
 } from './callouts.ts'
-import type { Cue } from './captions.ts'
+import { highlights, type Cue } from './captions.ts'
 import { insertCardBox } from './cutaways.ts'
 import { outputMarks, type direct, type Playback } from './direction.ts'
 import { stripHeight } from './graphics.ts'
@@ -25,7 +25,7 @@ import { zoomSpans } from './zoom.ts'
 
 type EventKind = 'hook' | 'insert' | 'callout' | 'layer' | 'zoom' | 'shot' | 'hold' | 'sound'
 type Layer = { name: string; start: number; end: number; top: number; bottom: number }
-type Warning = { code: string; outputUs: number; layers: string[] }
+type Warning = { beatIndex?: number; code: string; outputUs: number; layers: string[] }
 
 // Estimated vertical bands on the 1080 x 1920 canvas. A warning requests a visual check.
 function collisions(layers: Layer[]) {
@@ -47,6 +47,69 @@ function collisions(layers: Layer[]) {
         code: 'BUSY_FRAME',
         outputUs: layer.start,
         layers: active.map((l) => l.name),
+      })
+  }
+  return warnings
+}
+
+function beatWarnings(
+  clip: Playback,
+  projected: ReturnType<typeof outputMarks>,
+  track: Cue[],
+  inserts: ReturnType<typeof clipInserts>,
+) {
+  const warnings: Warning[] = []
+  for (const [beatIndex, mark] of projected.entries()) {
+    const { step, outputUs, outputStart, outputEnd, issue } = mark
+    if (step.disabled || issue || outputUs === undefined) continue
+    if (step.visual) {
+      if (
+        inserts.some((i) => i.mode !== 'card' && i.at <= outputUs && outputUs < i.at + i.duration)
+      )
+        warnings.push({
+          beatIndex,
+          code: 'COVERED_VISUAL_BEAT',
+          outputUs,
+          layers: [step.role, 'full insert'],
+        })
+      continue
+    }
+    // Direction follows the picture. A dialogue replacement can invalidate even
+    // a correctly anchored quote. Check the whole quote before trusting its focus.
+    if (outputStart === undefined || outputEnd === undefined || !step.quote) continue
+    const replacement = clip.sourceAudio?.find(
+      (a) => a.at < outputEnd && a.at + a.end - a.start > outputStart,
+    )
+    if (replacement) {
+      warnings.push({
+        beatIndex,
+        code: 'CHECK_QUOTE_AUDIO',
+        outputUs: Math.max(replacement.at, outputStart),
+        layers: [step.role, 'sourceAudio'],
+      })
+      continue
+    }
+    if (clip.style === 'off' || (step.role !== 'turn' && step.role !== 'payoff')) continue
+    const cue = track.find((c) => c.start <= outputUs && outputUs < c.end)
+    if (!cue) continue
+    const spans = highlights(cue, clip.wordWindow)
+    const focus = spans.findIndex((s) => s.start <= outputUs && outputUs < s.end)
+    if (focus < 0) continue
+    const word = spans[focus].words[spans[focus].active]
+    if (word.normalize('NFC') !== step.quote.normalize('NFC').split(/\s+/)[step.focus ?? 0])
+      continue
+    // The visible group starts at i - active, even when figures and units
+    // shift the group boundary. Rolling windows reach the word at its onset.
+    const first =
+      clip.style === 'karaoke'
+        ? spans.find((s, i) => i - s.active + s.words.length > focus)!.start
+        : cue.start
+    if (first < spans[focus].start)
+      warnings.push({
+        beatIndex,
+        code: 'CAPTION_READ_AHEAD',
+        outputUs: first,
+        layers: [step.role, 'captions'],
       })
   }
   return warnings
@@ -163,12 +226,14 @@ export function editorialPlan(
     add('sound', e.kind ?? (e.tap ? 'tap' : 'air'), e.at)
   for (const item of clipAudioClips(clip))
     add('sound', `audio:${item.id}`, item.outStart, item.outEnd)
+  const projected = outputMarks(clip, marks)
+  warnings.push(...beatWarnings(clip, projected, track, inserts))
   return {
     intent: clip.direction?.intent ?? null,
     check: clip.direction?.check ?? null,
     timebase: 'microseconds, endUs on output clock',
     segments: segments.map((s) => ({ ...s, layout: layoutAt(clip, s.start) })),
-    beats: outputMarks(clip, marks).map(({ step, at, outputUs, timed, issue }) => ({
+    beats: projected.map(({ step, at, outputUs, timed, issue }) => ({
       role: step.role,
       why: step.why,
       sourceUs: at ?? step.visual?.at,
