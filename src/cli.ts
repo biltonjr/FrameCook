@@ -13,6 +13,7 @@ import { platforms, type Platform } from './layout.ts'
 import { basePost, tailorClipPosts } from './post.ts'
 import { review, story } from './review.ts'
 import { SECOND } from './time.ts'
+import { applyLook, applyTemplate, starters } from './looks.ts'
 import { spot } from './spotting.ts'
 import { audio, stitch } from './blocks.ts'
 import { openAsBlob } from 'node:fs'
@@ -162,6 +163,7 @@ async function main() {
         'ocr ID INDEX [COUNT]',
         'speakers ID INDEX [--with-vision]',
         'align ID INDEX',
+        'style ID INDEX NAME [PLAN] [--full]',
         'story ID INDEX [PLAN]',
         'spot ID INDEX [PLAN]',
         'review ID INDEX [PLAN]',
@@ -243,6 +245,7 @@ async function main() {
   const p: Project = await request(path)
   if (op === 'align') return alignClip(p, Number(arg))
   if (
+    op === 'style' ||
     op === 'spot' ||
     op === 'story' ||
     op === 'preview' ||
@@ -251,14 +254,37 @@ async function main() {
   ) {
     const index = Number(arg)
     if (!p.clips[index]) throw Error('INVALID_CLIP')
-    if (extra) {
-      const draft = draftSchema.parse(
-        JSON.parse(extra === '-' ? await text(stdin) : await readFile(extra, 'utf8')),
-      )
+    const style =
+      op === 'style'
+        ? parseArgs({
+            args: process.argv.slice(5),
+            allowPositionals: true,
+            options: { full: { type: 'boolean' } },
+          })
+        : undefined
+    if (style && style.positionals.length > 2) throw Error('INVALID_STYLE')
+    const file = style ? style.positionals[1] : extra
+    const draft = file
+      ? draftSchema.parse(
+          JSON.parse(file === '-' ? await text(stdin) : await readFile(file, 'utf8')),
+        )
+      : undefined
+    if (draft) {
       if (draft.version !== p.version) throw Error('CONFLICT')
       p.clips[index] = draft.clip
       p.cues = draft.cues ?? p.cues
       validate(p)
+    }
+    if (style) {
+      const preset = starters.find(
+        (s) => s.name.toLowerCase() === style.positionals[0]?.toLowerCase(),
+      )
+      if (!preset) throw Error('INVALID_STYLE')
+      const clip = style.values.full
+        ? applyTemplate(p.clips[index], preset, p.cues)
+        : applyLook(p.clips[index], preset.look)
+      validate({ ...p, clips: [clip] })
+      return { version: p.version, clip, cues: draft?.cues }
     }
     if (op === 'spot') return spot(p, index)
     const report = review(p, index)

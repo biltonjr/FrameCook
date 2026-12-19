@@ -91,6 +91,25 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
     }
     const draft = { version: p.version, clip }
     await writeFile(file, JSON.stringify(draft))
+    assert.ok(caps.styles.includes('Podcast'))
+    const look = await fc('style', p.id, '0', 'Podcast', file)
+    assert.equal(look.version, p.version)
+    assert.equal(look.clip.style, 'off')
+    assert.equal(look.clip.graphics.template, 'marker')
+    assert.equal(look.clip.hookSound, undefined)
+    assert.deepEqual(look.clip.segments, clip.segments)
+    const variant = join(root, 'variant.json')
+    await writeFile(
+      variant,
+      JSON.stringify({ ...look, cues: [{ start: 0, end: 1e6, text: 'First' }] }),
+    )
+    const full = await fc('style', p.id, '0', 'podcast', variant, '--full')
+    assert.equal(full.clip.hookSound, 'tap')
+    assert.deepEqual(full.clip.zoomBeats, clip.zoomBeats)
+    assert.equal(full.cues[0].text, 'First')
+    await writeFile(variant, JSON.stringify(full))
+    assert.equal((await fc('review', p.id, '0', variant)).openingTitle.soundAt, 40000)
+    await assert.rejects(fc('style', p.id, '0', 'missing'), /INVALID_STYLE/)
     const summary = await fc('story', p.id, '0', file)
     assert.equal(summary.hook, 'Test')
     assert.equal(summary.firstLine, null)
@@ -168,6 +187,7 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
     assert.deepEqual(store.read(p.id), p)
     assert.deepEqual(store.jobs(), [])
     await writeFile(file, JSON.stringify({ ...draft, version: p.version + 1 }))
+    await assert.rejects(fc('style', p.id, '0', 'Podcast', file), /CONFLICT/)
     await assert.rejects(fc('story', p.id, '0', file), /CONFLICT/)
     await assert.rejects(fc('spot', p.id, '0', file), /CONFLICT/)
     await assert.rejects(fc('preview', p.id, '0', file), /CONFLICT/)

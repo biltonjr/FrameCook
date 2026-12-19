@@ -23,7 +23,7 @@ import {
 import { layouts, platforms } from './layout.ts'
 import { panelHeight, panelWidth } from './panels.ts'
 import { motionAssetLimit } from './motion-assets.ts'
-import { visualFields } from './looks.ts'
+import { starters, visualFields } from './looks.ts'
 import { outcomeNiches, outcomePlatforms, outcomeTestedVariables } from './outcomes.ts'
 import {
   joinSounds,
@@ -96,7 +96,12 @@ export const capabilities = {
     audioAnchors,
     maxAudioClips,
   },
+  styles: starters.map((s) => s.name),
   inspection: [
+    'scout ID [LIMIT [FOCUS]] [--multimodal] [--range=START_US:END_US]',
+    'style ID INDEX NAME [PLAN] [--full]',
+    'story ID INDEX [PLAN]',
+    'spot ID INDEX [PLAN]',
     'scene ID START_US END_US [COUNT]',
     'frames ID INDEX',
     'analyze ID INDEX',
