@@ -154,8 +154,10 @@ async function main() {
         'get ID [VERSION]',
         'captions ID FILE [OFFSET_SECONDS]',
         'context ID [FIRST_CUE [COUNT]]',
+        'reading ID [next|BLOCK|notes [FROM]]',
         'scout ID [LIMIT [FOCUS]] [--multimodal] [--range=START_US:END_US]',
         'brief ID INDEX',
+        'reading ID save|synthesize FILE_OR_STDIN_DASH',
         'direct ID FILE_OR_STDIN_DASH',
         'produce ID FILE_OR_STDIN_DASH',
         'analyze ID INDEX',
@@ -202,6 +204,22 @@ async function main() {
     return safeReviewSheet(job, plat)
   }
   const path = 'projects/' + id
+  if (op === 'reading') {
+    const url = path + '/reading'
+    if (process.argv.length > 6) throw Error('INVALID_ARGUMENT')
+    if (arg === 'notes' && /^\d+$/.test(extra ?? '0'))
+      return request(url + '?notes=' + (extra ?? '0'))
+    if ((arg === 'save' || arg === 'synthesize') && extra)
+      return request(
+        url + '/' + arg,
+        'POST',
+        JSON.parse(extra === '-' ? await text(stdin) : await readFile(extra, 'utf8')),
+      )
+    if (extra === undefined && (arg === 'next' || /^\d+$/.test(arg)))
+      return request(url + '?block=' + arg)
+    if (arg === undefined) return request(url)
+    throw Error('INVALID_ARGUMENT')
+  }
   if (op === 'batch' || op === 'deliver') {
     if (!arg && !extra) return request(path + (op === 'batch' ? '/batch' : '/deliveries'))
     if (!arg || !extra || !/^\d+(,\d+)*$/.test(extra)) throw Error('INVALID_RANGE')

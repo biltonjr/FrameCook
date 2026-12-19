@@ -98,6 +98,7 @@ export const capabilities = {
   },
   styles: starters.map((s) => s.name),
   inspection: [
+    'reading ID [next|BLOCK|notes [FROM]]',
     'scout ID [LIMIT [FOCUS]] [--multimodal] [--range=START_US:END_US]',
     'style ID INDEX NAME [PLAN] [--full]',
     'story ID INDEX [PLAN]',

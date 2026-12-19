@@ -3,6 +3,7 @@ import { audioFile, importAudio, listAudio } from './audio.ts'
 import { importMotionAsset, listMotionAssets, motionPreviewFile } from './motion-assets.ts'
 import { motionReady } from './graphics.ts'
 import { brief, direct } from '../direction.ts'
+import { reading } from './reading.ts'
 import { directDraft, produce, scout } from './production.ts'
 import { deliveries } from './delivery.ts'
 import { batch, decide, queueBatch } from './batch.ts'
@@ -335,6 +336,27 @@ export function application(home: string, port: number) {
     const result = await directDraft(store, root, req.params.id, req.body)
     signal('project ' + result.id)
     res.status(201).json(result)
+  })
+  app.get('/api/projects/:id/reading', (req, res) => {
+    const offset = z.string().regex(/^\d+$/).transform(Number)
+    const query = z
+      .union([
+        z.object({ block: z.union([z.literal('next'), offset]) }).strict(),
+        z.object({ notes: offset }).strict(),
+        z.object({}).strict(),
+      ])
+      .parse(req.query)
+    const current = reading(store, store.read(req.params.id))
+    if ('notes' in query) res.json(current.page(query.notes))
+    else if ('block' in query && query.block !== 'next') res.json(current.block(query.block))
+    else if ('block' in query && current.status.next) res.json(current.block())
+    else res.json(current.status)
+  })
+  app.post('/api/projects/:id/reading/:action', (req, res) => {
+    const action = z.enum(['save', 'synthesize']).parse(req.params.action)
+    const p = store.read(req.params.id)
+    reading(store, p)[action](req.body)
+    res.json(reading(store, p).status)
   })
   app.post('/api/projects/:id/scout', async (req, res) => {
     const p = store.read(req.params.id)
