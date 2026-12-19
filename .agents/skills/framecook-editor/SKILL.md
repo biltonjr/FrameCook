@@ -20,7 +20,7 @@ Start with the authorized source, current brief and one [audience hypothesis](re
 
 Use existing `direction` fields for a directed draft. In `intent`, state the viewer and the promised change. In each `why`, give the likely inference or feeling at that point. Anchor the evidence separately with a quote or visual mark. In `check`, describe an observation that would make you revise the choice. Keep rejected alternatives in private notes. Avoid invented viewer reactions or retention scores.
 
-Use `npm run --silent fc -- story ID INDEX [PLAN]` for a compact handoff. Empty beats mean direction is absent. Never invent evidence to fill them.
+Use `npm run --silent fc -- story ID INDEX [PLAN]` for a compact handoff. Empty beats mean direction is absent. Never invent evidence to fill them. Read the [research and worked cases](../../../docs/editorial-evidence.md) only for a disputed choice or an unfamiliar pattern.
 
 ## Destination
 

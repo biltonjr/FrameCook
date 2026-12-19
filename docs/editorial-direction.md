@@ -84,7 +84,7 @@ Interpret `segments` and any `audioSegments` in integer microseconds. Each maps 
 | `CHECK_QUOTE_AUDIO` | A `sourceAudio` replacement intersects the quote interval, possibly only a pause. Listen to the whole phrase before trusting the picture anchor. This check takes precedence over read-ahead for that quote. |
 | `COVERED_VISUAL_BEAT` | Full-frame B-roll covers a visual mark. Compare the original, an unobstructed hold and the insert. Confirm what the audience can see. |
 
-These checks use resolved, enabled marks. Read-ahead requires a matching projected focus token and can rely on estimated word starts. Verify actual audio, baked captions, hook text, crop, card placement, native UI and music separately. A clean report cannot establish comprehension.
+These checks use resolved, enabled marks. Read-ahead requires a matching projected focus token and can rely on estimated word starts. Verify actual audio, baked captions, hook text, crop, card placement, native UI and music separately. A clean report cannot establish comprehension. See the [evidence and examples](editorial-evidence.md) for alternative readings.
 
 ## Inspect the output plan
 
