@@ -78,8 +78,8 @@ test('scouting respects marked sentence edges, focus, duration, repeats and save
   assert.ok(visualMoment?.signals.includes('scene_cut'))
   assert.ok(visualMoment?.signals.includes('visual_activity'))
   assert.ok(visualMoment?.signals.includes('audio_peak'))
-  assert.deepEqual(visualMoment.media?.visualWindow, { start: 19e6, end: 29e6 })
-  assert.deepEqual(visualMoment.media?.audioWindow, { start: 20e6, end: 28e6 })
+  assert.deepEqual(visualMoment?.media?.visualWindow, { start: 19e6, end: 29e6 })
+  assert.deepEqual(visualMoment?.media?.audioWindow, { start: 20e6, end: 28e6 })
   assert.ok(report.rejectedDuplicates.some((d) => d.reason === 'DUPLICATE_IDEA'))
 })
 
