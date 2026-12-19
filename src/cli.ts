@@ -1,3 +1,4 @@
+import { soundbank } from './server/soundbank.ts'
 import { eventFrames } from './server/event-frames.ts'
 import { renderCustomMotion } from './server/graphics.ts'
 import { z } from 'zod'
@@ -97,6 +98,7 @@ async function main() {
       await rendered.cleanup()
     }
   }
+  if (op === 'soundbank') return soundbank(process.argv.slice(3))
   if (op === 'music') {
     if (!id) return request('music')
     const data = new FormData()
@@ -141,6 +143,7 @@ async function main() {
         'import FILE',
         'music [FILE [neutral|calm|focus|energy]]',
         'sound [FILE]',
+        'soundbank [QUERY] | soundbank PRESET FILE.wav',
         'overlay PNG',
         'audio ID',
         'stitch ID DIRECTORY',

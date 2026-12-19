@@ -8,6 +8,12 @@ Run `npm run --silent fc --` for the installed command list. Prefix every comman
 - Times in plans are integer microseconds. A segment includes its start and excludes its end. CLI exceptions are named in the tables. Quoted strings containing spaces need shell quoting.
 - `PLAN` accepts a JSON file path or `-` for JSON on stdin. Brackets mark optional arguments. Results are JSON on stdout. Errors go to stderr with a nonzero exit code. Keep results, plans and transcripts private.
 
+## Offline soundbank
+
+Run `npm run --silent fc -- soundbank` to list original presets or add a search term such as `sorpresa` or `reveal`. Search ignores case and accents. Use `npm run --silent fc -- soundbank register /tmp/price.wav` with a new file path for an audition. The command runs without Studio, never overwrites a file and leaves the library untouched. Use the returned `importAs` command only for the selected take.
+
+Align the gesture at `cueUs` within the file to the intended moment. For a price reveal, place the first mechanical click of `register` after the price becomes intelligible. For a heavier turn, compare the low drum and textured tail of `impact`. Check these sounds against the real recording.
+
 ## Inspect and plan
 
 Set `captionScale` to an integer percentage from 75 to 150 to resize captions independently of the opening title. The default is 100. The multiplier applies to the selected theme and caption band in Studio, the ASS file and the video. Inspect long lines and emphasized words in a rendered preview.
