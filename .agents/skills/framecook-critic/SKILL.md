@@ -40,4 +40,6 @@ Play the clean cut and the treatment at matched voice volume, then listen quietl
 
 ## Campaign evidence
 
+When `review.vocabulary` is present, verify flagged spellings against the [campaign vocabulary](../../../docs/campaigns.md#campaign-vocabulary) and recording. Check names split across cues and baked into the picture by eye. After a correction, recheck quote anchors, timing and platform overrides.
+
 Check `batch ID` and `post ID INDEX shorts` or the relevant destination. Verify the original channel, permitted episode and the visible brief pages. A clean render, an empty flag list and a real campaign approval represent different evidence. Separate unverified drafts from the publication shortlist. Recheck the [requested destination](../framecook-editor/SKILL.md#destination) when copy or eligibility changes.

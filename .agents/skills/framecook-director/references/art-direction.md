@@ -2,6 +2,8 @@
 
 Use the matrix as audition options after identifying the audience. A genre label alone cannot choose the look. Treat motion and sound options as alternatives. Choose each accent by the [actual scene](scene-effects.md) and protect the original recording. Keep each campaign’s identity separate.
 
+To audition a Studio look, choose one from `capabilities.styles` and run [`style ID INDEX NAME`](../../../../docs/cli.md#inspect-and-plan). Save the output to a separate private draft. Compare against the same interval, checking the first readable word, the decisive detail and any branding. Use `--full` only to test the combined treatment. Review its added sounds and moves in `spot` and remove any that preempt the action.
+
 ## Niche styling matrix
 
 In a split view, consider a zoom if the upper reaction changes the meaning. For a decisive move in the lower pane, check the HUD and switch to a gameplay shot if the action is too small. Check each choice with `preview-frames` and keep an uninterrupted shot when it reads more clearly.
