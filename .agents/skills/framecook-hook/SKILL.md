@@ -7,7 +7,7 @@ description: Test the opening picture, sound and optional card for a spoken or v
 
 For campaign clipping, first apply the [destination check](../framecook-editor/SKILL.md#destination). If unclear, ask and wait.
 
-Use `npm run --silent fc -- story ID INDEX [PLAN]` and inspect the source around the answer. Carry the editor's audience hypothesis forward. If missing, choose one [viewer](../framecook-editor/references/niches.md). Check the current brief for required text.
+Use `npm run --silent fc -- story ID INDEX [PLAN]` and inspect the source around the answer. Carry the editor's audience hypothesis forward. If missing, use the [audience pass](../framecook-audience/SKILL.md) on the reviewed scene. Check the current brief for required text.
 
 Compare the clean opening with one different premise. Identify the **first moment the viewer could know** each answer on mute and with sound. Use the result to choose a structure.
 
