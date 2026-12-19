@@ -53,7 +53,7 @@ export async function sampleClipFrames(
         srcStat.ino,
         srcStat.size,
         srcStat.mtimeMs,
-        segs.map((s) => [s.start, s.end]),
+        segs.map((s) => [s.start, s.end, s.speed ?? 1]),
         count,
       ]),
     )

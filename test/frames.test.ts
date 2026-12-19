@@ -85,6 +85,22 @@ test('extracts ordered keyframes and contact sheet for multi-segment clips and s
     const sheetInfo = await stat(result.sheet)
     assert(sheetInfo.size > 1000)
 
+    const faster = {
+      ...project,
+      clips: [
+        {
+          ...project.clips[0],
+          segments: [
+            { start: 3000000, end: 4000000, speed: 2 },
+            { start: 0, end: 1500000 },
+          ],
+        },
+      ],
+    }
+    const retimed = await sampleClipFrames(faster, 0, { count: 4, home })
+    assert.notEqual(retimed.sheet, result.sheet)
+    assert.notEqual(retimed.frames[1].sourceUs, result.frames[1].sourceUs)
+
     const jobId = '22222222-2222-4222-8222-222222222222'
     const exportDir = join(home, 'exports', jobId)
     await mkdir(exportDir, { recursive: true })
