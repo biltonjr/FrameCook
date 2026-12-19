@@ -1,11 +1,10 @@
 // Offline audition files. Import a chosen take explicitly through the FrameCook CLI.
-import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { z } from 'zod'
 import { sampleRate, sfxKinds, synth } from '../../../../src/sound.ts'
-import { SECOND } from '../../../../src/time.ts'
+import { writeAudition } from '../../../../src/server/audition.ts'
 
 const bed = z.enum(['pulse', 'playful', 'warm'])
 const layer = z.tuple([
@@ -75,30 +74,6 @@ function score(style: z.infer<typeof bed>, seconds: number, bpm: number, transpo
   return pcm
 }
 
-function wav(pcm: Float32Array) {
-  const out = Buffer.alloc(44 + pcm.length * 2)
-  out.write('RIFF')
-  out.writeUInt32LE(out.length - 8, 4)
-  out.write('WAVEfmt ', 8)
-  out.writeUInt32LE(16, 16)
-  out.writeUInt16LE(1, 20)
-  out.writeUInt16LE(1, 22)
-  out.writeUInt32LE(sampleRate, 24)
-  out.writeUInt32LE(sampleRate * 2, 28)
-  out.writeUInt16LE(2, 32)
-  out.writeUInt16LE(16, 34)
-  out.write('data', 36)
-  out.writeUInt32LE(pcm.length * 2, 40)
-  let peak = 0
-  for (const x of pcm) peak = Math.max(peak, Math.abs(x))
-  const gain = Math.min(1, 0.85 / peak)
-  for (let i = 0; i < pcm.length; i++) {
-    const fade = Math.min(1, i / 24, (pcm.length - 1 - i) / 240)
-    out.writeInt16LE(Math.round(pcm[i] * fade * gain * 32767), 44 + i * 2)
-  }
-  return out
-}
-
 export function compose(args: string[]) {
   const { positionals, values } = parseArgs({
     args,
@@ -111,7 +86,7 @@ export function compose(args: string[]) {
       transpose: { type: 'string' },
     },
   })
-  const [file] = z.tuple([z.string().regex(/\.wav$/i)]).parse(positionals)
+  const [file] = z.tuple([z.string()]).parse(positionals)
   let pcm: Float32Array
   if (values.layer) {
     if (Object.keys(values).length !== 1) throw Error('Use either --layer or --bed options')
@@ -132,12 +107,7 @@ export function compose(args: string[]) {
       .parse(values.transpose ?? 0)
     pcm = score(style, seconds, bpm, transpose)
   }
-  writeFileSync(file, wav(pcm), { flag: 'wx', mode: 0o600 })
-  return {
-    file,
-    duration: Math.round((pcm.length * SECOND) / sampleRate),
-    importAs: values.layer ? 'sound' : 'music',
-  }
+  return writeAudition(file, pcm, values.layer ? 'sound' : 'music')
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
