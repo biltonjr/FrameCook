@@ -14,6 +14,13 @@ Read the current brief and `npm run --silent fc -- context ID 0 100` in the Fram
 - Cover all chapters. For a long recording, work through consecutive transcript windows with overlapping context. Record themes and source ranges even in sections with no picks. Identify trailers that repeat later answers, advertisements and host monologues.
 - Review the source picture and audio, including intervals without captions. Use the mixed footage checks below when applicable. Keep the first pass open to unexpected events. Document partial coverage.
 
+## Directed searches
+
+Separate the requested event from duration, destination and styling. Translate a request into observable evidence. For “the rival saves the piece,” look for the falling piece, the rival's intervention and the new state. Keep an excited face as a lead until the event is confirmed.
+
+- For words likely spoken, use `scout ID 8 "phrase"`. The focus is a normalized substring. Try an alternate wording if needed. A mention in commentary can describe an earlier or hypothetical event.
+- For an action, sound or reaction, run `scout ID --multimodal` without a topic so caption gaps remain eligible. Check captioned passages too. Missing proposals cannot rule out a quiet event.
+
 ## Selection
 
 Before ranking or committing to boundaries, apply [Audience](../framecook-audience/SKILL.md) to the coverage notes. Read only the relevant niche guides. If the editor already did this for the same material, use the handoff. Revisit the footage for the selected viewer. For interviews, keep the question if it establishes a premise, especially when the guest disputes it.
@@ -27,4 +34,8 @@ Before ranking or committing to boundaries, apply [Audience](../framecook-audien
 
 ## Action and mixed footage
 
-Use `npm run --silent fc -- scout ID --multimodal` without a topic to include action in caption gaps. Read `coverage`, `uncaptioned` and `rejectedDuplicates`. An uncaptioned proposal has null cue indices. On shortlisted intervals, `analyze ID INDEX` also returns `activityCues` (`silent_action`, `visual_burst`, `facial_reaction`, `group_reaction`) with confidence and `uncertain` flags to verify visual payoffs and silent openings on source frames. Report the actual source interval and visual payoff. Inspect sound before deciding whether speech needs captions. Use the [selection workflow](../../../docs/campaigns.md#finding-moments-and-producing-a-draft) for reviewed uncaptioned ranges.
+Read `coverage`, `uncaptioned` and `rejectedDuplicates`. Optional `media.visualWindow` and `media.audioWindow` point to strong changes and sounds. A peak can be the celebration after the play. A sample can extend beyond the candidate.
+
+Before a clip exists, inspect the [source range](../../../docs/cli.md#inspect-and-plan) with `npm run --silent fc -- scene ID START_US END_US 6`. Look either side of the signal for the cause and the first frame that proves the result. Damage and a confirmed elimination can be several seconds apart. Open the sheet, check the neighboring lines and listen to the original. Mark unchecked evidence explicitly. Revisit fast action at a narrower range.
+
+For an existing clip, `analyze ID INDEX` also returns `activityCues` for action and reactions. Verify uncertain detections. An uncaptioned proposal has null cue indices. Inspect sound before deciding whether speech needs captions. Use the [selection workflow](../../../docs/campaigns.md#finding-moments-and-producing-a-draft) for reviewed uncaptioned ranges.
