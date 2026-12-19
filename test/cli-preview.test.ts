@@ -85,6 +85,10 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
     assert.equal(summary.segments[1].outStart, 1000000)
     const report = await fc('review', p.id, '0', file)
     assert.equal(report.duration, 2000000)
+    const sheet = await fc('spot', p.id, '0', file)
+    assert.deepEqual(sheet.joins[0].soundIndices, [0])
+    assert.equal(sheet.sounds[0].endUs, 1100000)
+    assert.deepEqual((await fc('spot', p.id, '0')).joins, [])
     assert.ok(report.plan.warnings.some((w: { code: string }) => w.code === 'POSSIBLE_OVERLAP'))
     clip.hook = ''
     await writeFile(file, JSON.stringify(draft))
@@ -119,6 +123,7 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
     assert.equal(await color('insert active', 180), 'red')
     assert.equal(await color('before cut', 450), 'blue')
     assert.equal(await color('sound start', 450), 'blue')
+    assert.equal(await color('sound end', 450), 'red')
     assert.equal(await color('cut', 450), 'red')
     assert.equal(await color('after cut', 450), 'red')
     const result = await fetch(preview.url)
@@ -150,6 +155,7 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
     assert.deepEqual(store.jobs(), [])
     await writeFile(file, JSON.stringify({ ...draft, version: p.version + 1 }))
     await assert.rejects(fc('story', p.id, '0', file), /CONFLICT/)
+    await assert.rejects(fc('spot', p.id, '0', file), /CONFLICT/)
     await assert.rejects(fc('preview', p.id, '0', file), /CONFLICT/)
 
     // Reusing a pre-fix export here would silently remove the upper camera move.

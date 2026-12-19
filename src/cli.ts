@@ -12,6 +12,7 @@ import { registerOverlay } from './server/overlay.ts'
 import { platforms, type Platform } from './layout.ts'
 import { basePost, tailorClipPosts } from './post.ts'
 import { review, story } from './review.ts'
+import { spot } from './spotting.ts'
 import { audio, stitch } from './blocks.ts'
 import { openAsBlob } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -160,6 +161,7 @@ async function main() {
         'speakers ID INDEX [--with-vision]',
         'align ID INDEX',
         'story ID INDEX [PLAN]',
+        'spot ID INDEX [PLAN]',
         'review ID INDEX [PLAN]',
         'preview ID INDEX [PLAN]',
         'preview-frames ID INDEX [PLAN]',
@@ -237,7 +239,13 @@ async function main() {
     )
   const p: Project = await request(path)
   if (op === 'align') return alignClip(p, Number(arg))
-  if (op === 'story' || op === 'preview' || op === 'preview-frames' || op === 'review') {
+  if (
+    op === 'spot' ||
+    op === 'story' ||
+    op === 'preview' ||
+    op === 'preview-frames' ||
+    op === 'review'
+  ) {
     const index = Number(arg)
     if (!p.clips[index]) throw Error('INVALID_CLIP')
     if (extra) {
@@ -249,6 +257,7 @@ async function main() {
       p.cues = draft.cues ?? p.cues
       validate(p)
     }
+    if (op === 'spot') return spot(p, index)
     const report = review(p, index)
     if (op === 'story') return story(report)
     if (op === 'review') return report

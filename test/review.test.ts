@@ -1,3 +1,4 @@
+import { spot } from '../src/spotting.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { review, story } from '../src/review.ts'
@@ -359,4 +360,52 @@ test('the scheduled sound stops at the end of the cut', () => {
   const p = directedCut()
   p.clips = [{ ...clip, start: 0, end: 500000, hookSound: 'boom', hookSoundAt: 'open' }]
   assert.equal(review(p, 0).plan.events.find((e) => e.kind === 'sound')?.endUs, 500000)
+})
+
+test('spot a tail inside a retimed quote even when the focus itself is clear', () => {
+  const p = directedCut()
+  const c = p.clips[0]
+  c.segments![0].joinTransition = 'zoom'
+  c.segments![0].joinSound = 'air'
+  c.audioClips = [
+    { id: 'early', asset: 'a'.repeat(64), at: 2e6, offset: 0, duration: 500000 },
+    {
+      id: 'tail',
+      asset: 'b'.repeat(64),
+      at: 900000,
+      anchor: 'source',
+      offset: 0,
+      duration: 550000,
+      gain: -14,
+    },
+  ]
+  c.music = {
+    enabled: true,
+    track: 'test',
+    start: 1e6,
+    end: 3.5e6,
+    gain: 0,
+    duck: 6,
+    fadeIn: 0,
+    fadeOut: 0,
+  }
+  const sheet = spot(p, 0)
+  assert.deepEqual(sheet.joins[0].picture, ['hook:classic', 'join:zoom'])
+  assert.deepEqual(sheet.joins[0].soundIndices, [0, 1])
+  assert.deepEqual(
+    sheet.sounds.map((s) => s.overlaps),
+    [[], [0], [1]],
+  )
+  assert.equal(sheet.sounds[2].outputUs, 2450000)
+  assert.ok('gainDb' in sheet.sounds[2] && sheet.sounds[2].gainDb === -14)
+  const payoff = sheet.beats[1]
+  assert.deepEqual(payoff.soundIndices, [])
+  assert.deepEqual(payoff.quoteSpan, { outputStart: 2500000, outputEnd: 4e6, soundIndices: [2] })
+  assert.deepEqual(payoff.bed, { trackUs: 1.5e6, gain: 10 ** (-6 / 20) })
+  c.direction!.steps[0].disabled = true
+  p.cues = []
+  const unknown = spot(p, 0)
+  assert.equal(unknown.joins[0].bed?.gain, null)
+  assert.ok(unknown.beats[1].issue)
+  assert.ok(unknown.beats.every((b) => b.soundIndices === undefined))
 })
