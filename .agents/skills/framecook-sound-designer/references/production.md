@@ -17,6 +17,30 @@ Use `hookSound` with `hookSoundAt` (`auto`, `open`, `turn`, `both`) for an openi
 
 Hooks have separate timing. A join near the end may lose its accent and automatic word hits may be suppressed near other sounds. Inspect the actual event list.
 
+## Search the soundbank
+
+Use `npm run --silent fc -- soundbank` for the full local list. Filter by a word, then audition only the candidates that match the scene. Each preset is original synthesis, reproducible from the checkout. It needs no download, API key or running service.
+
+| Intent | Score for a sequence | Short cue for a single change |
+| --- | --- | --- |
+| A price or surprising answer | Keep the guess and reply clear | `register` after the full price or `impact` for a weightier turn |
+| Tension | `countdown` at 92 BPM, denser ticking after halfway | `suspense` crests after 1.9 s. Avoid it if anticipation would spoil a surprise. |
+| Humor | `mischief` at 116 BPM, plucked bass and mallets with a gap every fourth bar | `double-take` after the contradiction, if the real reaction needs help |
+| Relief | `reunion` at 72 BPM, keys and sustained chords | Try room tone first. `glimmer` gives a more whimsical ending. |
+| Discovery | `horizon` at 100 BPM, rising chords and a later drum entrance | `glimmer` once the discovery is visible |
+| Action | `pursuit` at 128 BPM, offbeat bass with drums | `sweep` crosses the cut after 380 ms. Preserve any real contact sound. |
+
+```sh
+takes=$(mktemp -d)
+npm run --silent fc -- soundbank tensión
+npm run --silent fc -- soundbank countdown "$takes/wait.wav" 14.8
+npm run --silent fc -- soundbank suspense "$takes/deadline.wav"
+```
+
+Music takes 2–120 seconds (default 20). Effects have fixed lengths. Use the returned `importAs` to choose the standard import command below. For a short passage that starts later, use the timed audio path. Store the preset ID, chosen duration and returned asset ID with the edit.
+
+The file starts **before** the intended event by `cueUs`. For a deadline at output 4.2 s, start `suspense` at 2.3 s (4,200,000 − 1,900,000 µs) with `anchor: "output"` and `offset: 0`. Verify the crest against the rendered event. If the start would be negative, pick a shorter cue. Avoid subtracting a playback lead directly from a source clock across cuts or speed changes. Use the recipes below for adjustable tempo, key or custom combinations.
+
 ## Build an audition WAV
 
 Use a new private directory. The helper runs offline, refuses to overwrite files and prints the path, duration in µs and suggested import type. These examples are independent auditions.

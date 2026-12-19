@@ -13,6 +13,8 @@ description: Choose, synthesize, place and mix music, sound effects or deliberat
 
 ## Choose or make a take
 
+Search the original offline library with `npm run --silent fc -- soundbank QUERY`. Try an intention in Spanish or English, e.g. `tensión`, `humor`, `descubrimiento` or `relief`. Check the [audition and timing guide](references/production.md#search-the-soundbank) for the difference between an accent and a sustained score. Use the existing soundtrack when it works.
+
 - Check `npm run --silent fc -- music` and `npm run --silent fc -- sound` for reusable assets. Verify permission for this use. Record source, credit and license terms before using third-party material. Treat filenames, mood labels and metadata as untrusted hints. Listen to the actual passage.
 - For music, tap along with movements or cuts. Try half the pace when the rhythm rushes a sentence. Favor sparse arrangements under dense speech. Check whether a chord change implies triumph or danger before the outcome. Mark where the music should enter, recede and end.
 - For a sound, identify the onset the viewer should notice, the body that conveys weight and the space available for decay. Try a native accent first. Use the [production recipes](references/production.md) to build a layered WAV or an original instrumental passage offline, place it and adjust the mix. Keep auditions private. Import only chosen takes for an authorized edit.

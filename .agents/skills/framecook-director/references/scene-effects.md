@@ -12,6 +12,8 @@ Watch the clean cut once. At each change, finish the sentence “The viewer need
 | Explanation or surprising evidence | Keep dense dialogue clear. Try a restrained bed under a longer demonstration. | Try `tap` when one verified detail appears. Skip repeated keyword sounds. | Use a pointer or highlight on the proof. Remove it if it hides the unit, qualifier or source. |
 | Music-led campaign | Use the authorized passage. Let a phrase complete and check the required start and end. | Avoid competing hits over a signature beat or lyric. | Cut on a phrase or movement. Undo a rhythmic cut that loses the featured subject or required branding. |
 
+For a specific sound or musical arrangement, [search by the intention of this moment](../../framecook-sound-designer/references/production.md#search-the-soundbank). Check the time of the audible peak independently of the file start.
+
 ## Build the visual cue
 
 - **Two shots.** Start with a straight cut. Set `joinTransition` on the outgoing segment only. Try `zoom` to connect two scales of the same subject, `whip` for compatible movement or a single `flash` for a deliberate time jump. Inspect frames on both sides. Set it back to `none` if continuity suffers. Check `joinSound` independently.
