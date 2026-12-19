@@ -14,6 +14,8 @@ Use this reference to resolve a choice or check its basis. For routine work star
 
 The agent makes the editorial decision. The local service resolves anchors and renders snapshots. No background model, engagement score or past performance is needed. Preserve an empty shortlist when the evidence cannot support a satisfying cut.
 
+For a comparison with a commercial clipping workflow, see the [OpusClip audit and four demo inspections](opusclip.md).
+
 ## What platforms disclose
 
 These are public descriptions of selected signals and product changes. They do not specify a reproducible ranking function. Separate permission, recommendation eligibility, personalization and monetization. Recheck the linked disclosures when a policy decision depends on them.
