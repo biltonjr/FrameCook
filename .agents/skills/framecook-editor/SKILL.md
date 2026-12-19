@@ -51,7 +51,7 @@ Load only the pass needed for the decision. One agent can carry the same evidenc
 | Does a detail need custom animation? | [Motion](../framecook-motion/SKILL.md) | Silent overlay and the frame where its meaning becomes clear |
 | Did the change help? | [Critic](../framecook-critic/SKILL.md) | Playback comparison, defects and remaining checks |
 
-Keep a private record of selected and rejected excerpts. For each change, mark its source and output time, intended effect and what would make you remove it. Reconcile picture and sound before the director saves or renders.
+Keep a private record of selected and rejected excerpts. For each change, mark its source and output time, intended effect and what would make you remove it. When picture and sound interact, share one [spotting sheet](../../../docs/editorial-direction.md#spot-picture-and-sound) for the same draft before saving or rendering. Load only the relevant craft reference from the role above.
 
 ## Before saving a complex edit
 
