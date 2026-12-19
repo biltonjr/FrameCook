@@ -210,6 +210,7 @@ export class Store {
     this.db.exec(`
  PRAGMA journal_mode = WAL;
  CREATE TABLE IF NOT EXISTS revisions(id TEXT, version INTEGER, body TEXT NOT NULL, PRIMARY KEY(id,version));
+ CREATE TABLE IF NOT EXISTS reading(project TEXT, block INTEGER, stamp TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(project,block));
  CREATE TABLE IF NOT EXISTS audits(job TEXT PRIMARY KEY,stamp TEXT NOT NULL,body TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS decisions(fingerprint TEXT NOT NULL,body TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS for_cut ON decisions(fingerprint);
@@ -253,6 +254,17 @@ export class Store {
     const fields = patch.parse(data)
     if (current.version !== fields.version) throw Error('CONFLICT')
     return this.create({ ...current, ...fields, version: current.version + 1 })
+  }
+  readingNotes(project: string, stamp: string) {
+    const rows = this.db
+      .prepare('SELECT block,body FROM reading WHERE project=? AND stamp=? ORDER BY block')
+      .all(project, stamp) as { block: number; body: string }[]
+    return new Map(rows.map((r) => [r.block, r.body]))
+  }
+  saveReading(project: string, block: number, stamp: string, body: string) {
+    this.db
+      .prepare('INSERT OR REPLACE INTO reading(project,block,stamp,body) VALUES(?,?,?,?)')
+      .run(project, block, stamp, body)
   }
   jobs(): Job[] {
     return this.db
