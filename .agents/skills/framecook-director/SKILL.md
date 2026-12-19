@@ -1,6 +1,6 @@
 ---
 name: framecook-director
-description: Decide framing, camera changes, caption treatment and overlay placement for an authorized FrameCook edit, then render a saved revision.
+description: Choose framing, cuts, transitions, visual effects, captions and overlay placement for an authorized FrameCook edit, then render a saved revision.
 ---
 
 # Direct the cut
@@ -15,13 +15,12 @@ Inspect `speakerShots` as a motion-based suggestion and verify multi-speaker tur
 
 ## Pacing and competing effects
 
+Use the [scene guide](references/scene-effects.md) to choose the moment and the [sound designer](../framecook-sound-designer/SKILL.md) for music, silence, native accents or custom audio. Listen for recorded sounds that explain a reaction. When the viewer needs one to follow the action on mute, time a concise sound caption to its actual onset if the brief allows it.
+
 - During a static explanation, reassess the frame after roughly 2.5–4 seconds. Hold on a useful expression, gesture or diagram. Choose a camera move, insert or callout only when it clarifies the next beat. In `split`, timed zooms move the upper pane. Use a different shot to feature gameplay detail below.
 - For a silent reaction, record a `visual` step with source time and an observable description. Use `npm run --silent fc -- cutaway FILE` for authorized B-roll and check its returned duration before setting the offset. A full insert can hide the intended zoom.
 - Use reusable `layers` (`explanation`, `pointer`, `mask` [`spotlight`/`highlight`/`obscure`], `counter`) with explicit `x`/`y`, `scale`, `visible` and `order` (`< 50` behind subtitles for spotlight masks, `>= 50` above subtitles for pointers/explanations/counters). Set `anchor: "source"` (and optional `path` keyframes from `fc track`) when a pointer or mask should follow footage across segment reorders or per-segment `speed` (`0.5–2.0×`) changes. When a 2–6 s hero moment deserves bespoke animated graphics (charts, maps, UI/chat mockups, custom HUDs), follow [framecook-motion](../framecook-motion/SKILL.md) to render a transparent Remotion asset via `fc motion-render` and attach it as `kind: "motion"`.
-- For custom local SFX or voiceovers beyond synthesized accents, import authorized audio with `npm run --silent fc -- sound FILE` and schedule `audioClips` (`at`, `anchor`, `offset`, `duration`, `gain`, `fadeIn`, `fadeOut`). Check `plan.events` and listen on headphones so custom audio does not collide with speech or join sounds.
 - Read `plan.warnings` in `review`. Inspect any third foreground layer and remove the weakest distraction. Check the title against a top callout or floating card. Keep eyes, hands, subtitles, scores and required brand marks clear.
-- Listen to the original before adding sound. Mark any noise that explains a reaction and any silence that sets up a joke. When the viewer needs that sound to follow the action on mute, time a concise sound caption to its actual onset if the brief allows it. Keep invented effects out of factual evidence.
-- Compare the mix with the original at similar voice volume. Check `joinSound` lead-ins and tails, custom accents and music against the words on either side of each cut. Lower or remove the layer that masks the reveal. Record which sounds were added for style and which came from the recording.
 
 ## Captions, overlays and renders
 

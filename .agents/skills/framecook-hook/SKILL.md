@@ -32,7 +32,7 @@ A strong opening aligns three separate signals without repeating the same words:
 ## Five retention killers to reject
 
 - Blog or essay headlines (_"The importance of..."_, _"How X works"_).
-- Spoiling the answer or twist before the speaker delivers it.
+- Spoiling the answer or twist with a card, opening shot, music change or early sound effect.
 - Repeating the exact first caption line word for word.
 - Crowded cards (>8 words or 3 dense lines) that fail a one-glance read or cover faces, logos or platform UI.
 - Exaggerated claims, invented numbers, attributed host lines, dropped qualifiers or implied guaranteed results.

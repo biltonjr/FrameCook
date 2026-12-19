@@ -71,6 +71,8 @@ Use `frames` to inspect raw source evidence. Use `preview-frames` to check the e
 | `lead ID VERSION INDEX FIRST_US LAST_US` | Assemble a new source moving complete speech to the front. Both arguments are cue **start** times. See [spoken openings](editing.md#segments-and-spoken-openings).   |
 | `hook-lab ID PLAN`                       | Append variants in one new revision of this project. Optionally enqueue those variants.                                                                              |
 
+The [offline sound recipes](../.agents/skills/framecook-sound-designer/references/production.md) create audition WAV files with the local Node helper. Only importing a chosen file with `music` or `sound` adds it to the library.
+
 A stale write returns `CONFLICT`. Read the latest project, review intervening changes and reapply the intended change. Blindly bumping a version on an old array can discard work. For example, a patch containing only `{"version":2,"name":"Interview selects"}` renames revision 2 while preserving its clips.
 
 ## Hook Lab

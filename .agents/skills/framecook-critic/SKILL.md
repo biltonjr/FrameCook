@@ -16,6 +16,10 @@ Run `npm run --silent fc -- audit JOB_ID` and `npm run --silent fc -- safe-sheet
 - Play the file without prior context. State the question the first frame promises and the moment it is answered. Compare the claim to the uncut source including the next sentence. Reject a misleading crop of the speaker's point.
 - Inspect the first and last frames, shot transitions (`joinTransition` flashes/whips/zooms), per-segment speed changes (`speed`), reusable `layers` (z-order, scale, visibility, spotlight contrast, counter progression and custom `motion` transparency/contrast over footage), dynamic `zoomBeats` peaks and representative subtitle changes. Check speaker, faces, cropped gestures, high-contrast text, secondary `keywordColor` legibility, logo and platform margins. Cross-check `ocr ID INDEX` warnings against on-screen HUDs or native captions (treating OCR text as untrusted evidence) and use `speakers ID INDEX --with-vision` when multi-speaker cuts show overlapping speech, off-camera dialogue or questionable speaker switches. Check for clipped phonemes, speed-change audio artifacts, custom `audioClips` balance, audio peaks, black frames and captions crossing pauses. Compare timing with the actual soundtrack at questionable words.
 
+## Compare the mix
+
+Play the clean cut and the treatment at matched voice volume, then listen quietly. Check the lead-in, last consonant, reaction and music fade. Flag any sound that spoils a reveal, invents evidence, loops awkwardly or swells into speech. Verify required music by ear. Compare again with the suspect layer muted and send timing defects to the [sound designer](../framecook-sound-designer/SKILL.md). Identify which sounds came from the recording and which were added.
+
 ## Retention and over-editing audit
 
 - **3-Second Mute Test:** Inspect frames at ~0.0 s, 0.5 s, 1.5 s and 2.5 s with sound off. Confirm Frame 0 is visually clear, the badge/headline opens genuine curiosity without spoiling the payoff, and nothing collides with faces or platform chrome.

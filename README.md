@@ -47,7 +47,7 @@ An example request for an agent with access to this workspace follows.
 
 > Find a self-contained moment and a second one with a different payoff. Check the current campaign brief and the original footage. Save a separate draft, tell me which version to review and flag anything you could not verify.
 
-The [editor guide](.agents/skills/framecook-editor/SKILL.md) coordinates six specialist passes (`scout`, `storyteller`, `hook`, `director`, `motion` and `critic`). An active agent session supplies editorial judgment. No background language model runs in Studio. Share only material authorized for your chosen tool. Campaign lookup, full transcription and publishing are separate workflows.
+The [editor guide](.agents/skills/framecook-editor/SKILL.md) coordinates seven specialist passes (`scout`, `storyteller`, `hook`, `director`, [sound designer](.agents/skills/framecook-sound-designer/SKILL.md), `motion` and `critic`). An active agent session supplies editorial judgment. No background language model runs in Studio. Share only material authorized for your chosen tool. Campaign lookup, full transcription and publishing are separate workflows.
 
 ## Optional capabilities
 

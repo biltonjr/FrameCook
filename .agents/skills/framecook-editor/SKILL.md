@@ -12,6 +12,22 @@ Use the local service. Start with `npm run --silent fc -- status` for a read-onl
 3. For authorized edits, submit JSON to `npm run --silent fc -- edit ID -` on stdin. Include the current version and complete clips array, preserving unrelated edits. Each clip has title, start and end in integer source microseconds, x from 0 to 100 as horizontal crop percentage, position from 10 to 45 as the caption bottom inset, style gold, white, karaoke or off, and hook (use an empty string for none). Re-read on CONFLICT. Never silently replace newer work.
 4. When asked for an export, run `npm run --silent fc -- render ID VERSION INDEX` with a zero-based clip index. Check `npm run --silent fc -- jobs`. Check the first and last frames, answer, captions and source context before recommending approval. Publishing stays with the user.
 
+## Specialist passes
+
+One agent can follow these guides in sequence. For an existing cut, start with the decision that needs work and recheck the affected beats.
+
+| Decision | Guide | Carry forward |
+| --- | --- | --- |
+| Which moment earns a cut? | [Scout](../framecook-scout/SKILL.md) | Source ranges, dialogue or visible action and what a stranger would want to know |
+| What must stay? | [Storyteller](../framecook-storyteller/SKILL.md) | Setup, turn, payoff, protected pauses and original sounds |
+| What does the opening promise? | [Hook](../framecook-hook/SKILL.md) | Opening picture and words, what to withhold until the answer |
+| Where should the viewer look? | [Director](../framecook-director/SKILL.md) | Framing, captions and [scene-specific effects](../framecook-director/references/scene-effects.md) |
+| What should the viewer hear? | [Sound designer](../framecook-sound-designer/SKILL.md) | Original sound to protect, music or silence, chosen accent or offline recipe and timing |
+| Does a detail need custom animation? | [Motion](../framecook-motion/SKILL.md) | Silent overlay and the frame where its meaning becomes clear |
+| Did the change help? | [Critic](../framecook-critic/SKILL.md) | Playback comparison, defects and remaining checks |
+
+Keep a private record of selected and rejected excerpts. For each change, mark its source and output time, intended effect and what would make you remove it. Reconcile picture and sound before the director saves or renders.
+
 ## Before saving a complex edit
 
 Run `npm run --silent fc -- capabilities` to check current options and local runtime flags. Identify the niche, the viewer's question and the visible or spoken payoff. Use [direction](../../../docs/editorial-direction.md) for the evidence and one check that could make you reject the edit. Keep steps in playback order even when footage moves.
@@ -28,10 +44,6 @@ Use the [single-clip JSON example](../../../docs/cli.md#inspect-and-plan) to pre
 - Use wordWindow 2 for fast exchanges that benefit from context, 1 for isolated punch lines and 4 when the audience can read ahead. Inspect the rendered frames before, during and after the payoff. The hook must not give away the answer.
 - For a batch, follow [the interview selection guide](selection.md) before recommending a lead cut.
 - Return a short decision per candidate with the hook, evidence, reason to keep or reject and remaining risk. Keep campaign details private. Check the applicable brief before recommending submission.
-
-## Specialist passes
-
-Use the matching local guides as needed. [Scout](../framecook-scout/SKILL.md) shortlists dialogue and uncaptioned action. [Storyteller](../framecook-storyteller/SKILL.md) checks boundaries and missing context. [Hook](../framecook-hook/SKILL.md) tests the opening promise. [Director](../framecook-director/SKILL.md) handles framing and export. [Motion](../framecook-motion/SKILL.md) authors bespoke transparent Remotion overlays for hero moments. [Critic](../framecook-critic/SKILL.md) reviews the actual renders. Keep a private record of chosen and rejected excerpts for the batch.
 
 ## Resume an existing library
 

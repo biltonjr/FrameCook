@@ -11,7 +11,7 @@ Use `npm run --silent fc -- get ID` for precise source marks. Read the surroundi
 2. Listen through the middle. Where does the viewer learn something, revise a prediction or wait for a visible result? Try removing a stretch where nothing changes. Restore it if the shorter cut weakens anticipation, timing or clarity.
 3. Test the out point against the next sentence. Keep a limitation, exception, negation or price condition that changes the advice. Compare an exit on the last word with one after the reaction. Listen for the last consonant and watch for the next shot. If only the picture ends too soon, try a brief `holdAt` within the last 500 ms and check the final export. Select a different excerpt when the complete thought exceeds the brief.
 4. Preserve pauses that demonstrate the point, build comedic timing or let a question land. Use the waveform for candidate gaps and check sound before trimming. Check a cut between two words against consonants and breaths. Never move a reply to a different question.
-5. Return source microseconds for the in point, pivot, payoff and out point, the reason for any pause kept, and the exact context excluded. The default export preserves the original order. Distinguish proposed edits from verified exports.
+5. Return source microseconds for the in point, pivot, payoff and out point, the pauses and recorded sounds to protect and why, and the exact context excluded. The default export preserves the original order. Distinguish proposed edits from verified exports.
 
 ## Choose an order that preserves the discovery
 
