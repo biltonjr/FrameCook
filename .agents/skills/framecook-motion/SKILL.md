@@ -14,7 +14,7 @@ Check `npm run --silent fc -- capabilities` first and confirm `runtime.motion ==
 ## Workflow (freedom + optimization)
 
 1. Write a standalone private React component under `.framecook/scratch/<name>.jsx` (or `.tsx`), exporting a `default` function component. Keep `.framecook/` scratch files outside Git.
-2. Render only the exact pixel box and duration needed (smaller canvases render 3–5× faster than full `1080 × 1920`):
+2. Render only the exact pixel box and duration needed:
 
 ```sh
 npm run --silent fc -- motion-render .framecook/scratch/chart.jsx --width=880 --height=480 --duration=3 --name="Growth Chart"
@@ -54,9 +54,9 @@ Pass dynamic strings or numbers cleanly via `--props=.framecook/scratch/props.js
   - Punchy UI / gaming HUD: `{ damping: 18, stiffness: 220, mass: 0.8 }`
   - Clean editorial / explanation: `{ damping: 24, stiffness: 130 }`
   - Smooth zero-overshoot settle: `{ damping: 200 }`
-  - Stagger secondary elements by `3–6` frames (`100–200 ms`) so the eye reads headline → visual proof → detail in sequence.
-- **Smooth exit:** Animate out over the final `6–10` frames (`opacity` + gentle scale or `12–18 px` slide) so graphics never snap out abruptly.
-- **True transparency & contrast over busy video:** Keep the root container `background: 'transparent'`. Give text, charts and icons high-contrast dark translucent plates (`rgba(16, 20, 26, 0.88)`), clean `1–2 px` borders or crisp shadows so they read effortlessly over moving footage. Follow the clip's two-color palette in [art-direction.md](../framecook-director/references/art-direction.md).
+  - Stagger only when the viewer needs an order. For a comparison, reveal both values on a common scale with units visible. When timing a route or mechanism, let the eye reach each location before moving the label. Hold the final state long enough to explain it aloud.
+- **Exit.** Clear the destination of the next look before the reaction. Compare a direct removal on the cut with a fade for a continuing shot. Drop the exit motion if it pulls attention back.
+- **True transparency & contrast over busy video:** Keep the root container `background: 'transparent'`. Give text, charts and icons high-contrast dark translucent plates (`rgba(16, 20, 26, 0.88)`), clean `1–2 px` borders or crisp shadows so they read effortlessly over moving footage. Check the frame contrast in [art-direction.md](../framecook-director/references/art-direction.md).
 - **Offline & self-contained:** Use inline SVG, CSS shapes and the locally bundled fonts (`"Manrope Variable", sans-serif` and `"IBM Plex Mono", monospace`). Never fetch remote URLs, CDNs or external images inside components.
-- **Respect safe zones and layer budget:** Keep custom motion assets between `1.2–6.0 s` (hard limit `12 s`), stay clear of platform UI chrome (TikTok/Reels/Shorts right/bottom/top zones) and keep at most two foreground visual layers active simultaneously.
-- **Sound pairing.** Motion assets are silent (`-an`). Mark the first frame that reveals the information, which can be later than the entrance. Compare the silent layer with one optional [sound accent](../framecook-sound-designer/SKILL.md) at that moment. Recheck the timing after any trim.
+- **Respect safe zones and layer budget:** Respect the asset limit of 12 seconds and the platform safe area. Check the assembled frame at phone size. Compare a static native layer if the animation competes with speech, hands or captions.
+- **Sound pairing.** Motion assets are silent (`-an`). Mark the first frame that reveals the information, which can be later than the entrance. Compare the silent layer with one optional [sound accent](../framecook-sound-designer/SKILL.md) at that moment. For the output-anchored example above, if frame 12 (zero-based at 30 fps) first reveals the value, check output 4.40 s. A sound starting at 4.00 s can give it away. Check the actual frame in playback and the [sound schedule](../../../docs/editorial-direction.md#spot-picture-and-sound) after any trim, offset or speed change.
