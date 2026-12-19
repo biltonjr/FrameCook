@@ -34,3 +34,24 @@ test('offline soundbank searches by intent and writes distinct repeatable WAVs',
   assert.throws(() => soundbank(['impact', file, '2']), /INVALID_SOUND_PRESET/)
   assert.throws(() => soundbank(['impact', file + '.mp3']), /EXPECTED_WAV_PATH/)
 })
+
+test('sweeps crest near their advertised synchronization point', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'fc-lead-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  for (const id of ['sweep', 'suspense']) {
+    const file = join(dir, id + '.wav')
+    const take = soundbank([id, file])
+    assert.ok(!Array.isArray(take))
+    const wav = readFileSync(file)
+    let max = 0,
+      peak = 0
+    for (let i = 44; i < wav.length; i += 2) {
+      const level = Math.abs(wav.readInt16LE(i))
+      if (level > max) {
+        max = level
+        peak = (i - 44) / 2 / 48000
+      }
+    }
+    assert.ok(Math.abs(peak - take.cueUs / 1e6) < 0.1)
+  }
+})

@@ -14,6 +14,8 @@ Run `npm run --silent fc -- soundbank` to list original presets or add a search 
 
 Align the gesture at `cueUs` within the file to the intended moment. For a price reveal, place the first mechanical click of `register` after the price becomes intelligible. For a heavier turn, compare the low drum and textured tail of `impact`. Check these sounds against the real recording.
 
+For a moving cut use `sweep` (380 ms lead). Let `suspense` crest 1.9 s after onset on a known deadline. Subtract the lead from the desired **output** time. Skip the cue if there is too little room or the build would give away the answer. For a comic reversal try the falling woodblocks of `double-take`. The rising glass tones of `glimmer` can underline discovery after it happens.
+
 ## Inspect and plan
 
 Set `captionScale` to an integer percentage from 75 to 150 to resize captions independently of the opening title. The default is 100. The multiplier applies to the selected theme and caption band in Studio, the ASS file and the video. Inspect long lines and emphasized words in a rendered preview.

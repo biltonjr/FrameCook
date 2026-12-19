@@ -1,5 +1,5 @@
 import { writeAudition } from './audition.ts'
-import { impact, register } from './foley.ts'
+import { doubleTake, glimmer, impact, register, suspense, sweep } from './foley.ts'
 
 const effects = [
   {
@@ -9,6 +9,30 @@ const effects = [
     render: register,
   },
   { id: 'impact', tags: 'shock danger impact peligro golpe sorpresa', cueUs: 0, render: impact },
+  {
+    id: 'sweep',
+    tags: 'transition cut speed action transición corte velocidad acción',
+    cueUs: 380000,
+    render: sweep,
+  },
+  {
+    id: 'suspense',
+    tags: 'tension suspense danger tensión suspenso peligro',
+    cueUs: 1900000,
+    render: suspense,
+  },
+  {
+    id: 'double-take',
+    tags: 'comedy gag humor joke fail comedia chiste fallo',
+    cueUs: 0,
+    render: doubleTake,
+  },
+  {
+    id: 'glimmer',
+    tags: 'wonder discovery relief emotion asombro descubrimiento alivio emoción',
+    cueUs: 0,
+    render: glimmer,
+  },
 ]
 
 function fold(value: string) {
