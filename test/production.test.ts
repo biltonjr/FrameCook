@@ -78,7 +78,32 @@ test('scouting respects marked sentence edges, focus, duration, repeats and save
   assert.ok(visualMoment?.signals.includes('scene_cut'))
   assert.ok(visualMoment?.signals.includes('visual_activity'))
   assert.ok(visualMoment?.signals.includes('audio_peak'))
+  assert.deepEqual(visualMoment.media?.visualWindow, { start: 19e6, end: 29e6 })
+  assert.deepEqual(visualMoment.media?.audioWindow, { start: 20e6, end: 28e6 })
   assert.ok(report.rejectedDuplicates.some((d) => d.reason === 'DUPLICATE_IDEA'))
+})
+
+test('scout locates the earliest strongest sample in each channel without inventing a payoff', () => {
+  const source = { ...p, duration: 5e6, cues: [], campaign: null }
+  const [m] = moments(source, 1, '', false, {
+    cuts: [],
+    visual: [
+      { start: 0, end: 500000, score: 12 },
+      { start: 1e6, end: 1.5e6, score: 35 },
+      { start: 2e6, end: 2.5e6, score: 35 },
+    ],
+    audio: [{ start: 4e6, end: 5e6, peak: 86 }],
+  })
+  assert.deepEqual(m.media, {
+    cuts: 0,
+    visualPeak: 35,
+    audioPeak: 86,
+    visualWindow: { start: 1e6, end: 1.5e6 },
+    audioWindow: { start: 4e6, end: 5e6 },
+  })
+  assert.equal(m.payoff, '')
+  const [quiet] = moments(source, 1, '', false, { cuts: [1e6, 2e6], visual: [], audio: [] })
+  assert.deepEqual(quiet.media, { cuts: 2, visualPeak: 0, audioPeak: 0 })
 })
 
 test('scanMediaSignals extracts scene cuts, motion and audio energy from synthetic media', async () => {

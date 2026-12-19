@@ -21,6 +21,15 @@ export interface MediaSignals {
   audio: { start: number; end: number; peak: number }[]
 }
 
+type SignalWindow = { start: number; end: number }
+type MediaSummary = {
+  cuts: number
+  visualPeak: number
+  audioPeak: number
+  visualWindow?: SignalWindow
+  audioWindow?: SignalWindow
+}
+
 export type Moment = {
   start: number
   end: number
@@ -34,7 +43,7 @@ export type Moment = {
   after: string
   signals: Signal[]
   overlaps: number[]
-  media?: { cuts: number; visualPeak: number; audioPeak: number }
+  media?: MediaSummary
 }
 export type RejectedDuplicate = {
   start: number
@@ -130,20 +139,30 @@ function measure(media: MediaSignals, start: number, end: number, signals: Signa
   let visualPeak = 0,
     audioPeak = 0,
     active = 0
+  // Keep the first strongest overlapping sample. Its window can straddle a proposed cut.
+  let visualWindow: SignalWindow | undefined, audioWindow: SignalWindow | undefined
   for (
     let i = lowerBound(media.visual, (w) => w.end > start);
     i < media.visual.length && media.visual[i].start < end;
     i++
   ) {
-    visualPeak = Math.max(visualPeak, media.visual[i].score)
-    if (media.visual[i].score >= 12) active++
+    const { score, start, end } = media.visual[i]
+    if (score > visualPeak) {
+      visualPeak = score
+      visualWindow = { start, end }
+    }
+    if (score >= 12) active++
   }
   for (
     let i = lowerBound(media.audio, (w) => w.end > start);
     i < media.audio.length && media.audio[i].start < end;
     i++
   ) {
-    audioPeak = Math.max(audioPeak, media.audio[i].peak)
+    const { peak, start, end } = media.audio[i]
+    if (peak > audioPeak) {
+      audioPeak = peak
+      audioWindow = { start, end }
+    }
   }
   if (cuts) signals.push('scene_cut')
   if (visualPeak >= 12) signals.push('visual_activity')
@@ -155,6 +174,8 @@ function measure(media: MediaSignals, start: number, end: number, signals: Signa
       cuts,
       visualPeak: Number(visualPeak.toFixed(1)),
       audioPeak: Number(audioPeak.toFixed(1)),
+      ...(visualWindow && { visualWindow }),
+      ...(audioWindow && { audioWindow }),
     },
   }
 }
@@ -181,7 +202,7 @@ export function scoutReport(
     a: number
     b: number
     signals: Signal[]
-    mediaSummary?: { cuts: number; visualPeak: number; audioPeak: number }
+    mediaSummary?: MediaSummary
   }[] = []
   for (const [a, u] of units.entries()) {
     const prev = units[a - 1]
@@ -226,7 +247,7 @@ export function scoutReport(
         signals.push('contrast')
         score += 2
       }
-      let mediaSummary: { cuts: number; visualPeak: number; audioPeak: number } | undefined
+      let mediaSummary: MediaSummary | undefined
       if (media) {
         const evidence = measure(media, u.start, v.end, signals)
         mediaSummary = evidence.summary
