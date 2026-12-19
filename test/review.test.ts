@@ -325,3 +325,38 @@ test('warn on hidden visual evidence and dialogue replacements anywhere within a
   assert.equal(result.beats[1].issue, 'QUOTE_MISMATCH')
   assert.deepEqual(result.warnings, [])
 })
+
+test('review reports the actual accent spans on the playback clock', async () => {
+  const { direct } = await import('../src/direction.ts')
+  const { mixAccents, sampleRate } = await import('../src/sound.ts')
+  const p = directedCut()
+  const c = p.clips[0]
+  c.hookSound = 'hit'
+  c.hookSoundAt = 'open'
+  c.hookLevel = -18
+  c.segments![0].joinSound = 'air'
+  c.direction!.steps[1].sound = 'riser'
+  c.wordLevel = -23
+  const pcm = mixAccents(direct(c, p.cues).edit, p.cues)
+  const sounds = review(p, 0).plan.events.filter((e) => e.kind === 'sound')
+  assert.deepEqual(
+    sounds.map((e) => [e.origin, e.effect, 'peakDb' in e && e.peakDb, e.outputUs, e.endUs]),
+    [
+      ['hook', 'hit', -18, 0, 380000],
+      ['join', 'air', -18, 1900000, 2100000],
+      ['focus', 'riser', -23, 2520000, 3070000],
+    ],
+  )
+  assert.deepEqual(
+    sounds.map((e) => [e.outputUs, e.endUs]),
+    pcm.map((e) => [e.offset, e.offset + e.samples.length].map((n) => (n * 1e6) / sampleRate)),
+  )
+  c.direction!.steps[1].disabled = true
+  assert.equal(review(p, 0).plan.events.filter((e) => e.kind === 'sound').length, 2)
+})
+
+test('the scheduled sound stops at the end of the cut', () => {
+  const p = directedCut()
+  p.clips = [{ ...clip, start: 0, end: 500000, hookSound: 'boom', hookSoundAt: 'open' }]
+  assert.equal(review(p, 0).plan.events.find((e) => e.kind === 'sound')?.endUs, 500000)
+})

@@ -89,10 +89,14 @@ export function accentSamples(clip: Edit) {
   return hookAccents(clip)[0]
 }
 
+function hookEvents(clip: Edit) {
+  const kind = clip.hookSound
+  if (!kind || kind === 'off') return []
+  return hookSoundTimes(clip).map((at) => ({ at, kind, level: clip.hookLevel ?? defaultLevel }))
+}
+
 export function hookAccents(clip: Edit) {
-  if (!clip.hookSound || clip.hookSound === 'off') return []
-  const level = clip.hookLevel ?? defaultLevel
-  return hookSoundTimes(clip).map((at) => synth(at, clip.hookSound as SfxKind, level))
+  return hookEvents(clip).map(({ at, kind, level }) => synth(at, kind, level))
 }
 
 export function synth(at: number, kind: SfxKind, level: number) {
@@ -208,9 +212,12 @@ export function joinSoundEvents(clip: Edit): { at: number; kind: SfxKind }[] {
   return out
 }
 
+function joinEvents(clip: Edit) {
+  return joinSoundEvents(clip).map((e) => ({ ...e, level: clip.hookLevel ?? defaultLevel }))
+}
+
 export function joinAccents(clip: Edit) {
-  const level = clip.hookLevel ?? defaultLevel
-  return joinSoundEvents(clip).map((e) => synth(e.at, e.kind, level))
+  return joinEvents(clip).map(({ at, kind, level }) => synth(at, kind, level))
 }
 
 export function wordSounds(clip: import('./direction.ts').Playback, track: Cue[]) {
@@ -247,12 +254,24 @@ export function wordSounds(clip: import('./direction.ts').Playback, track: Cue[]
   return events.sort((a, b) => a.at - b.at)
 }
 
+// Share the final schedule with review without allocating PCM for inspection.
+export function accentEvents(clip: Edit, track: Cue[]) {
+  return [
+    ...wordSounds(clip, track).map((e) => ({
+      at: e.at,
+      kind: e.kind ?? (e.tap ? ('tap' as const) : ('air' as const)),
+      level: clip.wordLevel ?? wordLevelDefault,
+      origin: 'focus' as const,
+    })),
+    ...hookEvents(clip).map((e) => ({ ...e, origin: 'hook' as const })),
+    ...joinEvents(clip).map((e) => ({ ...e, origin: 'join' as const })),
+  ]
+}
+
 export function mixAccents(clip: Edit, track: Cue[]) {
-  const list = wordSounds(clip, track).map((e) =>
-    synth(e.at, e.kind ?? (e.tap ? 'tap' : 'air'), clip.wordLevel ?? wordLevelDefault),
-  )
-  list.push(...hookAccents(clip), ...joinAccents(clip))
-  return list.sort((a, b) => a.offset - b.offset)
+  return accentEvents(clip, track)
+    .map(({ at, kind, level }) => synth(at, kind, level))
+    .sort((a, b) => a.offset - b.offset)
 }
 
 export type AccentChunk = { offset: number; samples: Float32Array }

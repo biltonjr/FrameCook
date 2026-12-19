@@ -20,10 +20,10 @@ import {
   sourceEndToOutput,
   sourceToOutput,
 } from './segments.ts'
-import { hookSoundTimes, joinSoundEvents, wordSounds } from './sound.ts'
+import { accentEvents, soundDurationUs } from './sound.ts'
 import { zoomSpans } from './zoom.ts'
 
-type EventKind = 'hook' | 'insert' | 'callout' | 'layer' | 'zoom' | 'shot' | 'hold' | 'sound'
+type EventKind = 'hook' | 'insert' | 'callout' | 'layer' | 'zoom' | 'shot' | 'hold'
 type Layer = { name: string; start: number; end: number; top: number; bottom: number }
 type Warning = { beatIndex?: number; code: string; outputUs: number; layers: string[] }
 
@@ -123,18 +123,25 @@ export function editorialPlan(
 ) {
   const segments = clipSegments(clip)
   const duration = segments.at(-1)!.outEnd
-  const events: {
-    kind: EventKind
-    effect: string
-    sourceUs: number
-    outputUs: number
-    endUs: number
-  }[] = []
+  type Event = { effect: string; sourceUs: number; outputUs: number; endUs: number }
+  const events: (Event &
+    (
+      | { kind: EventKind }
+      | { kind: 'sound'; origin: 'hook' | 'join' | 'focus'; peakDb: number }
+      | { kind: 'sound'; origin: 'custom'; gainDb: number }
+    ))[] = []
   const layers: Layer[] = []
   const warnings: Warning[] = []
+  function timing(outputUs: number, endUs: number) {
+    return {
+      outputUs,
+      endUs: Math.min(duration, endUs),
+      sourceUs: outputToSource(clip, outputUs)!.source,
+    }
+  }
   function add(kind: EventKind, effect: string, outputUs: number, endUs = outputUs) {
     if (outputUs >= duration) return
-    events.push({ kind, effect, outputUs, endUs, sourceUs: outputToSource(clip, outputUs)!.source })
+    events.push({ kind, effect, ...timing(outputUs, endUs) })
   }
   for (const span of hookSpans(clip)) {
     add('hook', clip.graphics?.template ?? span.look, span.start, span.end)
@@ -220,12 +227,24 @@ export function editorialPlan(
     const at = sourceToOutput(clip, clip.holdAt)
     if (at !== undefined) add('hold', 'freeze', at, duration)
   }
-  for (const at of hookSoundTimes(clip)) add('sound', clip.hookSound!, at)
-  for (const { at, kind } of joinSoundEvents(clip)) add('sound', kind, at)
-  for (const e of wordSounds(clip, sourceCues))
-    add('sound', e.kind ?? (e.tap ? 'tap' : 'air'), e.at)
+  for (const { at, kind, origin, level } of accentEvents(clip, sourceCues)) {
+    if (at >= duration) continue
+    events.push({
+      kind: 'sound',
+      effect: kind,
+      origin,
+      peakDb: level,
+      ...timing(at, at + soundDurationUs(kind)),
+    })
+  }
   for (const item of clipAudioClips(clip))
-    add('sound', `audio:${item.id}`, item.outStart, item.outEnd)
+    events.push({
+      kind: 'sound',
+      effect: `audio:${item.id}`,
+      origin: 'custom',
+      gainDb: item.resolvedGain,
+      ...timing(item.outStart, item.outEnd),
+    })
   const projected = outputMarks(clip, marks)
   warnings.push(...beatWarnings(clip, projected, track, inserts))
   return {
