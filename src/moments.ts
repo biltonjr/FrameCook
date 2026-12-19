@@ -187,6 +187,7 @@ export function scoutReport(
   focus = '',
   exclude = false,
   media?: MediaSignals,
+  range = { start: 0, end: p.duration },
 ): { moments: Moment[]; rejectedDuplicates: RejectedDuplicate[] } {
   const units = phrases(p)
   const max = Math.min(60, p.campaign?.maxSeconds ?? 48) * SECOND
@@ -205,6 +206,8 @@ export function scoutReport(
     mediaSummary?: MediaSummary
   }[] = []
   for (const [a, u] of units.entries()) {
+    if (u.start < range.start) continue
+    if (u.start >= range.end) break
     const prev = units[a - 1]
     const pause = prev && u.start - prev.end >= 420000
     const soft = prev && !prev.closed && !pause
@@ -215,7 +218,8 @@ export function scoutReport(
     for (let b = a; b < Math.min(a + 40, units.length); b++) {
       const v = units[b],
         length = v.end - u.start
-      if (length > max || (b > a && v.start - units[b - 1].end > 2 * SECOND)) break
+      if (v.end > range.end || length > max || (b > a && v.start - units[b - 1].end > 2 * SECOND))
+        break
       text += (b > a ? ' ' : '') + v.text
       norm += (b > a ? ' ' : '') + normalized[b]
       if (text.length > 3500) break
@@ -278,7 +282,7 @@ export function scoutReport(
     const minAction = Math.max(2 * SECOND, (p.campaign?.minSeconds ?? 0) * SECOND)
     const size = Math.min(max, Math.max(minAction, 24 * SECOND))
     if (size >= minAction)
-      for (const gap of cueGaps(p.cues, 0, p.duration, minAction)) {
+      for (const gap of cueGaps(p.cues, range.start, range.end, minAction)) {
         for (let pos = gap.start; ; pos += Math.floor(size / 2)) {
           const end = Math.min(pos + size, gap.end)
           const start = Math.max(gap.start, end - size)

@@ -30,6 +30,16 @@ export const minSegment = 200000
 export const minClipDuration = 500000
 export const joinHalfUs = 110000
 
+export function validSourceRange(start: number, end: number, duration: number) {
+  return (
+    Number.isSafeInteger(start) &&
+    Number.isSafeInteger(end) &&
+    start >= 0 &&
+    end <= duration &&
+    end - start >= minClipDuration
+  )
+}
+
 type Timed = Pick<Edit, 'start' | 'end' | 'segments' | 'sourceAudio'>
 
 export function segmentSpeed(s: Pick<Segment, 'speed'>): number {

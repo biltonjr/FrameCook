@@ -17,6 +17,7 @@ import { audio, stitch } from './blocks.ts'
 import { openAsBlob } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
+import { parseArgs } from 'node:util'
 import { stdin } from 'node:process'
 import { text } from 'node:stream/consumers'
 import type { Project } from './model.ts'
@@ -151,7 +152,7 @@ async function main() {
         'get ID [VERSION]',
         'captions ID FILE [OFFSET_SECONDS]',
         'context ID [FIRST_CUE [COUNT]]',
-        'scout ID [LIMIT [FOCUS]] [--multimodal]',
+        'scout ID [LIMIT [FOCUS]] [--multimodal] [--range=START_US:END_US]',
         'brief ID INDEX',
         'direct ID FILE_OR_STDIN_DASH',
         'produce ID FILE_OR_STDIN_DASH',
@@ -328,13 +329,23 @@ async function main() {
       offset: Math.round(Number(extra || 0) * 1e6),
       text: await readFile(arg, 'utf8'),
     })
-  if (op === 'scout')
+  if (op === 'scout') {
+    const { values, positionals } = parseArgs({
+      args: process.argv.slice(4),
+      allowPositionals: true,
+      options: { multimodal: { type: 'boolean' }, range: { type: 'string' } },
+    })
+    if (positionals.length > 2) throw Error('INVALID_FILTER')
+    if (values.range !== undefined && !/^\d+:\d+$/.test(values.range)) throw Error('INVALID_RANGE')
+    const [start, end] = values.range?.split(':').map(Number) ?? []
     return request(path + '/scout', 'POST', {
       version: p.version,
-      limit: arg && arg !== '--multimodal' ? Number(arg) : undefined,
-      focus: extra === '--multimodal' ? undefined : extra,
-      multimodal: process.argv.slice(4).includes('--multimodal'),
+      limit: positionals.length ? Number(positionals[0]) : undefined,
+      focus: positionals[1],
+      multimodal: values.multimodal,
+      range: values.range ? { start, end } : undefined,
     })
+  }
   if (op === 'context') {
     const first = Number(arg ?? 0),
       count = Number(extra ?? (arg ? 200 : p.cues.length))

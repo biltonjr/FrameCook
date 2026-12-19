@@ -6,7 +6,7 @@ import { direct } from '../direction.ts'
 import { verifiedInsert } from './cutaways.ts'
 import { scoutReport } from '../moments.ts'
 import { scanMediaSignals } from './media.ts'
-import { clipCues, overlapUs } from '../segments.ts'
+import { clipCues, overlapUs, validSourceRange } from '../segments.ts'
 import type { Project, Edit } from '../model.ts'
 import { profile } from './batch.ts'
 import { edit, type Store } from './store.ts'
@@ -24,6 +24,7 @@ const options = z
     focus: z.string().trim().max(100).default(''),
     exclude: z.boolean().default(false),
     multimodal: z.boolean().default(false),
+    range: z.object({ start: z.number(), end: z.number() }).strict().optional(),
   })
   .strict()
 const plan = z
@@ -68,16 +69,21 @@ export async function directDraft(store: Store, home: string, source: string, ra
 export async function scout(p: Project, raw: unknown, sourcePath?: string) {
   const data = options.parse(raw)
   if (data.version !== p.version) throw Error('CONFLICT')
+  const { range } = data
+  if (range && !validSourceRange(range.start, range.end, p.duration)) throw Error('INVALID_RANGE')
   if (!p.cues.length && !(data.multimodal && sourcePath)) throw Error('EMPTY_TRANSCRIPT')
   const media =
-    data.multimodal && sourcePath ? await scanMediaSignals(sourcePath, p.duration) : undefined
-  const report = scoutReport(p, data.limit, data.focus, data.exclude, media)
+    data.multimodal && sourcePath
+      ? await scanMediaSignals(sourcePath, p.duration, range)
+      : undefined
+  const report = scoutReport(p, data.limit, data.focus, data.exclude, media, range)
   return {
     version: p.version,
     source: p.id,
     timebase: 'source microseconds',
     campaign: p.campaign,
     multimodal: !!media,
+    range,
     coverage: media?.coverage,
     moments: report.moments,
     rejectedDuplicates: report.rejectedDuplicates,

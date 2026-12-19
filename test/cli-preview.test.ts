@@ -60,6 +60,10 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
       cues: [],
       clips: [{ title: 'Demo', hook: '', start: 0, end: 3e6, style: 'off', position: 16, x: 50 }],
     })
+    const scan = await fc('scout', p.id, '--range=500000:2500000', '4', '--multimodal')
+    assert.deepEqual(scan.range, { start: 500000, end: 2500000 })
+    assert.equal(scan.coverage.videoUs, 2000000)
+    await assert.rejects(fc('scout', p.id, '--range=1:2:3'), /INVALID_RANGE/)
     const scene = await fc('scene', p.id, '1000000', '2000000', '3')
     assert.equal(scene.frames[1].sourceUs, 1500000)
     assert.equal(scene.first, null)

@@ -83,6 +83,34 @@ test('scouting respects marked sentence edges, focus, duration, repeats and save
   assert.ok(report.rejectedDuplicates.some((d) => d.reason === 'DUPLICATE_IDEA'))
 })
 
+test('a scout range keeps absolute cue indices and never cuts a sentence to fit', async () => {
+  const range = { start: 30e6, end: 42e6 }
+  const result = await scout(p, { version: 1, range, focus: 'experiencia' })
+  assert.deepEqual(result.range, range)
+  assert.deepEqual(
+    result.moments.map((m) => [m.first, m.start, m.end]),
+    [[5, 30e6, 42e6]],
+  )
+  const partial = await scout(p, {
+    version: 1,
+    range: { ...range, start: 31e6 },
+    focus: 'experiencia',
+  })
+  assert.deepEqual(partial.moments, [])
+  for (const [start, end] of [
+    [-1, 5e6],
+    [2e6, 1e6],
+    [0, 81e6],
+    [0, 1],
+    [0.5, 5e6],
+  ]) {
+    await assert.rejects(
+      scout(p, { version: 1, range: { start, end }, multimodal: true }, 'missing'),
+      /INVALID_RANGE/,
+    )
+  }
+})
+
 test('scout locates the earliest strongest sample in each channel without inventing a payoff', () => {
   const source = { ...p, duration: 5e6, cues: [], campaign: null }
   const [m] = moments(source, 1, '', false, {
@@ -150,6 +178,18 @@ test('scanMediaSignals extracts scene cuts, motion and audio energy from synthet
     )
     assert.ok(result.moments.some((m) => m.uncaptioned))
     assert.equal(result.coverage?.videoUs, 4e6)
+    const range = { start: 1e6, end: 3e6 }
+    const section = await scout(
+      { ...p, campaign: null, cues: [], duration: 4e6 },
+      { version: 1, multimodal: true, range },
+      file,
+    )
+    assert.deepEqual(section.coverage, { videoUs: 2e6, audioUs: 2e6 })
+    assert.deepEqual(
+      section.moments.map((m) => [m.start, m.end]),
+      [[1e6, 3e6]],
+    )
+    assert.equal(section.moments[0].media?.visualWindow?.start, 2e6)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

@@ -1123,6 +1123,7 @@ export async function detectEmbeddedText(
 export async function scanMediaSignals(
   source: string,
   duration: number,
+  range = { start: 0, end: duration },
 ): Promise<import('../moments.ts').MediaSignals> {
   const cuts: number[] = []
   const visual: { start: number; end: number; score: number }[] = []
@@ -1130,10 +1131,10 @@ export async function scanMediaSignals(
   const hasAudio = (await probe(source)).audio
   let audioUs = 0
   // Bound each decoder process and its stdout, not the duration of the recording.
-  for (let from = 0; from < duration; from += 120 * SECOND) {
-    const until = Math.min(duration, from + 120 * SECOND)
+  for (let from = range.start; from < range.end; from += 120 * SECOND) {
+    const until = Math.min(range.end, from + 120 * SECOND)
     // Include one preceding sample so the first transition in each block is retained.
-    const seek = Math.max(0, from - 500000)
+    const seek = Math.max(range.start, from - 500000)
     const { stderr } = await run(
       'ffmpeg',
       [
@@ -1182,7 +1183,7 @@ export async function scanMediaSignals(
         audio.push({ start, end: Math.min(until, start + SECOND), peak })
     }
   }
-  return { cuts, visual, audio, coverage: { videoUs: duration, audioUs } }
+  return { cuts, visual, audio, coverage: { videoUs: range.end - range.start, audioUs } }
 }
 
 // Detect source-clock audio silence spans over a bounded interval using FFmpeg silencedetect.

@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { platforms, safeZone, type Platform } from '../layout.ts'
 import type { Edit, Job, Project } from '../model.ts'
-import { clipDuration, clipSegments, minClipDuration, outputToSource } from '../segments.ts'
+import { clipDuration, clipSegments, outputToSource, validSourceRange } from '../segments.ts'
 import { clock, SECOND } from '../time.ts'
 
 const run = promisify(execFile)
@@ -40,14 +40,7 @@ export async function sampleScene(
   end: number,
   options?: SamplingOptions,
 ) {
-  if (
-    !Number.isSafeInteger(start) ||
-    !Number.isSafeInteger(end) ||
-    start < 0 ||
-    end > project.duration ||
-    end - start < minClipDuration
-  )
-    throw Error('INVALID_RANGE')
+  if (!validSourceRange(start, end, project.duration)) throw Error('INVALID_RANGE')
   const samples = await sampleFrames(project, { start, end }, options)
   const first = project.cues.findIndex((c) => c.end > start && c.start < end)
   const last = project.cues.findLastIndex((c) => c.end > start && c.start < end)
