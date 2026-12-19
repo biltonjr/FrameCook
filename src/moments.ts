@@ -1,6 +1,7 @@
 import type { Project } from './model.ts'
 import { overlapUs } from './segments.ts'
 import { cueGaps } from './captions.ts'
+import { vocabularyQuery } from './vocabulary.ts'
 import { SECOND } from './time.ts'
 
 export type Signal =
@@ -91,7 +92,7 @@ const clean = (s: string) =>
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 const stopWords = new Set(
   'sobre porque donde cuando desde hasta entre mientras entonces tambien siempre nunca todos todas estas estos estan tiene tienen puede pueden hacer forma parte cosas mucho mucha ahora despues antes about where which there their these those would could should because really going think'.split(
@@ -219,6 +220,8 @@ export function scoutReport(
   const min = Math.max(0.5, p.campaign?.minSeconds ?? Math.min(16, max / SECOND)) * SECOND
   const target = Math.min(max, Math.max(min, 32 * SECOND))
   const query = clean(focus)
+  const term = vocabularyQuery(p.campaign?.vocabulary, focus)
+  if (focus.trim() && !query && !term) return { moments: [], rejectedDuplicates: [] }
   const normalized = units.map((u) => clean(u.text))
   const ad =
     /\b(suscribete|patrocinador|sponsor|subscribe|codigo de descuento|en la descripcion|hasta el proximo|gracias por venir|thank you for watching|nos vemos en el siguiente)\b/
@@ -252,10 +255,10 @@ export function scoutReport(
       if (exclude && p.clips.some((c) => overlapUs({ start: u.start, end: v.end }, c).total > 0))
         break
       if (ad.test(norm)) break
-      if (query && !norm.includes(query)) continue
+      if (term ? !term(text) : query && !norm.includes(query)) continue
       const signals: Signal[] = []
       let score = 4 - Math.abs(length - target) / (8 * SECOND)
-      if (query) signals.push('topic')
+      if (term || query) signals.push('topic')
       if (pause) {
         signals.push('pause')
         score += 1
@@ -303,7 +306,7 @@ export function scoutReport(
   }
   // Independently audition gaps, including entirely uncaptioned recordings. A topic
   // filter has no textual evidence here and must not return unrelated action.
-  if (media && !query) {
+  if (media && !term && !query) {
     const minAction = Math.max(2 * SECOND, (p.campaign?.minSeconds ?? 0) * SECOND)
     const size = Math.min(max, Math.max(minAction, 24 * SECOND))
     if (size >= minAction)

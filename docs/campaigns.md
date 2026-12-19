@@ -36,6 +36,8 @@ Timing bounds are inclusive. Audio rules (`optional`, `required` or `forbidden`)
 
 For a brief with verified names, add an optional list to the campaign snapshot via `edit`. For example, `"vocabulary": [{"term":"FrameCook","variants":["Frame Cook"]},{"term":"Río Azul","variants":["Rio Azul"]}]`. Use up to 32 terms with up to eight literal variants each. Keep each spelling unique across the campaign ignoring case. Case differences are detected automatically. Supply alternate accents explicitly.
 
+If the entire scout focus matches a term or one of its variants, the search considers all declared forms as whole phrases. With this profile, `scout ID 8 "FrameCook"` can find “Frame Cook” without matching “SuperFrameCook”. Other queries retain normalized substring search.
+
 `review` reports `vocabulary` suggestions by field, with the first output cue or element start in microseconds where applicable, observed spelling, preferred spelling and occurrence count. Review checks retained transcript cues individually, including replacement audio, the opening text and badge, callouts and saved publication fields. It cannot check names split across cues or text baked into images. Check the recording and brief before correcting anything. The delivery manifest carries outstanding suggestions. No transcript or approval changes automatically.
 
 ### Publication copy

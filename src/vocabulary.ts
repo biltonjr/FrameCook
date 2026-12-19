@@ -3,12 +3,8 @@ import { clipCallouts } from './callouts.ts'
 import type { Cue } from './captions.ts'
 import type { Edit, Publication } from './model.ts'
 
-const spelling = z
-  .string()
-  .trim()
-  .min(1)
-  .max(64)
-  .transform((s) => s.normalize('NFC').replace(/\s+/g, ' '))
+const normalize = (text: string) => text.normalize('NFC').replace(/\s+/g, ' ')
+const spelling = z.string().trim().min(1).max(64).transform(normalize)
 export const vocabularySchema = z
   .array(z.object({ term: spelling, variants: z.array(spelling).max(8).optional() }).strict())
   .max(32)
@@ -25,26 +21,43 @@ export const vocabularySchema = z
 
 export type Vocabulary = z.infer<typeof vocabularySchema>
 
+function spellings(forms: Iterable<string>, flags: string) {
+  const alternatives = [...forms]
+    .sort((a, b) => b.length - a.length)
+    .map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  return new RegExp(
+    '(?<![\\p{L}\\p{M}\\p{N}_])(?:' + alternatives.join('|') + ')(?![\\p{L}\\p{M}\\p{N}_])',
+    flags,
+  )
+}
+
+// Only expand an exact vocabulary query. Never reinterpret a free-form phrase as a brand.
+export function vocabularyQuery(entries: Vocabulary | undefined, focus: string) {
+  if (!entries?.length || !focus.trim()) return
+  const key = normalize(focus.trim()).toLowerCase()
+  for (const { term, variants } of entries) {
+    const forms = [term, ...(variants ?? [])]
+    if (forms.some((form) => form.toLowerCase() === key)) {
+      const pattern = spellings(forms, 'iu')
+      return (text: string) => pattern.test(normalize(text))
+    }
+  }
+}
+
 // Match literal spellings, longest first. Report the first location per spelling and field.
 export function checkVocabulary(entries: Vocabulary, clip: Edit, hook: string, track: Cue[]) {
   if (!entries.length) return []
   const terms = new Map<string, string>()
   for (const { term, variants } of entries)
     for (const form of [term, ...(variants ?? [])]) terms.set(form.toLowerCase(), term)
-  const alternatives = [...terms.keys()]
-    .sort((a, b) => b.length - a.length)
-    .map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  const pattern = new RegExp(
-    '(?<![\\p{L}\\p{M}\\p{N}_])(?:' + alternatives.join('|') + ')(?![\\p{L}\\p{M}\\p{N}_])',
-    'giu',
-  )
+  const pattern = spellings(terms.keys(), 'giu')
   const issues = new Map<
     string,
     { field: string; found: string; expected: string; outputUs?: number; count: number }
   >()
   function inspect(field: string, text?: string, outputUs?: number) {
     if (!text) return
-    for (const [found] of text.normalize('NFC').replace(/\s+/g, ' ').matchAll(pattern)) {
+    for (const [found] of normalize(text).matchAll(pattern)) {
       const expected = terms.get(found.toLowerCase())
       if (!expected || found === expected) continue
       const key = field + ':' + found

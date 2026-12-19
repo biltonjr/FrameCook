@@ -83,6 +83,35 @@ test('scouting respects marked sentence edges, focus, duration, repeats and save
   assert.ok(report.rejectedDuplicates.some((d) => d.reason === 'DUPLICATE_IDEA'))
 })
 
+test('scout expands only declared campaign spellings and keeps literal topic boundaries', () => {
+  const source = {
+    ...p,
+    cues: [
+      { start: 0, end: 6e6, text: 'La nueva versión de Frame Cook mejora el sonido.' },
+      { start: 18e6, end: 24e6, text: 'Este ejemplo usa SuperFrameCook para editar en C.' },
+    ],
+  }
+  assert.equal(moments(source, 8, 'FrameCook')[0].start, 18e6)
+  const branded = {
+    ...source,
+    campaign: {
+      ...campaign,
+      vocabulary: [{ term: 'FrameCook', variants: ['Frame Cook'] }, { term: 'C++' }],
+    },
+  }
+  for (const focus of ['framecook', 'Frame Cook']) {
+    const picks = moments(branded, 8, focus)
+    assert.deepEqual(
+      picks.map((m) => m.start),
+      [0],
+    )
+    assert.ok(picks[0].signals.includes('topic'))
+  }
+  assert.deepEqual(moments(branded, 8, 'C++'), [])
+  assert.deepEqual(moments(branded, 8, '!!!'), [])
+  assert.deepEqual(moments(branded, 8, '日本語'), [])
+})
+
 test('a scout range keeps absolute cue indices and never cuts a sentence to fit', async () => {
   const range = { start: 30e6, end: 42e6 }
   const result = await scout(p, { version: 1, range, focus: 'experiencia' })
