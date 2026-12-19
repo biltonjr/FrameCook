@@ -46,6 +46,26 @@ Read across one row. The last column is a way to challenge the proposed edit bef
 - [J and L cuts](https://www.adobe.com/uk/creativecloud/video/discover/j-cut-and-l-cut.html) separate picture and sound changes. Try an actual line continuing over a contemporaneous reaction. With `sourceAudio`, check the intended spoken clock, the displaced audio and the return to sync. Reject manufactured agreement.
 - [Jenny Hoyos and Todd Sherman](https://blog.youtube/creator-and-artist-stories/youtube-shorts-deep-dive/) discuss both small stories and short moments. Treat the advice on immediate hooks as practitioner experience. Try entering on a meaningful sound or recognizable pattern when a question card would flatten the performance.
 
+### Timing picture and sound
+
+**Experimental evidence.** In [Ansani et al. (2020)](https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2020.02242/full), changing the music under an ambiguous film scene changed judgments about the character and expectations about the scene. This supports testing whether music introduces a reading the recording cannot support. It establishes no universal genre choice, ideal cue length or ranking benefit.
+
+**Professional practice.** These are transferable decisions with different production constraints.
+
+- The [film editors' roundtable](https://blog.frame.io/2022/03/29/oscars-2022-best-editing-roundtable/) discusses cutting dialogue around reactions. Compare staying with the listener through the last word against following the speaker. Documentary clips need evidence that the reaction belongs to that exchange.
+- [Berklee's scoring handbook](https://assets.online.berklee.edu/handbooks/berklee_online_music_for_film_TV_and_games_handbook.pdf#page=73) treats starts, stops and emphasis as decisions to make against the scene. [Paul Machliss on Baby Driver](https://blog.frame.io/2017/07/31/baby-driver-workflow/) illustrates the exceptional case where music was known during production. For existing footage, test whether a musical grid would displace the real event.
+- [Berklee on Foley](https://online.berklee.edu/careers-in-music/roles/foley-artist) describes listing needed sounds before performing to picture. [The sound team on A Quiet Place](https://www.asoundeffect.com/a-quiet-place-sound/) describes changes of listening perspective. A factual clip can foreground a recorded cue by withdrawing an added layer. Fabricated evidence invalidates the comparison.
+- [Adobe's shot matching workflow](https://helpx.adobe.com/uk/premiere/desktop/correct-color/add-color-effects/match-color-between-shots.html) compares a reference frame with the incoming shot. Use that comparison for inserts, light and graphic contrast. FrameCook does not perform Premiere color matching.
+
+**Public skill references.** Reviewed for design patterns only. FrameCook uses original instructions and its own timing functions. No third-party prompts, code, media or dependencies were imported.
+
+| Author and reference | Repository license at review | Decision tested here |
+| --- | --- | --- |
+| Calesthio, [Sound Design and Foley](https://skills.sh/calesthio/generative-media-skills/sound-design-foley) | [MIT](https://github.com/calesthio/generative-media-skills/blob/main/LICENSE) | Mark sync points and listening perspective before searching the library. |
+| whaleyxbt, [Claude Motion sound design](https://github.com/whaleyxbt/claude-motion/tree/main/.claude/skills/sound-design) | [MIT](https://github.com/whaleyxbt/claude-motion/blob/main/LICENSE) | Derive sound timing from the actual edit. |
+| guia-matthieu, [Clawfu film sound](https://github.com/guia-matthieu/clawfu-skills/tree/main/skills/audio/sound-design-film) | [MIT](https://github.com/guia-matthieu/clawfu-skills/blob/main/LICENSE) | Change foreground priority as the scene turns. |
+| HeyGen, [HyperFrames music-to-video](https://skills.sh/heygen-com/hyperframes/music-to-video) | [Apache-2.0](https://github.com/heygen-com/hyperframes/blob/main/LICENSE) | Check a musical phrase against an action when music leads. |
+
 ## Four public cases
 
 The first three observations use sampled frames from the linked Guardian edits. Times are approximate on those copies. Sampling supports visual observations only. The fourth case uses reporting. These selected successes have no matched controls. News coverage, creator reach, music and distribution are competing explanations. No media is bundled or cleared for reuse.
