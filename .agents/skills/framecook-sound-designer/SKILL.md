@@ -5,6 +5,8 @@ description: Choose, synthesize, place and mix music, sound effects or deliberat
 
 # Design sound for the cut
 
+For campaign clipping, first apply the [destination check](../framecook-editor/SKILL.md#destination). If unclear, ask and wait.
+
 ## Listen before choosing
 
 1. Check the brief for permitted audio, required track and passage, branding and delivery limits. Listen through the unaltered scene and both cut boundaries. Identify existing score, ambience, meaningful noise, breaths and pauses. Preserve the sound that explains a reaction. Never add evidence of an event that did not happen.

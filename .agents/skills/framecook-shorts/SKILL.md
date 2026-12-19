@@ -5,6 +5,8 @@ description: Adapt a FrameCook cut for YouTube Shorts discovery, search intent a
 
 # YouTube Shorts
 
+For campaign clipping, first apply the [destination check](../framecook-editor/SKILL.md#destination). If unclear, ask and wait.
+
 [YouTube's discovery guide](https://support.google.com/youtube/answer/11914225?co=YOUTUBE._YTVideoType%3Dshorts) describes personalized selection, the choice to watch, average duration and fraction viewed, likes and post-watch surveys. Topic demand, competition and seasonality also matter. Search considers metadata match and whether viewers click and watch. [Monetization](https://support.google.com/youtube/answer/2490020) has separate originality and rights conditions.
 
 ## Editorial hypothesis

@@ -5,6 +5,8 @@ description: Shape a FrameCook edit for Instagram Reels, checking recommendation
 
 # Instagram Reels
 
+For campaign clipping, first apply the [destination check](../framecook-editor/SKILL.md#destination). If unclear, ask and wait.
+
 [Meta's Instagram guidance](https://about.fb.com/ltam/news/2024/05/ayudando-a-los-creadores-a-encontrar-nuevas-audiencias/) describes testing eligible work beyond followers and preferring a recent original over confident matches in recommendations. Check visible watermarks, account eligibility, authorization and substantive changes separately. [Meta uses multiple predictions](https://about.fb.com/news/2023/06/how-ai-ranks-content-on-facebook-and-instagram/) including sharing. [Friends in Reels](https://about.fb.com/news/2025/08/new-instagram-features-help-you-connect/) can surface public interactions. None supplies a universal weight for sends.
 
 ## Editorial hypothesis

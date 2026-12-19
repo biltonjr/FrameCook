@@ -5,6 +5,8 @@ description: Assess a FrameCook cut for Facebook Reels, including Page or profil
 
 # Facebook Reels
 
+For campaign clipping, first apply the [destination check](../framecook-editor/SKILL.md#destination). If unclear, ask and wait.
+
 [Meta describes](https://about.fb.com/news/2025/10/finding-sharing-reels-facebook-just-got-easier-more-fun/) interest matching, freshness and negative feedback. [Facebook's originality guidance](https://about.fb.com/news/2026/03/rewarding-original-creators-on-facebook/) distinguishes creator production and genuinely new on-screen contributions from simple reposts, passive reactions, narration of the obvious and cosmetic edits.
 
 ## Editorial hypothesis

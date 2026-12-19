@@ -5,6 +5,8 @@ description: Refine a shortlisted FrameCook excerpt into a truthful continuous o
 
 # Shape a coherent excerpt
 
+For campaign clipping, first apply the [destination check](../framecook-editor/SKILL.md#destination). If unclear, ask and wait.
+
 Use `npm run --silent fc -- get ID` for precise source marks. Read the surrounding turns, then listen at the proposed entrance and exit. Cue rows often cross sentence boundaries.
 
 1. Describe what changes for the chosen viewer. Compare an entrance before the decision with one on the result. Keep the baseline when it makes a change perceptible. An unresolved pronoun needs the original question or truthful context.

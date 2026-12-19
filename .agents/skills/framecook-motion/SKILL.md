@@ -5,6 +5,8 @@ description: Author and render bespoke transparent Remotion motion graphics (cha
 
 # Custom Remotion motion graphics
 
+For campaign clipping, first apply the [destination check](../framecook-editor/SKILL.md#destination). If unclear, ask and wait.
+
 Identify what the viewer cannot infer from the footage alone. Verify the underlying values and keep a diagram clearly distinguishable from source evidence. Use FrameCook's native tools (`graphics`, `layers`: `explanation`/`pointer`/`mask`/`counter`, `callouts`, `zoomBeats`) first. Reach for custom Remotion when a specific relationship needs animation—such as an animated route map, rising financial/data chart, chat/notification mockup, multi-step visual comparison, bespoke gaming HUD or typographic metaphor.
 
 Check `npm run --silent fc -- capabilities` first and confirm `runtime.motion === true`.

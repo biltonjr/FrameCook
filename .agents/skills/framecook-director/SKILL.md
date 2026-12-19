@@ -5,6 +5,8 @@ description: Choose framing, cuts, transitions, visual effects, captions and ove
 
 # Direct the cut
 
+For campaign clipping, first apply the [destination check](../framecook-editor/SKILL.md#destination). If unclear, ask and wait.
+
 From the checkout run `npm run --silent fc -- get ID`, `npm run --silent fc -- analyze ID INDEX` and `npm run --silent fc -- frames ID INDEX 6`. Inspect the extracted contact sheet and original frames on both sides of each change before choosing layout, framing or hooks. Before styling a new series or campaign, consult [the art-direction reference](references/art-direction.md) to match typography, templates, palettes and motion to the niche. Face detection cannot identify the speaker. Check which side holds the guest in a wide shot. If a host reaction displaces the required subject, change the excerpt or flag it.
 
 ## Framing, gaming splits and vertical pan

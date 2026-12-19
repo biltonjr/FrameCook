@@ -5,6 +5,8 @@ description: Adapt FrameCook footage and caption copy to TikTok For You or searc
 
 # TikTok
 
+For campaign clipping, first apply the [destination check](../framecook-editor/SKILL.md#destination). If unclear, ask and wait.
+
 [TikTok's recommendation guide](https://support.tiktok.com/en/using-tiktok/exploring-videos/how-tiktok-recommends-content) distinguishes surfaces. On For You, watching, skipping and other interactions generally weigh more for most users than context such as audio, tags or location. For search, query match generally matters more. A post can be [ineligible for For You](https://support.tiktok.com/en/getting-started/for-you/test-for-you) even if it remains available.
 
 ## Editorial hypothesis

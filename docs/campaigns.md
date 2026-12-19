@@ -2,7 +2,7 @@
 
 [Studio](../README.md) · [Commands](cli.md) · [Editing](editing.md) · [Agent workflow](handoff.md)
 
-Read the current brief, including visual examples, before choosing footage. Record the authorized source, exclusions, target platforms, aspect ratio, copy requirements and unresolved questions privately. Compare the visible pages of a revised PDF with extracted text. Hold anything with conflicting source permissions outside the submission shortlist. A profile is a saved checklist. It cannot verify a channel, read the current campaign, certify rights, or confirm approval.
+For campaign clipping, resolve the [publication destinations](../.agents/skills/framecook-editor/SKILL.md#destination) with the user first. Read the current brief, including visual examples, before choosing footage. Record the authorized source, exclusions, target platforms, aspect ratio, copy requirements and unresolved questions privately. Compare the visible pages of a revised PDF with extracted text. Hold anything with conflicting source permissions outside the submission shortlist. A profile is a saved checklist. It cannot verify a channel, read the current campaign, certify rights, or confirm approval.
 
 ## Campaigns and batch review
 

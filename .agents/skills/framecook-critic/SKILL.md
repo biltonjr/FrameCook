@@ -5,6 +5,8 @@ description: Review a FrameCook draft or completed MP4 for accuracy, pacing, sub
 
 # Inspect the result
 
+For campaign clipping, first apply the [destination check](../framecook-editor/SKILL.md#destination). If unclear, ask and wait.
+
 For a draft, run `npm run --silent fc -- preview-frames ID INDEX [PLAN]` with the [single-clip file](../../../docs/cli.md#inspect-and-plan) or omit it for the saved clip. Inspect `review.plan`, the sampled JPEGs and the MP4 URL. Revisit any omitted events in playback. Use `frames` for source context. On a reorder, report both source and output time. A clean warning list cannot establish readability or timing.
 
 For a completed export, identify the exact job, revision and clip index using `npm run --silent fc -- jobs` and `get ID VERSION`. Check the matching transcript. The default review command reads the latest version, which may differ.
