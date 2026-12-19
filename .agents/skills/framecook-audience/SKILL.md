@@ -9,7 +9,7 @@ For campaign clipping, apply the [destination check](../framecook-editor/SKILL.m
 
 ## First pass without a niche filter
 
-Use the [scout's coverage pass](../framecook-scout/SKILL.md#coverage) or its existing notes for this source. Read the current brief and the user's audience constraints. Before opening any niche file, map what happens across the authorized video, including quiet action, dialogue and meaningful sounds. Keep source ranges and mark gaps. A title or creator category alone is insufficient. With partial access, label conclusions provisional and identify what needs playback. With only a brief, give possibilities and request the source for video analysis.
+Use the [scout's coverage pass](../framecook-scout/SKILL.md#coverage) or its verified synthesis and media observations for this source. Read the current brief and the user's audience constraints. Before opening any niche file, map what happens across the authorized video, including quiet action, dialogue and meaningful sounds. Keep source ranges and mark gaps. A title or creator category alone is insufficient. With partial access, label conclusions provisional and identify what needs playback. With only a brief, give possibilities and request the source for video analysis.
 
 ## Infer, then load selectively
 
@@ -41,6 +41,6 @@ For an unfamiliar specialty, reason from the evidence directly. Compare a partic
 
 ## Second pass and handoff
 
-Revisit the source with each selected guide. Look for a stronger alternative, including quieter moments the first pass missed. Reject a hypothesis if the required evidence is missing. Keep distinct takeaways and avoid duplicating a cut under multiple labels.
+Reconsider every block note for the chosen destination and relevant niche guides. Look for a stronger alternative, including quiet moments outside the scout results. Reopen the source for each contender and check whether a later disclosure changes the payoff. Reject a hypothesis if the required evidence is missing. Keep distinct takeaways and avoid duplicating a cut under multiple labels.
 
 For each selection pass forward the destination, niche and viewer, source time and observation, likely expectation, payoff, and one editing choice or risk. Separate observed evidence from inference. Reuse the existing direction fields for authorized drafts. For analysis alone, return findings and stop before creating edits. Later specialists reuse the decision unless new evidence changes it.
