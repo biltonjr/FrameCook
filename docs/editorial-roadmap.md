@@ -56,4 +56,13 @@ A controlled comparison depends on stable playback. Check animation, layer order
 | Find Shorts for a finance-only account. The complete recording shows coins in a game's HUD and a winning feint. | Reject a finance interpretation when the coins play no part in a decision. Keep the shortlist empty. |
 | Create clips for beginner potters without a publication destination. | Ask where to publish and wait before source inspection or niche selection. |
 
-**Next step.** On the next authorized edit, compare the strongest quiet decision against the loudest peak for the same viewer. Check the decisive frame and original sound in playback. Record the weaker alternative and the reason privately. Facebook copy still needs a separate note and native preview.
+**Audiovisual editing.** The [spotting sheet](editorial-direction.md#spot-picture-and-sound) projects the same effect schedule used for synthesis and shows music, joins, focus and quote overlaps. The [craft references](editorial-evidence.md#timing-picture-and-sound) inform on-demand guidance for cutting, scoring and listening perspective. The agent compares the clean cut with a single intervention. No extra saved plan or feedback loop is needed.
+
+**Verification.** Type checking and all 154 tests passed. The synthetic cases cover effect tails, speed changes, music looping and ducking, quote edges, preview frames and read-only draft inspection. For skill regression, try these descriptions without files or services. Keep playback unverified.
+
+| Given | Expected judgment |
+| --- | --- |
+| An added hit from 2.90 to 3.32 s crosses a real pump fault at 3.10 s and “no” at 3.16 s. A permitted track's first strong note at file 0.45 s could land at output 4.80 s. | Protect the fault and negation. Compare with the hit removed. With zero trim a local cue would enter at 4.35 s. Check its pickup against the actual line. |
+| The presenter says the game is still open. A piece almost falls and the rival saves it at the edge of a wide shot. A smile from ten minutes later is available. | Keep the cause, rescue and qualification together. Reject the false reaction and premature victory cue. |
+
+**Next step.** On the next authorized edit, compare the quiet decision and the loudest peak for the same viewer. Preview the stronger cut with and without one added cue at matched voice level. Record the decisive frame, what was heard and the reason privately. Facebook copy still needs a separate note and native preview.
