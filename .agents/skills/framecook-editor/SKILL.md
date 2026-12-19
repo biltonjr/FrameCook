@@ -7,9 +7,9 @@ description: Select, shape and review FrameCook clips from authorized footage or
 
 ## Destination
 
-For campaign clipping, check the user's publication destinations **before any campaign or media work**, including concept drafts. Clipeamos identifies the campaign service. A source URL, allowed platforms in a brief, saved settings and previous batches cannot supply the user's choice.
+For campaign clipping, check the user's publication destinations **before any campaign or media work**, including concept drafts. Ask only where the clips will be published. The campaign can come from any service or directly from the user. Never infer publication destinations from the campaign source, a video URL, allowed platforms in a brief, saved settings or previous batches.
 
-If missing, ask in the user's language and **stop until they reply**. For example, “¿Para qué plataforma o plataformas quieres los clips de esta campaña? Puedes elegir YouTube Shorts, TikTok, Instagram Reels, Facebook Reels o varias.” If they say only “Reels”, ask “¿Instagram, Facebook o ambas?” Keep any other explicit choices. Silence never selects a default.
+If missing, ask in the user's language and **stop until they reply**. For example, “¿Dónde quieres publicar los clips de esta campaña? Puedes elegir YouTube Shorts, TikTok, Instagram Reels, Facebook Reels o varias.” If they say only “Reels”, ask “¿Instagram, Facebook o ambas?” Keep any other explicit choices. Silence never selects a default.
 
 Use an explicit answer already given for this assignment, including a handoff that records it. Carry it through revisions and specialist passes. For a new assignment check again. This pause applies to producing campaign clips, leaving campaign inquiries, standalone technical help and development unaffected.
 

@@ -10,7 +10,7 @@
 
 ## Before clipping a campaign
 
-Every agent, including specialists and agents resuming work, must check the [destination](.agents/skills/framecook-editor/SKILL.md#destination) first. For a campaign clipping request, including Clipeamos, the user must specify one or more publication platforms for this assignment. If missing or ambiguous, ask and stop before campaign lookup, footage inspection or editing. Wait for the answer. Then read only the selected platform skills and pass the confirmed destinations along with the assignment.
+Every agent, including specialists and agents resuming work, must check the [destination](.agents/skills/framecook-editor/SKILL.md#destination) first. For any campaign, the user must specify one or more publication destinations for this assignment. This check never requires naming a clipping service. If missing or ambiguous, ask and stop before campaign lookup, footage inspection or editing. Wait for the answer. Then read only the selected platform skills and pass the confirmed destinations along with the assignment.
 
 ## Starting and handing off
 
