@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Store } from '../src/server/store.ts'
 import { produce, scout } from '../src/server/production.ts'
-import { moments, scoutReport } from '../src/moments.ts'
+import { activityMap, moments, scoutReport } from '../src/moments.ts'
 import { scanMediaSignals } from '../src/server/media.ts'
 import { registerOverlay } from '../src/server/overlay.ts'
 import type { Project } from '../src/model.ts'
@@ -134,6 +134,21 @@ test('scout locates the earliest strongest sample in each channel without invent
   assert.deepEqual(quiet.media, { cuts: 2, visualPeak: 0, audioPeak: 0 })
 })
 
+test('activity map spreads leads across the source and keeps tied peaks in order', () => {
+  const visual = [
+    { start: 4e6, end: 4.5e6, score: 12 },
+    { start: 5e6, end: 5.5e6, score: 31 },
+    { start: 6e6, end: 6.5e6, score: 31 },
+    { start: 11e6, end: 11.5e6, score: 9 },
+  ]
+  const audio = [{ start: 10e6, end: 11e6, peak: 81 }]
+  const map = activityMap({ cuts: [4e6, 5e6, 10e6], visual, audio }, { start: 4e6, end: 13e6 }, 3)
+  assert.deepEqual(map, [
+    { cutUs: 4e6, visual: visual[1] },
+    { cutUs: 10e6, visual: visual[3], audio: audio[0] },
+  ])
+})
+
 test('scanMediaSignals extracts scene cuts, motion and audio energy from synthetic media', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'fc-signals-'))
   try {
@@ -190,6 +205,14 @@ test('scanMediaSignals extracts scene cuts, motion and audio energy from synthet
       [[1e6, 3e6]],
     )
     assert.equal(section.moments[0].media?.visualWindow?.start, 2e6)
+    const spoken = await scout(
+      { ...p, duration: 4e6, cues: [{ start: 0, end: 4e6, text: 'Wait.' }] },
+      { version: 1, multimodal: true, limit: 1 },
+      file,
+    )
+    assert.deepEqual(spoken.moments, [])
+    assert.equal(spoken.activity?.[0].visual?.start, 2e6)
+    assert.equal(spoken.activity?.[0].cutUs, 2e6)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

@@ -4,7 +4,7 @@ import { link, rm } from 'node:fs/promises'
 import { z } from 'zod'
 import { direct } from '../direction.ts'
 import { verifiedInsert } from './cutaways.ts'
-import { scoutReport } from '../moments.ts'
+import { activityMap, scoutReport } from '../moments.ts'
 import { scanMediaSignals } from './media.ts'
 import { clipCues, overlapUs, validSourceRange } from '../segments.ts'
 import type { Project, Edit } from '../model.ts'
@@ -85,6 +85,10 @@ export async function scout(p: Project, raw: unknown, sourcePath?: string) {
     multimodal: !!media,
     range,
     coverage: media?.coverage,
+    activity:
+      media && !data.focus && !data.exclude
+        ? activityMap(media, range ?? { start: 0, end: p.duration }, data.limit)
+        : undefined,
     moments: report.moments,
     rejectedDuplicates: report.rejectedDuplicates,
   }

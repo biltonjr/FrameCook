@@ -21,6 +21,31 @@ export interface MediaSignals {
   audio: { start: number; end: number; peak: number }[]
 }
 
+// Keep a bounded, chronological set of leads even if no candidate meets the brief.
+// Assign each sample once by onset, so peaks in a busy chapter cannot fill the list.
+export function activityMap(media: MediaSignals, range: SignalWindow, limit: number) {
+  const width = Math.ceil((range.end - range.start) / (limit * SECOND)) * SECOND
+  type Lead = {
+    cutUs?: number
+    visual?: MediaSignals['visual'][number]
+    audio?: MediaSignals['audio'][number]
+  }
+  const bins: Lead[] = []
+  function bin(at: number) {
+    return (bins[Math.floor((at - range.start) / width)] ??= {})
+  }
+  for (const t of media.cuts) bin(t).cutUs ??= t
+  for (const sample of media.visual) {
+    const lead = bin(sample.start)
+    if (!lead.visual || sample.score > lead.visual.score) lead.visual = sample
+  }
+  for (const sample of media.audio) {
+    const lead = bin(sample.start)
+    if (!lead.audio || sample.peak > lead.audio.peak) lead.audio = sample
+  }
+  return bins.filter(Boolean)
+}
+
 type SignalWindow = { start: number; end: number }
 type MediaSummary = {
   cuts: number

@@ -12,6 +12,7 @@ import { registerOverlay } from './server/overlay.ts'
 import { platforms, type Platform } from './layout.ts'
 import { basePost, tailorClipPosts } from './post.ts'
 import { review, story } from './review.ts'
+import { SECOND } from './time.ts'
 import { spot } from './spotting.ts'
 import { audio, stitch } from './blocks.ts'
 import { openAsBlob } from 'node:fs'
@@ -273,10 +274,14 @@ async function main() {
       op === 'preview-frames' ? await eventFrames(url, p.clips[index], report) : undefined
     return { url: new URL(url, base).href, review: report, ...samples }
   }
-  if (op === 'scene')
-    return sampleScene(p, Number(arg), Number(extra), {
+  if (op === 'scene') {
+    const scene = await sampleScene(p, Number(arg), Number(extra), {
       count: process.argv[6] === undefined ? undefined : Number(process.argv[6]),
     })
+    const video = new URL(path + '/video', base)
+    video.hash = `t=${scene.start / SECOND},${scene.end / SECOND}`
+    return { ...scene, url: video.href }
+  }
   if (op === 'frames')
     return sampleClipFrames(p, Number(arg), { count: extra ? Number(extra) : undefined })
   if (op === 'tighten')
