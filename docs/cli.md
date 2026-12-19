@@ -76,6 +76,8 @@ Use `frames` to inspect raw source evidence for a saved clip. Use `preview-frame
 
 ## Import, edit and generate
 
+For captioned sources, CLI `produce` and `direct` require [recorded reviews and synthesis](reading.md). They set `requireReading: true` on the request, including when `allowUncaptioned` is set. An incomplete review returns `INCOMPLETE_READING`. A missing or outdated overview returns `SYNTHESIS_REQUIRED`. Check `reading ID` to resume. Manual Studio selections, existing edits and render commands remain independent. A standalone API client must explicitly request the same check.
+
 | Command                                  | Effect                                                                                                                                                               |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `cutaway FILE`                           | Import authorized B-roll (image or video up to 100 MiB). Store a silent copy locally and return its asset hash and duration in microseconds.                         |

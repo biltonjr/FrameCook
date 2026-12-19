@@ -248,18 +248,15 @@ async function main() {
   if (op === 'render')
     return request(path + '/render', 'POST', { version: Number(arg), index: Number(extra) })
   if (op === 'brief') return request(path + '/brief?index=' + Number(arg))
-  if (op === 'direct' || op === 'hook-lab')
+  if (op === 'direct' || op === 'produce' || op === 'hook-lab' || op === 'edit') {
+    const plan = JSON.parse(arg === '-' ? await text(stdin) : await readFile(arg, 'utf8'))
+    if (op === 'edit') return request(path, 'PATCH', plan)
     return request(
-      path + (op === 'direct' ? '/direct' : '/hook-lab'),
+      path + '/' + op,
       'POST',
-      JSON.parse(arg === '-' ? await text(stdin) : await readFile(arg, 'utf8')),
+      op === 'hook-lab' ? plan : { ...plan, requireReading: true },
     )
-  if (op === 'edit' || op === 'produce')
-    return request(
-      op === 'produce' ? path + '/produce' : path,
-      op === 'produce' ? 'POST' : 'PATCH',
-      JSON.parse(arg === '-' ? await text(stdin) : await readFile(arg, 'utf8')),
-    )
+  }
   const p: Project = await request(path)
   if (op === 'align') return alignClip(p, Number(arg))
   if (

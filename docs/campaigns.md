@@ -75,12 +75,13 @@ In Studio's **Batch → Compare A/B** tab, compare two rendered revisions at a s
 
 ## Finding moments and producing a draft
 
-In **Batch → Find moments**, enter an optional phrase and click **Search**. Select a passage to play the source and read the lines on either side. Check the ranges to include, adjust the names and opening text and choose **Create project**. Automatic framing, zoom and immediate MP4 exports are optional. The source project remains intact. The agent can use the same workflow from the CLI.
+In **Batch → Find moments**, enter an optional phrase and click **Search**. Select a passage to play the source and read the lines on either side. Check the ranges to include, adjust the names and opening text and choose **Create project**. Automatic framing, zoom and immediate MP4 exports are optional. The source project remains intact. For agent-created selections, follow the CLI workflow below.
 
-1. Choose a search mode. Use `npm run --silent fc -- scout ID 10 "pricing"` to find a topic, optionally adding `--multimodal` for scene, motion and audio evidence. Use `npm run --silent fc -- scout ID --multimodal` without a topic for action, even with no transcript.
+1. Check `npm run --silent fc -- reading ID`. For captioned sources complete the [whole-transcript review and synthesis](reading.md), inspect picture and sound, then apply the relevant audience guides. Reconsider each block for the confirmed destination. Shortlist from this evidence even when a scene never appears in search results.
+2. Choose a search mode. Use `npm run --silent fc -- scout ID 10 "pricing"` to find a topic, optionally adding `--multimodal` for scene, motion and audio evidence. Use `npm run --silent fc -- scout ID --multimodal` without a topic for action, even with no transcript.
    For each proposal, optional `media.visualWindow` and `media.audioWindow` locate the earliest strongest overlapping sample in each channel. Their `start` and `end` are source microseconds. The full sample can cross a proposed boundary. Visual changes use half-second bins, audio uses one-second bins normalized within each scan block (up to 120 s). These are approximate search locations. A missing window means no retained sample. Check the lead-in, action and result in playback.
-2. Inspect any window with `npm run --silent fc -- context ID 200 100` (start at cue 200 and return up to 100 cues). Indices stay absolute. Omitting both numbers returns the entire transcript.
-3. Save a private plan and run `npm run --silent fc -- produce ID .framecook/plan.json`. The service creates a separate project from the specified source revision, reusing the immutable source via a local hard link. It copies the transcript and the saved campaign. A plan can supply a different campaign snapshot or set it to null.
+3. Inspect any window with `npm run --silent fc -- context ID 200 100` (start at cue 200 and return up to 100 cues). Indices stay absolute. Omitting both numbers returns the entire transcript.
+4. Save a private plan and run `npm run --silent fc -- produce ID .framecook/plan.json`. The service creates a separate project from the specified source revision, reusing the immutable source via a local hard link. It copies the transcript and the saved campaign. A plan can supply a different campaign snapshot or set it to null.
 
 ```json
 {

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { link, rm } from 'node:fs/promises'
 import { z } from 'zod'
 import { direct } from '../direction.ts'
+import { reading } from './reading.ts'
 import { verifiedInsert } from './cutaways.ts'
 import { activityMap, scoutReport } from '../moments.ts'
 import { scanMediaSignals } from './media.ts'
@@ -30,6 +31,7 @@ const options = z
 const plan = z
   .object({
     version,
+    requireReading: z.literal(true).optional(),
     name: z.string().trim().min(1).max(120),
     campaign: profile.nullable().optional(),
     autoFrame: z.boolean().default(false),
@@ -56,7 +58,7 @@ const plan = z
 // The import surface deliberately excludes rendering, campaign overrides and automatic edits.
 export async function directDraft(store: Store, home: string, source: string, raw: unknown) {
   const data = plan
-    .pick({ name: true, version: true, clips: true, allowUncaptioned: true })
+    .pick({ requireReading: true, name: true, version: true, clips: true, allowUncaptioned: true })
     .extend({ source: z.string() })
     .strict()
     .parse(raw)
@@ -114,6 +116,13 @@ export async function produce(store: Store, home: string, source: string, raw: u
   const data = plan.parse(raw)
   const p = store.read(source)
   if (data.version !== p.version) throw Error('CONFLICT')
+  function checkReading() {
+    if (!data.requireReading || !p.cues.length) return
+    const { stage } = reading(store, p).status
+    if (stage === 'reading') throw Error('INCOMPLETE_READING')
+    if (stage !== 'synthesized') throw Error('SYNTHESIS_REQUIRED')
+  }
+  checkReading()
   validateRanges(p, data.clips, data.allowUncaptioned)
   const campaign = data.campaign === undefined ? p.campaign : data.campaign
   const id = randomUUID(),
@@ -160,6 +169,8 @@ export async function produce(store: Store, home: string, source: string, raw: u
   await link(original, target)
   try {
     if (store.read(source).version !== p.version) throw Error('CONFLICT')
+    // A note may have changed while we inspected media.
+    checkReading()
     const project: Project = {
       ...p,
       id,
