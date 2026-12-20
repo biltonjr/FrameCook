@@ -21,6 +21,51 @@ export function blocks(duration: number) {
   return list
 }
 
+type Range = { start: number; end: number }
+async function extract(input: string, output: string, range?: Range) {
+  await run('ffmpeg', [
+    '-nostdin',
+    '-v',
+    'error',
+    '-n',
+    ...(range ? ['-ss', String(range.start / SECOND)] : []),
+    '-protocol_whitelist',
+    'file',
+    '-format_whitelist',
+    'mov,matroska,webm',
+    '-i',
+    input,
+    ...(range ? ['-t', String((range.end - range.start) / SECOND)] : []),
+    '-map',
+    '0:a:0',
+    '-map_metadata',
+    '-1',
+    '-ac',
+    '1',
+    '-ar',
+    '16000',
+    '-c:a',
+    'libmp3lame',
+    '-b:a',
+    '64k',
+    output,
+  ])
+}
+
+export async function listen(input: string, range?: Range) {
+  const parent = resolve(process.env.FRAMECOOK_HOME || '.framecook', 'cache', 'listening')
+  await mkdir(parent, { recursive: true, mode: 0o700 })
+  const dir = await mkdtemp(join(parent, 'take-'))
+  const file = join(dir, 'speech.mp3')
+  try {
+    await extract(input, file, range)
+    return { file, timebase: range ? 'source microseconds' : 'clip microseconds', ...range }
+  } catch (error) {
+    await rm(dir, { force: true, recursive: true })
+    throw error
+  }
+}
+
 export async function audio(p: Source, home = process.env.FRAMECOOK_HOME || '.framecook') {
   const root = resolve(home)
   const parent = join(root, 'audio')
@@ -29,35 +74,7 @@ export async function audio(p: Source, home = process.env.FRAMECOOK_HOME || '.fr
   const plan = blocks(p.duration)
   try {
     for (const b of plan) {
-      await run('ffmpeg', [
-        '-nostdin',
-        '-v',
-        'error',
-        '-n',
-        '-ss',
-        String(b.start / SECOND),
-        '-protocol_whitelist',
-        'file',
-        '-format_whitelist',
-        'mov,matroska,webm',
-        '-i',
-        join(root, p.id + '.video'),
-        '-t',
-        String((b.end - b.start) / SECOND),
-        '-map',
-        '0:a:0',
-        '-map_metadata',
-        '-1',
-        '-ac',
-        '1',
-        '-ar',
-        '16000',
-        '-c:a',
-        'libmp3lame',
-        '-b:a',
-        '64k',
-        join(dir, b.name + '.mp3'),
-      ])
+      await extract(join(root, p.id + '.video'), join(dir, b.name + '.mp3'), b)
     }
     await writeFile(
       join(dir, 'manifest.json'),

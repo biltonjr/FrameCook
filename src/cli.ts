@@ -1,5 +1,6 @@
 import { soundbank } from './server/soundbank.ts'
-import { eventFrames } from './server/event-frames.ts'
+import { validSourceRange } from './segments.ts'
+import { eventFrames, previewPath } from './server/event-frames.ts'
 import { renderCustomMotion } from './server/graphics.ts'
 import { z } from 'zod'
 import { edit, patch, validate } from './server/store.ts'
@@ -15,10 +16,10 @@ import { review, story } from './review.ts'
 import { SECOND } from './time.ts'
 import { applyLook, applyTemplate, starters } from './looks.ts'
 import { spot } from './spotting.ts'
-import { audio, stitch } from './blocks.ts'
+import { audio, listen, stitch } from './blocks.ts'
 import { openAsBlob } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { basename } from 'node:path'
+import { basename, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { stdin } from 'node:process'
 import { text } from 'node:stream/consumers'
@@ -154,6 +155,9 @@ async function main() {
         'get ID [VERSION]',
         'captions ID FILE [OFFSET_SECONDS]',
         'context ID [FIRST_CUE [COUNT]]',
+        'listen ID --range=START_US:END_US',
+        'listen ID INDEX [PLAN]',
+        'listen JOB_ID',
         'reading ID [next|BLOCK|notes [FROM]]',
         'scout ID [LIMIT [FOCUS]] [--multimodal] [--range=START_US:END_US]',
         'brief ID INDEX',
@@ -195,10 +199,19 @@ async function main() {
       ],
     }
   if (!/^[\da-f-]{36}$/.test(id)) throw Error('INVALID_ID')
-  if (op === 'audit' || op === 'safe-sheet') {
+  if (op === 'audit' || op === 'safe-sheet' || (op === 'listen' && !arg)) {
     const job = (await request('jobs')).find((j: Job) => j.id === id)
     if (!job) throw Error('NOT_FOUND')
     if (op === 'audit') return audit(job)
+    if (op === 'listen') {
+      if (job.status !== 'done') throw Error('JOB_NOT_READY')
+      return {
+        job: id,
+        version: job.version,
+        index: job.index,
+        ...(await listen(previewPath('/api/jobs/' + id + '/clip.mp4'))),
+      }
+    }
     const plat = (arg || 'tiktok') as Platform
     if (!platforms.includes(plat)) throw Error('INVALID_PLATFORM')
     return safeReviewSheet(job, plat)
@@ -258,11 +271,30 @@ async function main() {
     )
   }
   const p: Project = await request(path)
+  if (op === 'listen' && arg.startsWith('--range=')) {
+    const match = /^--range=(\d+):(\d+)$/.exec(arg)
+    const start = Number(match?.[1]),
+      end = Number(match?.[2])
+    if (
+      extra !== undefined ||
+      !validSourceRange(start, end, p.duration) ||
+      end - start > 120 * SECOND
+    )
+      throw Error('INVALID_RANGE')
+    return {
+      version: p.version,
+      ...(await listen(resolve(process.env.FRAMECOOK_HOME || '.framecook', id + '.video'), {
+        start,
+        end,
+      })),
+    }
+  }
   if (op === 'align') return alignClip(p, Number(arg))
   if (
     op === 'style' ||
     op === 'spot' ||
     op === 'story' ||
+    op === 'listen' ||
     op === 'preview' ||
     op === 'preview-frames' ||
     op === 'review'
@@ -311,6 +343,7 @@ async function main() {
       clip: p.clips[index],
       cues: p.cues,
     })
+    if (op === 'listen') return { version: p.version, index, ...(await listen(previewPath(url))) }
     const samples =
       op === 'preview-frames' ? await eventFrames(url, p.clips[index], report) : undefined
     return { url: new URL(url, base).href, review: report, ...samples }

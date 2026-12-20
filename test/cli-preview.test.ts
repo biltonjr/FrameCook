@@ -44,6 +44,10 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
       'lavfi',
       '-i',
       'color=red:s=320x180:r=30:d=3,drawbox=c=blue:t=fill:enable=gte(t\\,1.5)',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=700:duration=3',
       '-c:v',
       'libx264',
       '-f',
@@ -60,6 +64,19 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
       cues: [],
       clips: [{ title: 'Demo', hook: '', start: 0, end: 3e6, style: 'off', position: 16, x: 50 }],
     })
+    const take = await fc('listen', id, '--range=500000:2000000')
+    assert.equal(take.start, 500000)
+    const duration = await run('ffprobe', [
+      '-v',
+      'error',
+      '-show_entries',
+      'format=duration',
+      '-of',
+      'csv=p=0',
+      take.file,
+    ])
+    assert.ok(Math.abs(Number(duration.stdout) - 1.5) < 0.1)
+    await assert.rejects(fc('listen', id, '--range=0:4000000'), /INVALID_RANGE/)
     const scan = await fc('scout', p.id, '--range=500000:2500000', '4', '--multimodal')
     assert.deepEqual(scan.range, { start: 500000, end: 2500000 })
     assert.equal(scan.coverage.videoUs, 2000000)
@@ -126,6 +143,10 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
     clip.hook = ''
     await writeFile(file, JSON.stringify(draft))
     const preview = await fc('preview-frames', p.id, '0', file)
+    const heard = await fc('listen', p.id, '0', file)
+    assert.equal(heard.timebase, 'clip microseconds')
+    assert.equal(heard.review, undefined)
+    assert.match(heard.file, /speech.mp3$/)
     assert.equal(preview.review.hook, '')
     assert.deepEqual(preview.review.plan.warnings, [])
     assert.equal(preview.omitted, 0)

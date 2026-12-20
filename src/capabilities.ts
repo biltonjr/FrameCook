@@ -98,6 +98,9 @@ export const capabilities = {
   },
   styles: starters.map((s) => s.name),
   inspection: [
+    'listen ID --range=START_US:END_US',
+    'listen ID INDEX [PLAN]',
+    'listen JOB_ID',
     'reading ID [next|BLOCK|notes [FROM]]',
     'scout ID [LIMIT [FOCUS]] [--multimodal] [--range=START_US:END_US]',
     'style ID INDEX NAME [PLAN] [--full]',

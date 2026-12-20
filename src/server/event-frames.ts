@@ -27,8 +27,7 @@ function targets({ duration, plan, captionCheck }: Review) {
     add(s.outStart, 'cut')
     add(s.outStart + pad, 'after cut')
   }
-  for (const w of captionCheck?.warnings ?? [])
-    add(Math.floor((w.start + w.end) / 2), w.code)
+  for (const w of captionCheck?.warnings ?? []) add(Math.floor((w.start + w.end) / 2), w.code)
   for (const w of plan.warnings) add(w.outputUs, w.code)
   for (const b of plan.beats) if (b.outputUs !== undefined && !b.disabled) add(b.outputUs, b.role)
   for (const e of plan.events) if (e.kind !== 'sound') add(e.outputUs, e.kind)
@@ -69,14 +68,19 @@ export function coverageFrames(pts: number[], events: Iterable<number>) {
 }
 
 // Read the same cached composite as Studio. Only two server URL shapes are valid.
-export async function eventFrames(url: string, clip: Edit, report: Review) {
+export function previewPath(url: string) {
   const home = resolve(process.env.FRAMECOOK_HOME || '.framecook')
   const key = /^\/api\/previews\/([a-f0-9]{64})$/.exec(url)?.[1]
   const job = /^\/api\/jobs\/([a-f0-9-]{36})\/clip\.mp4$/.exec(url)?.[1]
   if (!job && !key) throw Error('INVALID_PREVIEW')
-  const file = key
+  return key
     ? join(home, 'cache', 'previews', key + '.mp4')
     : join(home, 'exports', job!, 'clip.mp4')
+}
+
+export async function eventFrames(url: string, clip: Edit, report: Review) {
+  const home = resolve(process.env.FRAMECOOK_HOME || '.framecook')
+  const file = previewPath(url)
   const input = [
     '-v',
     'error',
