@@ -44,3 +44,7 @@ ZIP downloads use [yazl](https://github.com/thejoshwolfe/yazl) by Josh Wolfe (MI
 ## Optional motion package
 
 The [motion package](motion/README.md) has its own [manifest](motion/package.json) and [lockfile](motion/package-lock.json). Its Remotion dependencies use the Remotion License. Review their terms for the intended use before enabling or distributing this optional component. The main installation can render basic titles without it.
+
+## Optional subtitle retrieval
+
+FrameCook can call an independently installed [yt-dlp](https://github.com/yt-dlp/yt-dlp) executable. Its upstream Python package uses [the Unlicense](https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE). Binary distributions and optional dependencies may carry additional terms. FrameCook does not bundle it.

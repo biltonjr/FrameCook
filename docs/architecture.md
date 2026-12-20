@@ -48,6 +48,7 @@ Some tools analyze the outer span. In particular, `analyze` and `align` are limi
 | --- | --- |
 | `projects.sqlite` and sidecars, `<id>.video` | History, render references, decisions, observations and source bytes. Preserve the library together. |
 | `overlays/`, `cutaways/`, `music/` | Private assets used by current and historical edits. |
+| `captions/`, `cache/listening/` | Staged subtitle tracks and private listening copies. Remove unused copies when review is complete. |
 | `audio/` | Transcription manifests, blocks and user-provided timed text. |
 | `exports/<job>/`, `deliveries/` | Render files, review sheets and prepared private packages. |
 | `proxies/`, `cache/frames/`, `cache/segments/`, `graphics/` | Edit proxies up to 480 pixels high, source samples, reusable multi-segment fragments and animated title strips. These can contain private content. |
