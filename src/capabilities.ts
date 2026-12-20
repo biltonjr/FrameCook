@@ -38,7 +38,65 @@ import {
 import { hookSounds, hookSoundTimings, voicePresets, wordSoundModes } from './sound.ts'
 import { zoomModes, maxBeats } from './zoom.ts'
 
+// Optional dependencies are checked against the running Studio, never inferred from the brief.
+const opportunities = [
+  {
+    when: 'A reaction changes the meaning',
+    try: 'Hold the face or use zoomBeats',
+    skill: 'director',
+  },
+  {
+    when: 'A small detail is easy to miss',
+    try: 'Pointer or spotlight mask until recognition',
+    skill: 'director',
+  },
+  {
+    when: 'A moving prop leaves the crop',
+    try: 'track ID INDEX X Y W H. Verify before using framing or a native layer path',
+    skill: 'director',
+    requires: 'tracker',
+  },
+  {
+    when: 'Scale is hard to picture',
+    try: 'Counter with a verified value and unit',
+    skill: 'director',
+  },
+  {
+    when: 'A route or process needs animation',
+    try: 'motion-render for a transparent map or diagram at a fixed placement',
+    skill: 'motion',
+    requires: 'motion',
+  },
+  {
+    when: 'The speaker describes something unseen',
+    try: 'cutaway FILE for an authorized insert or card',
+    skill: 'director',
+  },
+  {
+    when: 'One word reverses the claim',
+    try: 'keywords and keywordColor on its spoken onset',
+    skill: 'captioner',
+  },
+  {
+    when: 'A revealing sound is buried',
+    try: 'spot ID INDEX, lower music or leave a pause',
+    skill: 'sound-designer',
+  },
+  {
+    when: 'An answer arrives before its question makes sense',
+    try: 'Restore the premise or reorder segments, then check story ID INDEX',
+    skill: 'storyteller',
+  },
+] as const
+
+export function creativeOptions(runtime: { tracker: boolean; motion: boolean } | null) {
+  return opportunities.map((item) =>
+    'requires' in item ? { ...item, ready: runtime?.[item.requires] ?? null } : item,
+  )
+}
+
 export const capabilities = {
+  creative: 'capabilities creative',
   timebase: 'microseconds',
   cuts: {
     maxSegments,

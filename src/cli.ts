@@ -6,7 +6,7 @@ import { eventFrames, previewPath } from './server/event-frames.ts'
 import { renderCustomMotion } from './server/graphics.ts'
 import { z } from 'zod'
 import { edit, patch, validate } from './server/store.ts'
-import { capabilities } from './capabilities.ts'
+import { capabilities, creativeOptions } from './capabilities.ts'
 import { audit } from './audit.ts'
 import { sampleClipFrames, sampleScene, safeReviewSheet } from './server/frames.ts'
 import type { Job } from './model.ts'
@@ -46,14 +46,16 @@ const draftSchema = z
 
 async function main() {
   if (op === 'capabilities') {
+    if ((id !== undefined && id !== 'creative') || arg !== undefined)
+      throw Error('INVALID_ARGUMENT')
+    let runtime = null
     try {
-      const status = await request('status')
-      return { ...capabilities, runtime: status.capabilities }
+      runtime = (await request('status')).capabilities
     } catch (e) {
-      if (e instanceof TypeError && (e.cause as NodeJS.ErrnoException)?.code === 'ECONNREFUSED')
-        return { ...capabilities, runtime: null }
-      throw e
+      if (!(e instanceof TypeError && (e.cause as NodeJS.ErrnoException)?.code === 'ECONNREFUSED'))
+        throw e
     }
+    return id === 'creative' ? { options: creativeOptions(runtime) } : { ...capabilities, runtime }
   }
   if (op === 'cutaway' && id) {
     const data = new FormData()
@@ -146,7 +148,7 @@ async function main() {
   if (!id)
     return {
       commands: [
-        'capabilities',
+        'capabilities [creative]',
         'cutaway FILE',
         'motion-asset [FILE [NAME]]',
         'motion-render ENTRY_JSX [--width=W] [--height=H] [--duration=S] [--name=NAME] [--props=JSON]',

@@ -34,6 +34,14 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
     }
     const caps = await fc('capabilities')
     assert.equal(typeof caps.runtime.motion, 'boolean')
+    const catalog = await fc('capabilities', 'creative')
+    assert.equal(catalog.cuts, undefined)
+    for (const dep of ['motion', 'tracker'])
+      assert.equal(
+        catalog.options.find((item: { requires?: string }) => item.requires === dep).ready,
+        caps.runtime[dep],
+      )
+    await assert.rejects(fc('capabilities', 'unknown'), /INVALID_ARGUMENT/)
     assert.ok(caps.cuts.joinSounds.includes('chime'))
     const id = randomUUID()
     const source = join(root, id + '.video')
