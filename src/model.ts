@@ -34,6 +34,7 @@ export interface Edit {
   captionTheme?: import('./callouts.ts').CaptionTheme
   captionScale?: number
   captionFont?: import('./callouts.ts').CaptionFont
+  highlightColor?: string
   keywordColor?: string
   progressBar?: boolean
   callouts?: import('./callouts.ts').Callout[]

@@ -1,3 +1,7 @@
+import { captionPatch, captionPresets } from '../src/caption-presets.ts'
+import { subtitles } from '../src/server/media.ts'
+import { applyLook, lookOf } from '../src/looks.ts'
+import { edit } from '../src/server/store.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createElement } from 'react'
@@ -107,4 +111,44 @@ test('preview shows simultaneous cards and timed karaoke on the output clock', (
     boxHtml,
     /theme-highlight.*Open Sans.*First.*active-pill.*background:#ff4d4d.*SECOND/,
   )
+})
+
+test('each spoken preset highlights only the active word and never reveals a third word', () => {
+  const cues = [
+    { start: 0, end: 2e6, text: 'Uno dos tres cuatro', wordStarts: [0, 500000, 1000000, 1500000] },
+  ]
+  for (const preset of captionPresets) {
+    const clip = edit.parse({
+      title: 'Test',
+      hook: 'Demo',
+      x: 50,
+      position: 20,
+      start: 0,
+      end: 2e6,
+      ...captionPatch(preset),
+    })
+    assert.equal(applyLook(clip, lookOf(clip)).highlightColor, preset.highlightColor)
+    const html = renderToStaticMarkup(createElement(CaptionPreview, { clip, cues, outAt: 1200000 }))
+    assert.match(html, /dos.*active-pill.*tres/)
+    assert.ok(html.includes('background:' + preset.highlightColor))
+    assert.doesNotMatch(html, /Uno|cuatro/)
+    const ass = subtitles(clip, cues)
+    const color = preset.highlightColor.slice(1).match(/../g)!.reverse().join('').toUpperCase()
+    assert.ok(
+      ass
+        .split('\n')
+        .find((l) => l.startsWith('Style: CaptionBox,'))!
+        .includes('&H00' + color),
+    )
+    const lines = ass
+      .split('\n')
+      .filter((l) => l.startsWith('Dialogue:') && l.includes('0:00:01.00,0:00:01.50'))
+    assert.equal(lines.length, 2)
+    assert.ok(
+      lines.every(
+        (l) =>
+          l.includes('dos') && l.includes('tres') && !l.includes('cuatro') && !l.includes('Uno'),
+      ),
+    )
+  }
 })

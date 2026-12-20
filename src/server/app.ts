@@ -1,3 +1,4 @@
+import { spokenCaptions } from '../caption-presets.ts'
 import { importInsert, insertFile } from './cutaways.ts'
 import { audioFile, importAudio, listAudio } from './audio.ts'
 import { importMotionAsset, listMotionAssets, motionPreviewFile } from './motion-assets.ts'
@@ -308,7 +309,7 @@ export function application(home: string, port: number) {
               start: 0,
               end: Math.min(duration, 30e6),
               x: 50,
-              style: 'gold',
+              ...spokenCaptions,
               position: 22,
               hook: '',
             },

@@ -162,6 +162,19 @@ For a focused desktop and mobile check after building, run `node --import tsx te
 
 In the edited view the transcript highlights the audible line. Clicking a borrowed phrase seeks its first retained occurrence in the montage. Keyword zooms follow the visible shot under that word. Source mode and the cue loop still address the original recording.
 
+### Spoken captions
+
+New imports and new karaoke proposals default to `style: "karaoke"`, `captionTheme: "highlight"`, `wordWindow: 2`. The first word stands alone until the second begins. Existing edits and explicit choices stay intact. The optional `highlightColor` sets the active background without recoloring graphics or progress bars. A specific keyword color still takes priority. Test the following starting points against the scene. Change them when footage, branding or audience needs warrant it.
+
+| Preset | Starting point | Trade-off to check |
+| --- | --- | --- |
+| Sun | Interview, general dialogue | Warm yellow can compete with a branded title |
+| Tide | Travel, nature, field demonstrations | Check turquoise over water |
+| Ink | History, reflective storytelling | Dark background, serif details need room |
+| Byte | Technology, code, technical explainers | Monospace takes space on long tokens |
+| Pulse | Sport, action, gaming | Every word pulses, compare against still text during fast play |
+| Pop | Comedy, reactions | Mark keywords selectively to preserve the punch line |
+
 ### Check caption load
 
 `review` returns `captionCheck` for visible captions and `produce` / `direct` return `captionChecks` per cut. Each warning includes the affected cue count and the highest value with its output interval in microseconds. `preview-frames` samples those intervals. The static White and Gold modes show a complete cue, even with a word window (`CAPTION_WINDOW_IGNORED`) or a highlight theme (`INACTIVE_HIGHLIGHT`). Karaoke can report `ESTIMATED_ONSETS` when individual words have no timing.

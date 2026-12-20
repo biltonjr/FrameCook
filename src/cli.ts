@@ -1,3 +1,4 @@
+import { captionPatch, captionPresets } from './caption-presets.ts'
 import { youtubeCaptions } from './youtube-captions.ts'
 import { soundbank } from './server/soundbank.ts'
 import { validSourceRange } from './segments.ts'
@@ -176,7 +177,7 @@ async function main() {
         'ocr ID INDEX [COUNT]',
         'speakers ID INDEX [--with-vision]',
         'align ID INDEX',
-        'style ID INDEX NAME [PLAN] [--full]',
+        'style ID INDEX NAME [PLAN] [--full|--captions]',
         'story ID INDEX [PLAN]',
         'spot ID INDEX [PLAN]',
         'review ID INDEX [PLAN]',
@@ -313,7 +314,7 @@ async function main() {
         ? parseArgs({
             args: process.argv.slice(5),
             allowPositionals: true,
-            options: { full: { type: 'boolean' } },
+            options: { full: { type: 'boolean' }, captions: { type: 'boolean' } },
           })
         : undefined
     if (style && style.positionals.length > 2) throw Error('INVALID_STYLE')
@@ -328,6 +329,14 @@ async function main() {
       p.clips[index] = draft.clip
       p.cues = draft.cues ?? p.cues
       validate(p)
+    }
+    if (style?.values.captions) {
+      const preset = captionPresets.find(
+        (s) => s.name.toLowerCase() === style.positionals[0]?.toLowerCase(),
+      )
+      if (!preset || style.values.full) throw Error('INVALID_STYLE')
+      const clip = { ...p.clips[index], ...captionPatch(preset) }
+      return { version: p.version, clip, cues: draft?.cues }
     }
     if (style) {
       const preset = starters.find(

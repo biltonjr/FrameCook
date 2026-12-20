@@ -285,6 +285,8 @@ test('produce creates an independent project on the same immutable source and qu
     assert.deepEqual(fresh.derivedFrom, { project: p.id, version: 1 })
     assert.deepEqual(result.flags, [[], ['TITLE']])
     assert.equal(fresh.clips[0].wordWindow, 2)
+    assert.equal(fresh.clips[0].captionTheme, 'highlight')
+    assert.equal(result.captionChecks[0]?.activeBackground, true)
     assert.deepEqual(fresh.clips[0].post, first.post)
     assert(fresh.clips[1].zoomBeats?.length)
     assert.deepEqual(

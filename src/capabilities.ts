@@ -1,3 +1,4 @@
+import { captionPresets, spokenCaptions } from './caption-presets.ts'
 import { audioAnchors, maxAudioClips, minAudioClipDuration } from './audio.ts'
 import {
   captionFonts,
@@ -66,6 +67,8 @@ export const capabilities = {
   captions: {
     youtube: 'youtube-captions VIDEO_ID LANGUAGE [--auto]',
     styles: visualFields.style.options,
+    spokenCaptions,
+    captionPresets,
     captionFonts,
     captionThemes,
     captionMotions,
@@ -104,7 +107,7 @@ export const capabilities = {
     'listen JOB_ID',
     'reading ID [next|BLOCK|notes [FROM]]',
     'scout ID [LIMIT [FOCUS]] [--multimodal] [--range=START_US:END_US]',
-    'style ID INDEX NAME [PLAN] [--full]',
+    'style ID INDEX NAME [PLAN] [--full|--captions]',
     'story ID INDEX [PLAN]',
     'spot ID INDEX [PLAN]',
     'scene ID START_US END_US [COUNT]',

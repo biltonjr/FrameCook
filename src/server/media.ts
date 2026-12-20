@@ -110,7 +110,9 @@ function bgr(hex: string) {
 export function subtitles(clip: Edit, cues: Cue[]) {
   const rgb = captionColor(clip)
   const accentBgr = bgr(rgb)
-  const boxInkBgr = bgr(readableOn(rgb))
+  const boxColor = clip.highlightColor ?? rgb
+  const boxBgr = bgr(boxColor)
+  const boxInkBgr = bgr(readableOn(boxColor))
   const kwRgb = clip.keywordColor
   const kwBgr = kwRgb ? bgr(kwRgb) : undefined
   const kwInkBgr = kwRgb ? bgr(readableOn(kwRgb)) : undefined
@@ -162,9 +164,9 @@ export function subtitles(clip: Edit, cues: Cue[]) {
             ',&H00' +
             boxInkBgr +
             ',&H00' +
-            accentBgr +
+            boxBgr +
             ',&H00' +
-            accentBgr +
+            boxBgr +
             ',-1,0,0,0,100,100,0,0,3,10,0,2,72,72,' +
             capMarginV +
             ',1',

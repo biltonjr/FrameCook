@@ -43,7 +43,7 @@ These commands leave project revisions unchanged. Media inspection can use CPU a
 | `brief ID INDEX`                          | Edit and nearby transcript context for direction. This reads the project snapshot. Look up external rules separately.                                                                                                                                                                                    |
 | `preview-frames ID INDEX [PLAN]`          | Same composite and report as preview, plus up to 64 JPEGs under `cache/frames` with output and source timestamps, reasons and a count of omitted targets.                                                                                                                                                |
 | `preview ID INDEX [PLAN]`                 | Compose the saved cut or a temporary draft. Returns a local MP4 URL and the review. Creates no revision or export job.                                                                                                                                                                                   |
-| `style ID INDEX NAME [PLAN] [--full]` | Generate a temporary single-clip draft using a built-in Studio style. |
+| `style ID INDEX NAME [PLAN] [--full]` or `style ID INDEX NAME [PLAN] --captions` | Generate a temporary single-clip draft using a built-in Studio style. |
 | `story ID INDEX [PLAN]` | [Compact story review](editorial-direction.md#review-the-story) with opening, ending, retained ranges, intent, evidence and warnings tied to specific beats. |
 | `spot ID INDEX [PLAN]` | Read-only [spotting sheet](editorial-direction.md#spot-picture-and-sound) for beats, joins, sound overlaps and music timing. |
 | `review ID INDEX [PLAN]`                  | Saved or temporary cut, editorial marks, timing, overlaps, campaign checks, post checks and platform drafts.                                                                                                                                                                                             |
@@ -63,6 +63,8 @@ npm run --silent fc -- get "$ID" | node -e 'const p=JSON.parse(require("fs").rea
 npm run --silent fc -- review "$ID" 0 .framecook/draft.json
 npm run --silent fc -- preview-frames "$ID" 0 .framecook/draft.json
 ```
+
+For spoken captions alone, run `npm run --silent fc -- style ID INDEX Tide [PLAN] --captions`. This explicitly enables captions in the returned draft, even if hidden, and keeps the rest of the cut intact. Save stdout to a different private file. Inspect `capabilities.captions` for names and fields. Omit `--full` in this mode.
 
 Run `npm run --silent fc -- style ID INDEX Podcast [PLAN]` to try one of the `styles` in `capabilities` on the saved clip or a private draft. Write stdout to a **different** private JSON file and pass that to `review`, `spot` or `preview-frames`. The default uses Studio's visual look. Add `--full` to try its treatment, which may change sound, voice, keyword and zoom settings. Disabled titles and captions remain disabled. Inspect brand placement and any conflicts with existing direction. The command does not access browser-local presets, save edits or render.
 

@@ -29,7 +29,7 @@ export function CaptionPreview({ clip, cues, outAt }: Props & { cues: Cue[] }) {
   if (!cue?.text.trim()) return null
   const theme = clip.captionTheme ?? 'classic'
   const font = captionFontSpec(clip.captionFont, theme)
-  const accent = captionColor(clip)
+  const accent = (theme === 'highlight' && clip.highlightColor) || captionColor(clip)
   const span = clip.style === 'karaoke' ? highlights(cue, clip.wordWindow).find(visible) : undefined
   const effect = span && wordEffect(clip, span)
   return (

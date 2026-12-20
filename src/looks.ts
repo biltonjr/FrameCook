@@ -13,6 +13,10 @@ export const visualFields = {
   captionTheme: z.enum(captionThemes).optional(),
   captionScale: z.number().int().min(captionScaleRange[0]).max(captionScaleRange[1]).optional(),
   captionFont: z.enum(captionFonts).optional(),
+  highlightColor: z
+    .string()
+    .regex(/^#[a-f0-9]{6}$/i)
+    .optional(),
   keywordColor: z
     .string()
     .regex(/^#[a-f0-9]{6}$/i)
@@ -216,6 +220,7 @@ export function applyLook(clip: Edit, look: Look): Edit {
     captionTheme,
     captionFont,
     captionScale,
+    highlightColor,
     keywordColor,
     progressBar,
   } = look
@@ -226,6 +231,7 @@ export function applyLook(clip: Edit, look: Look): Edit {
     captionTheme,
     captionFont,
     captionScale,
+    highlightColor,
     keywordColor,
     progressBar,
     graphics: graphics && {

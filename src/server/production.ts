@@ -1,3 +1,4 @@
+import { spokenCaptions } from '../caption-presets.ts'
 import { captionCheck } from '../caption-check.ts'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
@@ -44,12 +45,12 @@ const plan = z
         edit
           .extend({
             hook: edit.shape.hook.default(''),
-            style: edit.shape.style.default('karaoke'),
+            style: edit.shape.style.default(spokenCaptions.style),
             x: edit.shape.x.default(50),
-            wordWindow: edit.shape.wordWindow.default(2),
             position: edit.shape.position.default(20),
           })
-          .strict(),
+          .strict()
+          .transform((c) => (c.style === 'karaoke' ? { ...spokenCaptions, ...c } : c)),
       )
       .min(1)
       .max(20),

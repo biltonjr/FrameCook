@@ -109,6 +109,12 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
     const draft = { version: p.version, clip }
     await writeFile(file, JSON.stringify(draft))
     assert.ok(caps.styles.includes('Podcast'))
+    const tide = await fc('style', p.id, '0', 'tide', file, '--captions')
+    assert.equal(tide.clip.wordWindow, 2)
+    assert.equal(tide.clip.captionTheme, 'highlight')
+    assert.equal(tide.clip.highlightColor, '#73e4d3')
+    assert.deepEqual(tide.clip.segments, clip.segments)
+    await assert.rejects(fc('style', p.id, '0', 'tide', '--full', '--captions'), /INVALID_STYLE/)
     const look = await fc('style', p.id, '0', 'Podcast', file)
     assert.equal(look.version, p.version)
     assert.equal(look.clip.style, 'off')
@@ -225,6 +231,9 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
       service.prepare(id, { version: 2, index: 0, clip, cues: [] }, new AbortController().signal)
     assert.equal(await prepare(), new URL(preview.url).pathname)
     store.record({ ...job, status: 'done', renderVersion })
+    const savedAudio = await fc('listen', job.id)
+    assert.equal(savedAudio.version, job.version)
+    assert.equal(savedAudio.job, job.id)
     assert.equal(await prepare(), '/api/jobs/' + job.id + '/clip.mp4')
   } finally {
     server.close()
