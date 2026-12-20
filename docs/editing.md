@@ -131,7 +131,7 @@ For a saved clip with audio up to 120 seconds long, use `npm run --silent fc -- 
 
 ## Transcribe long recordings in blocks
 
-For short recordings import timed text directly. For Spanish word checks install the optional helper with `bash speech/install.sh` using uv, curl and FFmpeg. Then run `npm run --silent fc -- align ID 0` on a clip spanning up to 120 seconds. Vosk compares the transcript with local audio. A null `heard` leaves a word unconfirmed. Apply reviewed starts explicitly, preserve the original words and set `timingSource` to `aligned` or `manual` as appropriate. Alignment assumes a transcript exists.
+For short recordings import timed text directly. For Spanish word checks install the optional helper with `bash speech/install.sh` using uv, curl and FFmpeg. Then run `npm run --silent fc -- align ID 0` on a clip spanning up to 120 seconds. Vosk compares the transcript with local audio. A null `heard` leaves a word unconfirmed. The overall timing remains estimated unless every caption word has an anchor. Check `unmatchedAudio` for possible missing speech even when all written words matched. Noise and recognition errors can appear there too. Use original source times for this diagnostic. The aligner checks the outer recording span. Use `listen` for the actual mix, especially with replacement audio or reordered segments. Apply reviewed starts explicitly, preserve the original words and set `timingSource` to `aligned` or `manual` as appropriate. Alignment assumes a transcript exists.
 
 ```sh
 npm run --silent fc -- audio ID

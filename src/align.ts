@@ -61,9 +61,12 @@ export function align(cues: Cue[], heard: Heard[]) {
     start: starts[i],
     heard: anchors.get(i) ?? null,
   }))
+  const used = new Set(anchors.values())
   return {
     timebase: 'source microseconds',
-    timingSource: 'aligned' as const,
+    timingSource: n > 0 && anchors.size === n ? 'aligned' : 'estimated',
+    // Recognizer-only words can be omissions, noise or substitutions. Never insert them.
+    unmatchedAudio: heard.filter((w) => !used.has(w)),
     matched: anchors.size,
     words,
   }
@@ -84,5 +87,10 @@ export async function alignClip(p: Project, index: number) {
     { timeout: 180000, env: { ...process.env, OPENBLAS_NUM_THREADS: '1' } },
   )
   const cues = p.cues.filter((c) => c.start < clip.end && c.end > clip.start)
-  return { version: p.version, index, ...align(cues, JSON.parse(stdout)) }
+  const result = align(cues, JSON.parse(stdout))
+  const spans = clip.segments ?? [clip]
+  const unmatchedAudio = result.unmatchedAudio.filter((w) =>
+    spans.some((s) => w.start < s.end && w.end > s.start),
+  )
+  return { version: p.version, index, ...result, unmatchedAudio }
 }
