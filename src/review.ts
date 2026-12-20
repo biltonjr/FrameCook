@@ -1,3 +1,4 @@
+import { captionCheck } from './caption-check.ts'
 import { checkVocabulary } from './vocabulary.ts'
 import { editorialPlan } from './editorial.ts'
 import { checks, overlayStatus, postChecks, postManualChecks } from './campaign.ts'
@@ -155,6 +156,7 @@ export function review(p: Project, index: number) {
     opening: track.slice(0, 2),
     closing: track.slice(-2),
     after: p.cues.filter((c) => c.start >= lastSeg.end).slice(0, 2),
+    captionCheck: captionCheck(clip, track),
     estimatedWordTiming: clip.style === 'karaoke' && track.some((c) => !c.wordStarts),
     timingProvenance: provenance,
     gaps,

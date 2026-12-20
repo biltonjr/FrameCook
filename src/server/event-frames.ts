@@ -13,7 +13,7 @@ const run = promisify(execFile)
 type Review = ReturnType<typeof review>
 const frameLimit = 64
 
-function targets({ duration, plan }: Review) {
+function targets({ duration, plan, captionCheck }: Review) {
   const times = new Map<number, string[]>()
   function add(t: number, reason: string) {
     if (t < 0 || t >= duration) return
@@ -27,6 +27,8 @@ function targets({ duration, plan }: Review) {
     add(s.outStart, 'cut')
     add(s.outStart + pad, 'after cut')
   }
+  for (const w of captionCheck?.warnings ?? [])
+    add(Math.floor((w.start + w.end) / 2), w.code)
   for (const w of plan.warnings) add(w.outputUs, w.code)
   for (const b of plan.beats) if (b.outputUs !== undefined && !b.disabled) add(b.outputUs, b.role)
   for (const e of plan.events) if (e.kind !== 'sound') add(e.outputUs, e.kind)

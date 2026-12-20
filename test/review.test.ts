@@ -409,3 +409,47 @@ test('spot a tail inside a retimed quote even when the focus itself is clear', (
   assert.ok(unknown.beats[1].issue)
   assert.ok(unknown.beats.every((b) => b.soundIndices === undefined))
 })
+
+test('caption checks measure what the renderer shows on the output clock', () => {
+  const base = {
+    ...clip,
+    start: 0,
+    end: 4e6,
+    wordWindow: 2 as const,
+    captionTheme: 'highlight' as const,
+  }
+  const p = {
+    id: 'test',
+    name: 'Demo',
+    version: 1,
+    width: 320,
+    height: 180,
+    duration: 4e6,
+    cues: [
+      { start: 0, end: 2e6, text: 'One two three four five' },
+      { start: 2e6, end: 4e6, text: 'They never expected to find an answer' },
+    ],
+  }
+  const check = (c: import('../src/model.ts').Edit) => review({ ...p, clips: [c] }, 0).captionCheck
+  const staticReport = check({ ...base, style: 'white' })!
+  assert.equal(staticReport.maxVisibleWords, 7)
+  assert.equal(staticReport.activeBackground, false)
+  assert.deepEqual(
+    staticReport.warnings.map((w) => [w.code, w.start, w.count]),
+    [
+      ['CAPTION_WINDOW_IGNORED', 2e6, 2],
+      ['INACTIVE_HIGHLIGHT', 2e6, 2],
+      ['DENSE_CAPTION', 2e6, 2],
+    ],
+  )
+  const dynamic = check(base)!
+  assert.equal(dynamic.maxVisibleWords, 2)
+  assert.equal(dynamic.activeBackground, true)
+  assert.deepEqual(
+    dynamic.warnings.map((w) => w.code),
+    ['ESTIMATED_ONSETS'],
+  )
+  assert.equal(check({ ...base, style: 'off' }), null)
+  const sped = check({ ...base, segments: [{ start: 2e6, end: 4e6, speed: 2 }] })!
+  assert.equal(sped.warnings.find((w) => w.code === 'FAST_CAPTION')?.end, 1e6)
+})

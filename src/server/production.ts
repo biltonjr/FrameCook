@@ -1,3 +1,4 @@
+import { captionCheck } from '../caption-check.ts'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { link, rm } from 'node:fs/promises'
@@ -124,6 +125,7 @@ export async function produce(store: Store, home: string, source: string, raw: u
   }
   checkReading()
   validateRanges(p, data.clips, data.allowUncaptioned)
+  const captionChecks = data.clips.map((c) => captionCheck(c, clipCues(c, p.cues)))
   const campaign = data.campaign === undefined ? p.campaign : data.campaign
   const id = randomUUID(),
     original = join(home, p.id + '.video'),
@@ -191,7 +193,7 @@ export async function produce(store: Store, home: string, source: string, raw: u
       const flags = clips.map((_, i) => checks(project, i))
       const postFlags = clips.map((_, i) => postChecks(project, i))
       store.db.exec('COMMIT')
-      return { id, version: 1, jobs, flags, postFlags, uncertain }
+      return { id, version: 1, jobs, flags, postFlags, uncertain, captionChecks }
     } catch (error) {
       store.db.exec('ROLLBACK')
       throw error

@@ -161,3 +161,9 @@ Open **Batch → Compare A/B → Hook Lab**. Pick a base clip, choose **Replace 
 For a focused desktop and mobile check after building, run `node --import tsx test/studio-openings.mjs` with Chromium installed.
 
 In the edited view the transcript highlights the audible line. Clicking a borrowed phrase seeks its first retained occurrence in the montage. Keyword zooms follow the visible shot under that word. Source mode and the cue loop still address the original recording.
+
+### Check caption load
+
+`review` returns `captionCheck` for visible captions and `produce` / `direct` return `captionChecks` per cut. Each warning includes the affected cue count and the highest value with its output interval in microseconds. `preview-frames` samples those intervals. The static White and Gold modes show a complete cue, even with a word window (`CAPTION_WINDOW_IGNORED`) or a highlight theme (`INACTIVE_HIGHLIGHT`). Karaoke can report `ESTIMATED_ONSETS` when individual words have no timing.
+
+More than four simultaneous words (`DENSE_CAPTION`) and more than 20 characters per second including spaces (`FAST_CAPTION`, peak rounded up) are local review prompts. Check the rendered frame and listen at normal speed. A fast speaker can exceed this pace even with a two-word window. Preserve meaning, pauses and speaker changes. A clean report cannot establish transcription accuracy.
