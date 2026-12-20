@@ -28,6 +28,8 @@ Play the clean cut and the treatment at matched voice volume, then listen quietl
 
 ## Retention and over-editing audit
 
+Look for a missed opportunity as well as excess. If viewers might miss the cause, scale or emotional turn, consult the shared creative options (`npm run --silent fc -- capabilities creative`). Compare the strongest alternative at that exact moment. Keep the clean cut if the addition distracts or adds no useful information.
+
 - Compare the [story](../../../docs/editorial-direction.md#review-the-story) hypothesis to a cold playback. At the first readable frame and each turn, separate what is visible or audible from what you inferred. Name a plausible wrong interpretation and the exact cue that rules it out. If none does, restore context or narrow the claim.
 - For each `CAPTION_READ_AHEAD`, compare the flagged frame to the focus. Try a rolling window when it spoils a prediction. For `COVERED_VISUAL_BEAT` check the original alongside the insert. For `CHECK_QUOTE_AUDIO` listen through the whole line. Recheck after any change.
 - Test satisfaction by completing the opening promise in the viewer's own terms. Could they now recognize the situation, explain the mechanism, feel the release or use the result? If the last useful beat is a condition or reaction, compare cutting before and after it. Treat this as editorial judgment. Do not claim measured satisfaction.

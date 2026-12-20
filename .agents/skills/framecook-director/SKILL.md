@@ -17,6 +17,8 @@ Inspect `speakerShots` as a motion-based suggestion and verify multi-speaker tur
 
 ## Pacing and competing effects
 
+Reuse the editor's creative options or run `npm run --silent fc -- capabilities creative` when working independently. Try a treatment only for a specific viewer benefit. Check optional tool readiness before relying on it. Keep exported Remotion layers at fixed placement. Use native pointers or masks for tracked paths.
+
 For rhythm, action continuity, reactions or split edits, use [where to cut](references/cutting.md). Use the [scene guide](references/scene-effects.md) to choose the moment and the [sound designer](../framecook-sound-designer/SKILL.md) for music, silence, native accents or custom audio. Listen for recorded sounds that explain a reaction. When the viewer needs one to follow the action on mute, time a concise sound caption to its actual onset if the brief allows it.
 
 - At each change in meaning, trace the eye from the last important detail to its next location. If a gesture starts at the edge, preserve its destination before centering a face. Compare a wider hold with a cut on the same action. Hold on a useful expression, gesture or diagram. Choose a camera move, insert or callout only when it clarifies the next beat. In `split`, timed zooms move the upper pane. Use a different shot to feature gameplay detail below.

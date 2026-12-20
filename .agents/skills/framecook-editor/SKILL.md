@@ -36,6 +36,8 @@ Use existing `direction` fields for a directed draft. In `intent`, state the vie
 
 Use `npm run --silent fc -- story ID INDEX [PLAN]` for a compact handoff. Empty beats mean direction is absent. Never invent evidence to fill them. Read the [research and worked cases](../../../docs/editorial-evidence.md) only for a disputed choice or an unfamiliar pattern.
 
+Before editing a shortlist, skim `npm run --silent fc -- capabilities creative` once per session. Start with what a viewer might miss, feel or misunderstand. Consider the untouched beat alongside a promising treatment. Follow only the relevant guide if useful. Reuse this menu across the batch. No effect quota or checklist of rejected tools.
+
 ## Specialist passes
 
 Load only the pass needed for the decision. One agent can carry the same evidence forward. For an existing cut, start with the decision that needs work and recheck the affected beats.
