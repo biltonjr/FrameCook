@@ -29,7 +29,7 @@ Open [Studio on loopback](http://127.0.0.1:3210). For an existing installation, 
 ### First clip
 
 1. Import an authorized video. H.264/AAC in MP4 is a practical starting point. Studio copies the file and reserves 5 GiB of free space for imports. The first editable clip covers up to 30 seconds.
-2. Import UTF-8 SRT or WebVTT for dialogue. Import replaces the track in a new revision. For visual action try **Batch → Find moments** with the topic empty and video/audio analysis enabled. It can run without captions.
+2. Import UTF-8 SRT or WebVTT for dialogue. Optional [YouTube subtitle retrieval](docs/cli.md#youtube-subtitle-tracks) stages an authorized track for review. New projects use [two-word highlights](docs/editing.md#spoken-captions). Import replaces the track in a new revision. For visual action try **Batch → Find moments** with the topic empty and video/audio analysis enabled. It can run without captions.
 3. Review the surrounding footage, set in and out with **I** and **O**, or assemble ordered segments. Check framing in 9:16. For dialogue try Karaoke with a two-word window. Check the brief before adding graphics or music.
 4. Save and export. Inspect the MP4, captions and audio. The queue offers MP4, SRT and ASS. Browser wrapping and the final render can differ. A draft or delivery can still have warnings.
 
@@ -47,7 +47,7 @@ An example request for an agent with access to this workspace follows.
 
 > Find a self-contained moment and a second one with a different payoff. Check the current campaign brief and the original footage. Save a separate draft, tell me which version to review and flag anything you could not verify.
 
-The [editor guide](.agents/skills/framecook-editor/SKILL.md) coordinates seven specialist passes (`scout`, `storyteller`, `hook`, `director`, [sound designer](.agents/skills/framecook-sound-designer/SKILL.md), `motion` and `critic`). An active agent session supplies editorial judgment. No background language model runs in Studio. Share only material authorized for your chosen tool. Campaign lookup, full transcription and publishing are separate workflows.
+The [editor guide](.agents/skills/framecook-editor/SKILL.md) coordinates specialist passes (`scout`, `storyteller`, `hook`, `director`, [captioner](.agents/skills/framecook-captioner/SKILL.md), [sound designer](.agents/skills/framecook-sound-designer/SKILL.md), `motion` and `critic`). An active agent session supplies editorial judgment. No background language model runs in Studio. Share only material authorized for your chosen tool. Campaign lookup, full transcription and publishing are separate workflows.
 
 Choose the [destination guide](.agents/skills/framecook-editor/SKILL.md#destination) for YouTube Shorts, TikTok, Instagram Reels or Facebook Reels. After inspecting the footage, the [audience skill](.agents/skills/framecook-audience/SKILL.md) selects relevant niche guides for a second pass. Specify an audience to focus the search or let the agent infer audiences from the scenes. Use `npm run --silent fc -- story ID INDEX` for a [compact editorial review](docs/editorial-direction.md#review-the-story). The [research notes](docs/editorial-evidence.md) separate platform disclosures, studies, public examples and editing hypotheses.
 

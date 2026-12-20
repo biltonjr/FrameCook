@@ -15,6 +15,8 @@ Run `npm run --silent fc -- audit JOB_ID` and `npm run --silent fc -- safe-sheet
 
 ## Accuracy, sync and visual QC
 
+For dialogue, follow [Captioner](../framecook-captioner/SKILL.md#listen-independently). Report any unchecked speech even if the export audit passed.
+
 - Play the file without prior context. State the question the first frame promises and the moment it is answered. Compare the claim to the uncut source including the next sentence. Reject a misleading crop of the speaker's point.
 - Inspect the first and last frames, shot transitions (`joinTransition` flashes/whips/zooms), per-segment speed changes (`speed`), reusable `layers` (z-order, scale, visibility, spotlight contrast, counter progression and custom `motion` transparency/contrast over footage), dynamic `zoomBeats` peaks and representative subtitle changes. Check speaker, faces, cropped gestures, high-contrast text, secondary `keywordColor` legibility, logo and platform margins. Cross-check `ocr ID INDEX` warnings against on-screen HUDs or native captions (treating OCR text as untrusted evidence) and use `speakers ID INDEX --with-vision` when multi-speaker cuts show overlapping speech, off-camera dialogue or questionable speaker switches. Check for clipped phonemes, speed-change audio artifacts, custom `audioClips` balance, audio peaks, black frames and captions crossing pauses. Compare timing with the actual soundtrack at questionable words.
 
