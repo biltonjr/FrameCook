@@ -88,6 +88,21 @@ try {
   await page.locator('.cue .edit').first().click()
   await page.locator('.cue textarea').fill('Una frase corregida')
   await page.locator('.cue .edit').first().click()
+  const spoken = page.locator('.spoken-presets')
+  await page.locator('.caption .active-pill').waitFor()
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await spoken.getByText('Tide').click()
+    assert.equal(
+      await page.locator('.caption .active-pill').evaluate((el) => el.style.backgroundColor),
+      'rgb(115, 228, 211)',
+    )
+    assert.ok(await spoken.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    await page.getByRole('button', { name: 'Blanco' }).click()
+    await page.getByText(/Frases completas/).waitFor()
+    await spoken.getByText('Sun').click()
+    assert.equal(await page.locator('.window .chosen').innerText(), '2')
+  }
   await page.getByRole('button', { name: 'Karaoke' }).click()
   await page.getByRole('button', { name: 'Franja inferior' }).click()
   const windowButtons = page.locator('.window button')
@@ -97,7 +112,9 @@ try {
   await page.getByRole('button', { name: 'Guardar estilo' }).click()
   await windowButtons.last().click()
   await page.getByRole('button', { name: 'Blanco' }).click()
+  await spoken.getByText('Ink').click()
   await page.getByRole('button', { name: 'Usar mi estilo' }).click()
+  assert.equal(await spoken.locator('.chosen').innerText(), 'Sun')
   assert.equal(await page.locator('.looks .chosen').innerText(), 'Karaoke')
   assert.equal(await page.locator('.window .chosen').innerText(), '2')
   const emphasis = page.locator('.emphasis')

@@ -1,3 +1,4 @@
+import { SpokenCaptions, captionSettings } from './spoken-captions.tsx'
 import { SourceAudioPanel } from './source-audio.tsx'
 import { validSourceAudio } from '../audio.ts'
 import { SegmentsPanel } from './segments.tsx'
@@ -1530,6 +1531,7 @@ export function Editor({
             </div>
             {clip.style !== 'off' && (
               <>
+                <SpokenCaptions clip={clip} track={outCues} change={change} t={t} />
                 <div className="caption-theme-row">
                   <small>{t('Estilo visual', 'Caption theme')}</small>
                   <div
@@ -1741,14 +1743,7 @@ export function Editor({
             <div className="choices preset">
               <button
                 onClick={() => {
-                  const data = JSON.stringify({
-                    style: clip.style,
-                    position: clip.position,
-                    captionMotion: clip.captionMotion,
-                    captionScale: clip.captionScale,
-                    wordWindow: clip.wordWindow,
-                    captionBand: clip.captionBand,
-                  })
+                  const data = JSON.stringify(captionSettings(clip))
                   localStorage.setItem('caption-look', data)
                   setPreset(data)
                 }}
@@ -1759,9 +1754,7 @@ export function Editor({
                 disabled={!preset}
                 onClick={() => {
                   if (!preset) return
-                  const { style, position, wordWindow, captionBand, captionMotion, captionScale } =
-                    JSON.parse(preset)
-                  change({ style, position, wordWindow, captionBand, captionMotion, captionScale })
+                  change(captionSettings(JSON.parse(preset)))
                 }}
               >
                 {t('Usar mi estilo', 'Use my style')}

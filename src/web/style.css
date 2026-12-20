@@ -1327,6 +1327,15 @@ progress {
   gap: 6px;
   margin-top: 8px;
 }
+.choices.spoken-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.spoken-presets span {
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 4px;
+}
 .theme-choices {
   flex-wrap: wrap;
 }

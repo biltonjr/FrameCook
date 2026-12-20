@@ -164,6 +164,8 @@ In the edited view the transcript highlights the audible line. Clicking a borrow
 
 ### Spoken captions
 
+In **Captions → Two words · Active background**, pick a preset to switch to karaoke. The controls report estimated timing, fast passages and full-phrase counts. **Save style** includes the font, theme and highlight colors.
+
 New imports and new karaoke proposals default to `style: "karaoke"`, `captionTheme: "highlight"`, `wordWindow: 2`. The first word stands alone until the second begins. Existing edits and explicit choices stay intact. The optional `highlightColor` sets the active background without recoloring graphics or progress bars. A specific keyword color still takes priority. Test the following starting points against the scene. Change them when footage, branding or audience needs warrant it.
 
 | Preset | Starting point | Trade-off to check |
