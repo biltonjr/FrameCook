@@ -183,3 +183,9 @@ An example outcome follows. Replace the fields with observed evidence. Use the a
 ```
 
 See [the CLI implementation](../src/cli.ts), [outcome schema](../src/outcomes.ts) and [HTTP routes](../src/server/app.ts) for exact behavior.
+
+## YouTube subtitle tracks
+
+With permission to retrieve the track, use `youtube-captions VIDEO_ID es` for a creator track or explicitly request `youtube-captions VIDEO_ID es --auto` for an automatic one. Use the 11-character ID and exact language code (e.g. `es-419`). This optional network command runs [yt-dlp](https://github.com/yt-dlp/yt-dlp#subtitle-options) as a separate executable. It requests subtitles only, without user configuration, cookies or generated translations. Install it on PATH or in a dedicated environment with `uv venv .framecook-tools/youtube` and `uv pip install --python .framecook-tools/youtube/bin/python yt-dlp`. No downloader is bundled.
+
+The command prefers VTT, accepts SRT and stages one file privately under `FRAMECOOK_HOME/captions`. Compare the returned source microsecond bounds and `wordTimed` count. Verify language, edit and sync near the start, middle and end using `listen`. Only then use `captions ID FILE` to replace a project's track. Replacing a track can invalidate prior reading notes. A public video may lack an accessible track. If retrieval fails, use an authorized local file or transcribe the audio. The official [YouTube API](https://developers.google.com/youtube/v3/docs/captions/download) supports SRT and VTT with caption editing permission.

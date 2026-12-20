@@ -1,3 +1,4 @@
+import { youtubeCaptions } from './youtube-captions.ts'
 import { soundbank } from './server/soundbank.ts'
 import { validSourceRange } from './segments.ts'
 import { eventFrames, previewPath } from './server/event-frames.ts'
@@ -136,6 +137,11 @@ async function main() {
     data.append('video', await openAsBlob(id), basename(id))
     return request('projects', 'POST', data)
   }
+  if (op === 'youtube-captions' && id) {
+    if (!arg || (extra !== undefined && extra !== '--auto') || process.argv.length > 6)
+      throw Error('INVALID_TRACK')
+    return youtubeCaptions(id, arg, extra === '--auto')
+  }
   if (!id)
     return {
       commands: [
@@ -153,6 +159,7 @@ async function main() {
         'audio ID',
         'stitch ID DIRECTORY',
         'get ID [VERSION]',
+        'youtube-captions VIDEO_ID LANGUAGE [--auto]',
         'captions ID FILE [OFFSET_SECONDS]',
         'context ID [FIRST_CUE [COUNT]]',
         'listen ID --range=START_US:END_US',

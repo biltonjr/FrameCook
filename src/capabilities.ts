@@ -64,6 +64,7 @@ export const capabilities = {
     placement: 'opening',
   },
   captions: {
+    youtube: 'youtube-captions VIDEO_ID LANGUAGE [--auto]',
     styles: visualFields.style.options,
     captionFonts,
     captionThemes,
