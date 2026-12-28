@@ -83,3 +83,59 @@ test('speed retimes linked words, resumes after a natural voice and counts outpu
   for (const shot of [{ speed: 0 }, { speed: 2.1 }, { endX: 110 }, { y: -1 }])
     assert.throws(() => montageSchema.parse({ ...recipe, picture: [{ ...take, ...shot }] }))
 })
+
+test('forked shot clocks distinguish source anchors from reordered output', async () => {
+  const { variantClock, retimeClip } = await import('../src/montage-variant.ts')
+  const before = montagePlan(recipe)
+  const after = montagePlan({ ...recipe, picture: [{ ...take, speed: 0.5 }, other] })
+  const source = variantClock(before, after, 'shots')
+  assert.equal(source(1e6), 2e6)
+  assert.equal(variantClock(before, after, 'scale')(1e6), 1500000)
+  const original = {
+    start: 0,
+    end: 2e6,
+    title: 'Test',
+    position: 22,
+    style: 'off' as const,
+    x: 50,
+    hook: '',
+    segments: [
+      { start: 1e6, end: 2e6, speed: 2 },
+      { start: 0, end: 1e6 },
+    ],
+    layers: [
+      {
+        id: 'label',
+        kind: 'explanation' as const,
+        title: 'Hi',
+        x: 50,
+        y: 50,
+        start: 500000,
+        end: 1500000,
+        path: [
+          { at: 500000, x: 0, y: 1 },
+          { at: 1e6, x: 100, y: 1 },
+        ],
+      },
+      {
+        id: 'spot',
+        kind: 'mask' as const,
+        anchor: 'source' as const,
+        x: 20,
+        y: 10,
+        start: 1e6,
+        end: 2e6,
+      },
+    ],
+  }
+  const c = retimeClip(original, source)
+  assert.deepEqual(
+    c.layers?.map((l) => [l.start, l.end]),
+    [
+      [500000, 2500000],
+      [2e6, 3e6],
+    ],
+  )
+  assert.equal(c.layers?.[0].path?.[1].at, 1500000)
+  assert.equal(original.layers[0].path?.[1].at, 1e6)
+})

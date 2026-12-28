@@ -33,7 +33,10 @@ export const montageSchema = z.strictObject({
     .array(range.extend({ at: us }).strict())
     .max(maxTakes)
     .default([]),
-  from: reference.strict().optional(),
+  from: reference
+    .extend({ retime: z.enum(['scale', 'shots']).optional() })
+    .strict()
+    .optional(),
 })
 export type Montage = z.infer<typeof montageSchema>
 export type Take = Montage['picture'][number]

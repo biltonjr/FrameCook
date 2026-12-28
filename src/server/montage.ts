@@ -9,7 +9,8 @@ import type { Project } from '../model.ts'
 import { montageCues, montagePlan, montageSchema } from '../montage.ts'
 import { SECOND } from '../time.ts'
 import { probe, restrict } from './media.ts'
-import type { Store } from './store.ts'
+import { validate, type Store } from './store.ts'
+import { retimeClip, variantClock } from '../montage-variant.ts'
 
 const run = promisify(execFile)
 const ffmpeg = (args: string[], cwd: string) =>
@@ -36,8 +37,20 @@ export async function compose(root: string, store: Store, data: unknown) {
   }
   const file = (id: string) => join(root, id + '.video')
   const parent = recipe.from && read(recipe.from.project, recipe.from.version)
-  if (parent && (!parent.montage || montagePlan(parent.montage).duration !== plan.duration))
+  const previous = parent?.montage && montagePlan(parent.montage)
+  const mode = recipe.from?.retime
+  if (parent && (!previous || (!mode && previous.duration !== plan.duration)))
     throw Error('VARIANT_DURATION')
+  let clips = parent?.clips
+  if (parent && previous && mode) {
+    const clock = variantClock(previous, plan, mode)
+    clips = parent.clips.map((c) => retimeClip(c, clock))
+    try {
+      validate({ ...parent, clips, duration: plan.duration, cues: [] })
+    } catch (error) {
+      throw Error('VARIANT_TIMING', { cause: error })
+    }
+  }
   for (const t of [...recipe.picture, ...recipe.voice]) {
     if (t.end > read(t.project, t.version).duration) throw Error('INVALID_RANGE')
   }
@@ -53,8 +66,7 @@ export async function compose(root: string, store: Store, data: unknown) {
       span.source = undefined
     }
   }
-  const sameSound =
-    parent?.montage && JSON.stringify(montagePlan(parent.montage).audio) === soundKey
+  const sameSound = previous && JSON.stringify(previous.audio) === soundKey
   const cues = sameSound ? parent!.cues : montageCues(plan.audio, (id, v) => read(id, v).cues)
   const id = randomUUID()
   const cache = join(root, 'cache', 'montage')
@@ -215,7 +227,7 @@ export async function compose(root: string, store: Store, data: unknown) {
       montage: recipe,
       cues,
       ...(parent ? { campaign: parent.campaign } : {}),
-      clips: parent?.clips ?? [
+      clips: clips ?? [
         {
           title: recipe.name,
           start: 0,

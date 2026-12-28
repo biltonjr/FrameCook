@@ -58,7 +58,7 @@ Keep a private record of selected and rejected excerpts. For each change, mark i
 
 ## Combine authorized sources
 
-After coverage and selection, use [compose](../../../docs/cli.md#multi-source-montages) for a picture sequence with linked or detached dialogue. Keep the recipe private. Use the saved montage as the parent for an equal-length version. Check dialogue and caption boundaries after replacing picture or sound. Apply the campaign settings to a fresh montage and verify them again on any variant.
+After coverage and selection, use [compose](../../../docs/cli.md#multi-source-montages) for a picture sequence with linked or detached dialogue. Keep the recipe private. Fork from the saved montage. For a different length choose `from.retime` explicitly and inspect the mapped layers and audio. Check dialogue and caption boundaries after replacing picture or sound. Apply the campaign settings to a fresh montage and verify them again on any variant.
 
 ## Before saving a complex edit
 

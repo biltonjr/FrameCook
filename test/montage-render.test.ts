@@ -105,6 +105,35 @@ test('materialize a montage, cache pictures independently and fork saved edits',
   assert.deepEqual(b.cache, { hits: 1, total: 2 })
   assert.deepEqual(b.project.clips, edited.clips)
   assert.equal(store.read(a.id, 1).clips[0].hook, '')
+  const shorter = await compose(root, store, {
+    ...data,
+    picture: [red],
+    voice: [],
+    from: { ...from, retime: 'scale' },
+  })
+  assert.equal(shorter.project.clips[0].layers?.[0].end, 300000)
+  assert.equal(shorter.project.clips[0].end, 600000)
+  assert.equal(shorter.project.duration, 600000)
+  assert.equal(shorter.cache.hits, 1)
+  assert.equal(store.read(a.id, edited.version).clips[0].layers?.[0].end, 600000)
+  await assert.rejects(
+    compose(root, store, {
+      ...data,
+      picture: [red],
+      voice: [],
+      from: { ...from, retime: 'shots' },
+    }),
+    /VARIANT_SHOTS/,
+  )
+  await assert.rejects(
+    compose(root, store, {
+      ...data,
+      picture: [{ ...red, end: 150000 }, blue],
+      voice: [],
+      from: { ...from, retime: 'shots' },
+    }),
+    /VARIANT_TIMING/,
+  )
   const c = await compose(root, store, {
     ...data,
     voice: [],

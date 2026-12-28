@@ -39,6 +39,7 @@ export function review(p: Project, index: number) {
   const track = clipCues(clip, p.cues)
   const overlay = overlayStatus(clip)
   const flags: string[] = []
+  if (p.montage?.from?.retime) flags.push('CHECK_RETIMED_VARIANT')
   if (overlay.status === 'stale') flags.push('OVERLAY_UNVERIFIED')
   if (!track.length) flags.push('NO_TRANSCRIPT')
   if (usesSplitPhoto(clip) && !clip.panelImage) flags.push('MISSING_PANEL_IMAGE')

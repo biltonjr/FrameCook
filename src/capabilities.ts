@@ -109,6 +109,7 @@ export const capabilities = {
   montage: {
     command: 'compose FILE_OR_STDIN',
     tracks: ['picture', 'voice'],
+    variant: { from: ['project', 'version'], retime: ['scale', 'shots'] },
     picture: { speed: [minSpeed, maxSpeed], focus: ['x', 'y', 'endX', 'endY'] },
     maxTakes,
     minTakeUs,

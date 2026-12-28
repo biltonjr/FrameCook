@@ -217,6 +217,10 @@ Each range reads original project media with captions from the pinned revision. 
 
 The response contains a normal editable `project`, its saved `project.montage` recipe and `cache.hits` / `cache.total` for picture encoding. Studio stores a separate 1080×1920 base video per result. Reuse the recipe with a new name and `"from": {"project": "PARENT_ID", "version": 2}` to fork all saved clips, layers and campaign settings at equal duration. Unchanged dialogue keeps manual captions. Changed dialogue regenerates captions from the source revisions. Review timing after every substitution. Omit `from` for a fresh timeline of any supported length.
 
+For a different duration, set `from.retime` explicitly. Use `"shots"` to match active shots by position and stretch each interval independently (same count), or `"scale"` to scale all times by the duration ratio. This maps trims, reordered segments, layer bounds and paths, shot and effect anchors, source audio and bed automation. Audio file offsets, sound lengths, insert lengths, hook and effect durations stay in real time. HyperFrames assets keep their playback rate. Re-render a scene if the animation itself must stretch.
+
+`CHECK_RETIMED_VARIANT` prompts a review of mapped boundaries, quote references, motion and sound. Recheck words whenever the audible take changes. `VARIANT_TIMING` means the adjusted edits would violate a timing constraint such as a minimum layer duration. No invalid variant is saved. Without an explicit mode, unequal lengths still return `VARIANT_DURATION`.
+
 ## Render cache
 
 Run `fc cache` to inspect the count and bytes of reusable segments, montage shots and title strips. Run `fc cache --limit-mb=1024` to evict the least recently used entries down to 1 GiB once. Zero clears those generated files. Studio rejects manual eviction while a preview, montage or export is using the cache.
