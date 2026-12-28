@@ -122,6 +122,11 @@ test('importMotionAsset preserves alpha channel, builds webm preview and composi
       width: 60,
       height: 34,
       order: 68,
+      path: [
+        { at: 500000, x: 18, y: 50 },
+        { at: 1200000, x: 50, y: 50 },
+        { at: 1900000, x: 82, y: 50 },
+      ],
     })
 
     const clip: Edit = {
@@ -151,6 +156,13 @@ test('importMotionAsset preserves alpha channel, builds webm preview and composi
     const info = await probe(mp4)
     assert.equal(info.width, 1080)
     assert.equal(info.height, 1920)
+
+    // The same point leaves the moving red half as the layer crosses the frame.
+    const [earlyR, earlyG] = samplePixel(mp4, 0.6, 120, 960)
+    const [lateR, lateG] = samplePixel(mp4, 1.8, 120, 960)
+    assert.ok(earlyR > earlyG + 80 && lateG > lateR + 60)
+    const [movingR, movingG] = samplePixel(mp4, 1.8, 650, 960)
+    assert.ok(movingR > movingG + 80)
 
     // At t=1.2s inside the motion box (centered at 540, 960; width ~648 -> left half ~380, right half ~700):
     // Left half of motion asset is opaque RED

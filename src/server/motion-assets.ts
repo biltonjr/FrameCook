@@ -224,6 +224,23 @@ export async function verifiedMotionAsset(home: string, layer: PlacedLayer) {
   return { data, meta }
 }
 
+// Project the same piecewise linear path used by layerPositionAt onto the FFmpeg clock.
+// Summing clamped ramps avoids deeply nested if() expressions for long tracks.
+function coordinate(layer: PlacedLayer, axis: 'x' | 'y', size: number, fixed: number) {
+  const path = layer.outPath
+  if (!path?.length) return String(fixed)
+  const span = axis === 'x' ? 1080 : 1920
+  const terms = path
+    .slice(1)
+    .map((p, i) => {
+      const prev = path[i]
+      const delta = p[axis] - prev[axis]
+      return delta === 0 ? '' : `+(${delta})*clip((t*1000000-${prev.at})/${p.at - prev.at},0,1)`
+    })
+    .join('')
+  return `'round(clip((${path[0][axis]}${terms})*${span}/100-${size / 2},0,${span - size}))'`
+}
+
 export function motionLayerFilter(items: { layer: PlacedLayer; file: string; tag: string }[]) {
   return items
     .map(({ layer, file, tag }) => {
@@ -242,7 +259,7 @@ export function motionLayerFilter(items: { layer: PlacedLayer; file: string; tag
         `scale=${box.width}:${box.height}:force_original_aspect_ratio=decrease,` +
         `pad=${box.width}:${box.height}:(ow-iw)/2:(oh-ih)/2:color=0x00000000,` +
         `format=rgba${alpha},setsar=1[mfx_${tag}];` +
-        `[mbase_${tag}][mfx_${tag}]overlay=x=${box.left}:y=${box.top}:eof_action=pass:repeatlast=0:` +
+        `[mbase_${tag}][mfx_${tag}]overlay=x=${coordinate(layer, 'x', box.width, box.left)}:y=${coordinate(layer, 'y', box.height, box.top)}:eof_action=pass:repeatlast=0:` +
         `enable='gte(t,${from})*lt(t,${until})'`
       )
     })

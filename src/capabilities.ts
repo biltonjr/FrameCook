@@ -63,7 +63,7 @@ const opportunities = [
   },
   {
     when: 'A route or process needs animation',
-    try: 'motion-render for a transparent map or diagram at a fixed placement',
+    try: 'motion-render for a transparent map or diagram with optional tracking keyframes',
     skill: 'motion',
     requires: 'motion',
   },
