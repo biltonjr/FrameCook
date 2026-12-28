@@ -1,0 +1,83 @@
+.montage {
+  border-block: 1px solid var(--line);
+  padding: 14px 0;
+}
+.montage summary {
+  cursor: pointer;
+  color: var(--mint);
+  font-weight: 750;
+}
+.montage form,
+.montage .take,
+.montage .tracks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.montage form {
+  margin-top: 16px;
+}
+.montage .take {
+  background: #111318;
+  padding: 10px;
+  border-radius: 10px;
+}
+.montage .take[data-disabled='true'] {
+  background: transparent;
+  border: 1px dashed var(--line);
+}
+.montage .row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.montage .row label,
+.montage select {
+  min-width: 0;
+  flex: 1;
+}
+.montage .take button {
+  padding: 6px;
+}
+.montage input[type='checkbox'] {
+  width: auto;
+  margin: 0 5px 0 0;
+  accent-color: var(--mint);
+}
+.montage input[type='number'] {
+  padding: 8px 5px;
+  font: 12px var(--mono);
+}
+.montage small {
+  color: var(--dim);
+}
+.montage .tracks {
+  gap: 3px;
+}
+.montage .tracks div {
+  height: 20px;
+  display: flex;
+  background: #101216;
+  border-radius: 5px;
+  position: relative;
+  overflow: hidden;
+}
+.montage .tracks span {
+  background: var(--mint);
+  color: #111318;
+  border-right: 1px solid #111318;
+  overflow: hidden;
+  text-align: center;
+  font: 12px/20px var(--mono);
+}
+.montage .tracks div:last-child span {
+  background: var(--gold);
+  position: absolute;
+}
+.montage [role='alert'] {
+  color: var(--gold);
+}
+.montage .assemble {
+  background: var(--mint);
+  color: #121418;
+  font-weight: bold;
+}

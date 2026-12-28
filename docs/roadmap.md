@@ -17,7 +17,7 @@ This is the current capability map and a proposed development order. Check the i
 | 7. Comparison and review | Hook Lab, event-based draft previews, layer warnings, synchronized A/B playback on common footage, loudness matching, job audits, safe-area sheets, batch decisions and review time                                                                                                                                                                                                                                                                                                    | A clean audit cannot establish compliance, retention or a winning variant.                         |
 | 8. Delivery and learning | Private ZIP, evidence manifest, platform copy, manual outcomes per revision, cross-project insights (`fc insights` + Studio global memory) separating campaign decisions from retention with sparse-sample flags and hypothesis-only notes                                                                                                                                                                                                                                             | Publication and analytics collection remain manual. Insights are open hypotheses, not rigid rules. |
 
-Local operation also includes `capabilities`, `status`, editing proxies, per-segment cache reuse, render metrics and recovery of interrupted or failed work.
+Local operation also includes `capabilities`, `status`, editing proxies, [multi-source montages](editing.md#picture-and-voice-from-multiple-videos), per-segment cache reuse, render metrics and recovery of interrupted or failed work.
 
 ## Suggested next work
 

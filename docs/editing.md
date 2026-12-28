@@ -182,3 +182,11 @@ New imports and new karaoke proposals default to `style: "karaoke"`, `captionThe
 `review` returns `captionCheck` for visible captions and `produce` / `direct` return `captionChecks` per cut. Each warning includes the affected cue count and the highest value with its output interval in microseconds. `preview-frames` samples those intervals. The static White and Gold modes show a complete cue, even with a word window (`CAPTION_WINDOW_IGNORED`) or a highlight theme (`INACTIVE_HIGHLIGHT`). Karaoke can report `ESTIMATED_ONSETS` when individual words have no timing.
 
 More than four simultaneous words (`DENSE_CAPTION`) and more than 20 characters per second including spaces (`FAST_CAPTION`, peak rounded up) are local review prompts. Check the rendered frame and listen at normal speed. A fast speaker can exceed this pace even with a two-word window. Preserve meaning, pauses and speaker changes. A clean report cannot establish transcription accuracy.
+
+## Picture and voice from multiple videos
+
+Import the videos into the library. Save any pending work, then open **Projects → Multi-source montage**. The first shot starts with the current clip's raw source bounds. Each row references original media and a caption revision. Use the source selector, in/out seconds and horizontal focus to prepare a shot. Add shots in order, move them with the arrows or switch off **Active** to keep unused takes. Muting a shot silences its linked sound.
+
+The upper bar shows active shots and the lower bar shows dialogue. Use **+ Voice** to place a line from any video at an absolute time in seconds. The line replaces dialogue across picture cuts and carries its captions. After a reorder check those fixed positions. **Create new montage** opens an independent project for playback, captions, graphics and export.
+
+Reopen the panel on a saved montage to change the recipe. **Create variant** copies the saved clips and layers when total duration matches. Changing the sound rebuilds captions. To change length, create a new montage and apply timed edits on its new clock. The previous project remains available. See the [recipe format and limits](cli.md#multi-source-montages).

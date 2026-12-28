@@ -24,6 +24,7 @@ import '@fontsource-variable/manrope'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import './style.css'
 import './timeline.css'
+import { MontageEditor } from './montage.tsx'
 
 async function api(path: string, method = 'GET', body?: unknown) {
   const form = body instanceof FormData
@@ -480,6 +481,22 @@ function App() {
                     <Plus />
                     {t('Importar video', 'Import video')}
                   </button>
+                  {p && (
+                    <MontageEditor
+                      key={p.id + ':' + p.version}
+                      {...{ p, idx, projects, t, busy, dirty }}
+                      submit={async (data) => {
+                        lock(true)
+                        try {
+                          const { project } = await api('montages', 'POST', data)
+                          show(project)
+                          list(await api('projects'))
+                        } finally {
+                          lock(false)
+                        }
+                      }}
+                    />
+                  )}
                   {projects.map((item) => (
                     <button
                       key={item.id}

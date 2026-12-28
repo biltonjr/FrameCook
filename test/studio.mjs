@@ -733,6 +733,39 @@ try {
     true,
   )
   await overlayPage.close()
+  const montage = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  montage.on('pageerror', (e) => errors.push(e.message))
+  await montage.addInitScript((id) => {
+    localStorage.setItem('last', id)
+    localStorage.setItem('lang', 'en')
+  }, originalID)
+  await montage.goto('http://127.0.0.1:3299')
+  await montage.locator('.monitor').waitFor()
+  const form = montage.locator('.montage')
+  for (const variant of [false, true]) {
+    await montage.locator('button.project').click()
+    await form.locator('summary').click()
+    if (!variant) {
+      await form.getByLabel('In (s)').fill('0')
+      await form.getByLabel('Out (s)').fill('0.8')
+      await form.getByText('+ Shot').click()
+      await form.getByText('+ Voice').click()
+      await form.getByLabel('Mute').first().check()
+      await form.getByLabel('Move up').last().click()
+    } else {
+      await form.getByLabel('Focus X %').first().fill('25')
+      await form.getByText('Create variant').waitFor()
+    }
+    assert.ok(await form.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    const response = montage.waitForResponse((res) => res.url().endsWith('/api/montages'))
+    await form.locator('.assemble').click()
+    const result = await (await response).json()
+    assert.equal(result.project?.duration, 1800000, JSON.stringify(result.error))
+    assert.equal(result.cache.hits, variant ? 1 : 0)
+    await form.waitFor({ state: 'detached' })
+    await montage.setViewportSize({ width: 390, height: 820 })
+  }
+  await montage.close()
   assert.deepEqual(errors, [])
   console.log(
     'Passed import, correction, playback, music, background export, campaign review, download and mobile layout.',
