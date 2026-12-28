@@ -12,11 +12,10 @@ For a campaign clipping request, first follow the [destination check](../.agents
 ```sh
 git status --short --branch
 git log -1 --oneline
-npm run --silent fc -- status
-npm run --silent fc -- jobs
+npm run --silent fc -- status --compact
 ```
 
-3. Check `activeJobs`, project versions, pending decisions and warnings. The status list of pending decisions is capped at 50. Use `pendingTotal` and `batch ID` for detail. The package version does not identify the running Git commit. If unreachable, check for an existing service, port and library before following [local startup](../README.md#run-locally).
+3. Check `activeJobs`. Use full `status` for revisions, pending decisions and warnings, or `jobs` for render history. The status list of pending decisions is capped at 50. Use `pendingTotal` and `batch ID` for detail. The package version does not identify the running Git commit. If unreachable, check for an existing service, port and library before following [local startup](../README.md#run-locally).
 4. Choose the next task from the user's request. Avoid repeating completed work described in historical reports. Preserve unrelated edits, the current queue and older drafts.
 
 For editorial tooling work, check the [Blocks 4–7 handoff](editorial-roadmap.md#progress-and-next-action) for the latest verified behavior and remaining pilots.

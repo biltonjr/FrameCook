@@ -52,7 +52,7 @@ async function main() {
       throw Error('INVALID_ARGUMENT')
     let runtime = null
     try {
-      runtime = (await request('status')).capabilities
+      runtime = (await request('status?compact=1')).capabilities
     } catch (e) {
       if (!(e instanceof TypeError && (e.cause as NodeJS.ErrnoException)?.code === 'ECONNREFUSED'))
         throw e
@@ -184,7 +184,12 @@ async function main() {
     if (!/^--limit-mb=\d+$/.test(id) || arg !== undefined) throw Error('INVALID_LIMIT')
     return request('cache/trim', 'POST', { limitMB: Number(id.slice(11)) })
   }
-  if (op === 'profiles' || op === 'status') return request(op)
+  if (op === 'status') {
+    if (arg !== undefined || (id !== undefined && id !== '--compact'))
+      throw Error('INVALID_ARGUMENT')
+    return request(id ? 'status?compact=1' : 'status')
+  }
+  if (op === 'profiles') return request(op)
   if (op === 'projects' || op === 'jobs') return request(op)
   if (op === 'resume') return request('jobs/resume', 'POST', id ? { project: id } : {})
   if (op === 'overlay' && id) return registerOverlay(id)
@@ -260,7 +265,7 @@ async function main() {
         'batch ID',
         'batch ID VERSION INDEX,INDEX',
         'profiles',
-        'status',
+        'status [--compact]',
         'jobs',
       ],
     }

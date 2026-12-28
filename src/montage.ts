@@ -7,6 +7,9 @@ const us = z.number().int().nonnegative()
 const reference = z.object({ project: z.uuid(), version: z.number().int().positive() })
 const range = reference.extend({ start: us, end: us, disabled: z.boolean().optional() })
 export const maxTakes = 32
+export const minTakeUs = 100_000
+export const minMontageUs = 500_000
+export const maxMontageUs = 180 * SECOND
 export const montageSchema = z.strictObject({
   name: z.string().trim().min(1).max(120),
   picture: z
@@ -46,9 +49,9 @@ export function montagePlan(recipe: Montage) {
   })
   const voice = recipe.voice.filter((t) => !t.disabled).sort((a, b) => a.at - b.at)
   if (
-    duration < 500000 ||
-    duration > 180 * SECOND ||
-    [...recipe.picture, ...recipe.voice].some((t) => t.end - t.start < 100000)
+    duration < minMontageUs ||
+    duration > maxMontageUs ||
+    [...recipe.picture, ...recipe.voice].some((t) => t.end - t.start < minTakeUs)
   )
     throw Error('INVALID_RANGE')
   let cursor = 0

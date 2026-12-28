@@ -266,9 +266,16 @@ export class Store {
       .prepare('INSERT OR REPLACE INTO reading(project,block,stamp,body) VALUES(?,?,?,?)')
       .run(project, block, stamp, body)
   }
-  jobs(): Job[] {
+  projectCount() {
+    return Number(this.db.prepare('SELECT count(DISTINCT id) AS n FROM revisions').get()!.n)
+  }
+  jobs(activeOnly = false): Job[] {
     return this.db
-      .prepare('SELECT body FROM jobs ORDER BY rowid DESC')
+      .prepare(
+        activeOnly
+          ? "SELECT body FROM jobs WHERE json_extract(body, '$.status') IN ('running','waiting') ORDER BY rowid DESC"
+          : 'SELECT body FROM jobs ORDER BY rowid DESC',
+      )
       .all()
       .map((row) => JSON.parse(String(row.body)))
   }

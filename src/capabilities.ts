@@ -23,6 +23,7 @@ import {
 } from './layers.ts'
 import { layouts, platforms } from './layout.ts'
 import { panelHeight, panelWidth } from './panels.ts'
+import { maxTakes, minTakeUs, minMontageUs, maxMontageUs } from './montage.ts'
 import { motionAssetLimit } from './motion-assets.ts'
 import { starters, visualFields } from './looks.ts'
 import { outcomeNiches, outcomePlatforms, outcomeTestedVariables } from './outcomes.ts'
@@ -40,6 +41,11 @@ import { zoomModes, maxBeats } from './zoom.ts'
 
 // Optional dependencies are checked against the running Studio, never inferred from the brief.
 const opportunities = [
+  {
+    when: 'Dialogue must continue across shots or videos',
+    try: 'compose FILE_OR_STDIN with independent picture and voice tracks',
+    skill: 'editor',
+  },
   {
     when: 'A reaction changes the meaning',
     try: 'Hold the face or use zoomBeats',
@@ -98,6 +104,16 @@ export function creativeOptions(runtime: { tracker: boolean; motion: boolean } |
 export const capabilities = {
   creative: 'capabilities creative',
   timebase: 'microseconds',
+  status: 'status [--compact]',
+  montage: {
+    command: 'compose FILE_OR_STDIN',
+    tracks: ['picture', 'voice'],
+    maxTakes,
+    minTakeUs,
+    minMontageUs,
+    maxMontageUs,
+    cache: 'cache [--limit-mb=N]',
+  },
   cuts: {
     maxSegments,
     minSegment,

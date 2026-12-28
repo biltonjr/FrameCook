@@ -208,7 +208,9 @@ export function application(home: string, port: number) {
     },
   )
   app.get('/api/motion', (_, res) => res.json({ ready: motionReady(), library: libraryId(root) }))
-  app.get('/api/status', (_, res) => res.json(serviceStatus(store, root, startedAt)))
+  app.get('/api/status', (req, res) =>
+    res.json(serviceStatus(store, root, startedAt, req.query.compact === '1')),
+  )
   app.get('/api/music', async (_, res) => res.json(await listMusic(root)))
   app.get('/api/music/:id', (req, res) =>
     res.type('audio/wav').sendFile(trackFile(root, req.params.id), { dotfiles: 'allow' }),

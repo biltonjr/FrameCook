@@ -12,8 +12,21 @@ const pkg = JSON.parse(
 ) as { version: string }
 
 // Read-only operational snapshot for agent handoffs. Never includes transcript text.
-export function serviceStatus(store: Store, root: string, startedAt: number) {
-  const allJobs = store.jobs()
+export function serviceStatus(store: Store, root: string, startedAt: number, compact = false) {
+  const health = {
+    ok: true,
+    appVersion: pkg.version,
+    uptimeSeconds: Math.max(0, Math.floor((Date.now() - startedAt) / 1000)),
+    timebase: 'microseconds',
+    capabilities: {
+      motion: motionReady(),
+      vision: visionReady(),
+      tracker: trackerReady(),
+      ocr: ocrReady(),
+      speech: existsSync(resolve('.framecook-tools/vosk-model-small-es-0.42')),
+    },
+  }
+  const allJobs = store.jobs(compact)
   const activeJobs = allJobs
     .filter((j) => j.status === 'running' || j.status === 'waiting')
     .map(({ id, project, version, index, label, status, progress, motion }) => ({
@@ -26,6 +39,7 @@ export function serviceStatus(store: Store, root: string, startedAt: number) {
       progress,
       ...(motion ? { motion } : {}),
     }))
+  if (compact) return { ...health, activeJobs, projectCount: store.projectCount() }
   const recentRenders = allJobs
     .filter((j) => j.status === 'done' || j.status === 'failed')
     .slice(0, 10)
@@ -101,17 +115,7 @@ export function serviceStatus(store: Store, root: string, startedAt: number) {
   })
 
   return {
-    ok: true,
-    appVersion: pkg.version,
-    uptimeSeconds: Math.max(0, Math.floor((Date.now() - startedAt) / 1000)),
-    timebase: 'microseconds',
-    capabilities: {
-      motion: motionReady(),
-      vision: visionReady(),
-      tracker: trackerReady(),
-      ocr: ocrReady(),
-      speech: existsSync(resolve('.framecook-tools/vosk-model-small-es-0.42')),
-    },
+    ...health,
     activeJobs,
     recentRenders,
     projects,

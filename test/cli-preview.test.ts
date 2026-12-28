@@ -72,6 +72,14 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
       cues: [],
       clips: [{ title: 'Demo', hook: '', start: 0, end: 3e6, style: 'off', position: 16, x: 50 }],
     })
+    assert.equal(caps.montage.maxTakes, 32)
+    assert.match(caps.montage.command, /compose/)
+    const health = await fc('status', '--compact')
+    assert.equal(health.projectCount, 1)
+    assert.deepEqual(health.activeJobs, [])
+    assert.equal(health.projects, undefined)
+    assert.equal(health.pendingDecisions, undefined)
+    assert.deepEqual(health.capabilities, caps.runtime)
     const take = await fc('listen', id, '--range=500000:2000000')
     assert.equal(take.start, 500000)
     const duration = await run('ffprobe', [
