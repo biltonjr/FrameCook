@@ -31,7 +31,16 @@ test('speech windows merge short gaps and smoothly duck a trimmed repeating trac
   assert.equal(musicGain(m, w, 2100000, 5e6), 10 ** (-12 / 20))
   assert.ok(musicGain(m, w, 4.9e6, 5e6) < 0.12)
   assert.equal(musicGain(m, w, 3e6, 5e6), 0)
+  const gainCurve = [
+    { at: 500000, db: -20 },
+    { at: 1500000, db: 0 },
+  ]
+  assert.equal(musicGain({ ...m, gainCurve }, [], 1e6, 5e6), 10 ** (-10 / 20))
   for (const patch of [
+    { gainCurve: [gainCurve[0], gainCurve[0]] },
+    { gainCurve: gainCurve.slice().reverse() },
+    { gainCurve: [{ at: 1, db: 8 }] },
+    { gainCurve: [] },
     { end: m.start },
     { gain: 10 },
     { track: '../bad' },
@@ -69,6 +78,15 @@ test('private tracks deduplicate, mix around dialogue, survive a hook accent and
     assert.equal(item.duration, 1e6)
     assert.deepEqual(await activity(source, 0, 2e6), [])
     const music = { ...mixFor(item), gain: -6, duck: 12, fadeIn: 50000, fadeOut: 50000 }
+    Object.assign(music, {
+      gainCurve: [
+        { at: 0, db: 0 },
+        { at: 450000, db: 0 },
+        { at: 500000, db: -12 },
+        { at: 600000, db: -12 },
+        { at: 650000, db: 0 },
+      ],
+    })
     await render(
       source,
       dir,
@@ -108,6 +126,7 @@ test('private tracks deduplicate, mix around dialogue, survive a hook accent and
       return Math.sqrt(sum / 800)
     }
     assert.ok(rms(700) > 1 && rms(200) > rms(700) * 3 && rms(1750) > rms(700) * 3)
+    assert.ok(rms(500) < rms(700) * 0.4)
     await writeFile(trackFile(dir, item.id), 'tampered')
     await assert.rejects(writeBed(dir, dir, music, 2e6, []), /CHANGED_TRACK/)
   } finally {

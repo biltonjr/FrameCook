@@ -1,3 +1,4 @@
+import { gainOffset, type GainCurve } from './gain.ts'
 import type { Cue } from './captions.ts'
 import { SECOND } from './time.ts'
 
@@ -14,6 +15,7 @@ export interface Mix {
   start: number
   end: number
   gain: number
+  gainCurve?: GainCurve
   duck: number
   fadeIn: number
   fadeOut: number
@@ -85,5 +87,5 @@ export function musicGain(m: Mix, windows: Window[], elapsed: number, duration: 
     elapsed > phase ? phase / 6000 : 1,
     m.end - m.start - phase + elapsed < duration ? (m.end - m.start - phase) / 6000 : 1,
   )
-  return fade * seam * 10 ** ((m.gain - m.duck * duck) / 20)
+  return fade * seam * 10 ** ((m.gain + gainOffset(m.gainCurve, elapsed) - m.duck * duck) / 20)
 }

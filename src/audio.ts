@@ -1,3 +1,4 @@
+import { gainOffset, gainCurveSchema } from './gain.ts'
 import { z } from 'zod'
 import type { Edit } from './model.ts'
 import { clipDuration, sourceToOutput } from './segments.ts'
@@ -52,6 +53,7 @@ export const audioClipSchema = z
     offset: us.max(maxAudioClipDuration).default(0),
     duration: us.min(minAudioClipDuration).max(maxAudioClipDuration),
     gain: z.number().min(-48).max(6).optional(),
+    gainCurve: gainCurveSchema.optional(),
     fadeIn: us.max(5_000_000).optional(),
     fadeOut: us.max(5_000_000).optional(),
     muted: z.boolean().optional(),
@@ -101,7 +103,7 @@ export function clipAudioClips(
 }
 
 export function audioClipGainAt(
-  item: Pick<PlacedAudioClip, 'resolvedGain' | 'resolvedFadeIn' | 'resolvedFadeOut'>,
+  item: Pick<PlacedAudioClip, 'resolvedGain' | 'gainCurve' | 'resolvedFadeIn' | 'resolvedFadeOut'>,
   elapsedUs: number,
   durationUs: number,
 ): number {
@@ -114,5 +116,5 @@ export function audioClipGainAt(
   if (item.resolvedFadeOut > 0 && rem < item.resolvedFadeOut) {
     env = Math.min(env, rem / item.resolvedFadeOut)
   }
-  return Math.max(0, env) * 10 ** (item.resolvedGain / 20)
+  return Math.max(0, env) * 10 ** ((item.resolvedGain + gainOffset(item.gainCurve, elapsedUs)) / 20)
 }

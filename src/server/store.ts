@@ -1,3 +1,4 @@
+import { gainCurveSchema } from '../gain.ts'
 import { audioClipSchema, maxAudioClips, sourceAudioSchema, validSourceAudio } from '../audio.ts'
 import { calloutSchema, maxCallouts } from '../callouts.ts'
 import { layerSchema, maxLayers } from '../layers.ts'
@@ -46,6 +47,7 @@ export const musicMix = z
     start: us.max(maxMusicDuration),
     end: us.max(maxMusicDuration),
     gain: z.number().min(-48).max(0),
+    gainCurve: gainCurveSchema.optional(),
     duck: z.number().min(0).max(24),
     fadeIn: us.max(10e6),
     fadeOut: us.max(10e6),

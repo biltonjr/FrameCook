@@ -192,3 +192,9 @@ Import the videos into the library. Save any pending work, then open **Projects 
 The upper bar shows active shots and the lower bar shows dialogue. Use **+ Voice** to place a line from any video at an absolute time in seconds. The line replaces dialogue across picture cuts and carries its captions. After a reorder check those fixed positions. **Create new montage** opens an independent project for playback, captions, graphics and export.
 
 Reopen the panel on a saved montage to change the recipe. **Create variant** copies the saved clips and layers when total duration matches. Changing the sound rebuilds captions. To change length, create a new montage and apply timed edits on its new clock. The previous project remains available. See the [recipe format and limits](cli.md#multi-source-montages).
+
+### Volume automation
+
+Set `gainCurve` on `music` or any `audioClips` item. Points carry a microsecond `at` and a relative `db` from −60 to 0. Supply 1–64 strictly increasing times, or omit the field for constant gain. Levels interpolate linearly in dB and hold at either end. Fades, base gain and music ducking still apply.
+
+For example, `"gainCurve":[{"at":0,"db":-18},{"at":1900000,"db":-18},{"at":2200000,"db":0}]` raises the sound over 300 ms. Music follows elapsed clip time across loops. An audio item starts its clock when it plays, independent of its file offset. Trimming hides later points and preserves them for future extensions.

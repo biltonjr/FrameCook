@@ -59,6 +59,17 @@ test('clipAudioClips projects output and source anchors across speed and reorder
   assert.equal(placed[1].outStart, 3_700_000)
   assert.equal(placed[1].outEnd, 4_000_000)
 
+  const automated = {
+    ...placed[0],
+    gainCurve: [
+      { at: 50000, db: 0 },
+      { at: 250000, db: -20 },
+    ],
+  }
+  assert.equal(audioClipGainAt(automated, 0, 400000), 10 ** (-3 / 20))
+  assert.equal(audioClipGainAt(automated, 150000, 400000), 10 ** (-13 / 20))
+  assert.equal(audioClipGainAt(automated, 300000, 400000), 10 ** (-23 / 20))
+
   // Fade envelope ramps cleanly
   assert.equal(audioClipGainAt(placed[1], 0, 300_000), 0)
   assert.ok(audioClipGainAt(placed[1], 150_000, 300_000) > 0.45)

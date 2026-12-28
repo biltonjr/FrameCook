@@ -1,3 +1,4 @@
+import { maxGainPoints } from './gain.ts'
 import { captionPresets, spokenCaptions } from './caption-presets.ts'
 import { audioAnchors, maxAudioClips, minAudioClipDuration } from './audio.ts'
 import {
@@ -174,6 +175,11 @@ export const capabilities = {
     hookSoundTimings,
     wordSoundModes,
     voicePresets,
+    gainCurve: {
+      targets: ['music', 'audioClips'],
+      maxGainPoints,
+      point: '{ at: local microseconds, db: -60..0 }',
+    },
     music: 'music [FILE]',
     customAudio: 'sound [FILE]',
     audioAnchors,
