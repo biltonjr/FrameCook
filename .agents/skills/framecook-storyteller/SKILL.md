@@ -7,7 +7,7 @@ description: Refine a shortlisted FrameCook excerpt into a truthful continuous o
 
 For campaign clipping, first apply the [destination check](../framecook-editor/SKILL.md#destination). If unclear, ask and wait.
 
-Use `npm run --silent fc -- get ID` for precise source marks. Read the surrounding turns, then listen at the proposed entrance and exit. Cue rows often cross sentence boundaries.
+Use existing marks or `npm run --silent fc -- context ID FIRST COUNT` around the candidate. For a short saved cut, `brief ID INDEX` includes neighboring cues. Read the surrounding turns, then listen at the proposed entrance and exit. Cue rows often cross sentence boundaries.
 
 1. Describe what changes for the chosen viewer. Compare an entrance before the decision with one on the result. Keep the baseline when it makes a change perceptible. An unresolved pronoun needs the original question or truthful context.
 2. Pause just before each turn. State the likely prediction and what evidence changes it next. In a quiet passage, name the gesture, risk or rhythm still developing. Try removing the interval. Restore it if anticipation, comprehension or comic timing weakens. If two turns do the same work, keep the more revealing one. A new effect alone changes no stakes.

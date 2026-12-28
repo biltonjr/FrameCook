@@ -25,6 +25,6 @@ Use [produce](../../../docs/campaigns.md#finding-moments-and-producing-a-draft) 
 
 Use a private [draft](../../../docs/cli.md#inspect-and-plan). Check preview warnings and actual playback, including changed beats, joins, caption timing and safe areas. Revise and recheck before saving. Preview leaves the project unchanged.
 
-For authorized edits use `fc edit ID - --compact` with JSON on stdin. Supply the version read and complete clips array, preserving unrelated edits. Re-read and merge on CONFLICT. Keep the returned ID and version. Times are integer microseconds and indices start at zero.
+For authorized edits use `fc edit ID - --compact` with JSON on stdin. Use `fc context ID 0 0` for the current version and complete clips array without transcript rows. Preserve unrelated edits. Re-read and merge on CONFLICT. Keep the returned ID and version. Times are integer microseconds and indices start at zero.
 
 For a requested export use `fc render ID VERSION INDEX` and track `fc jobs`. Check the first and last frames, payoff, speech, captions, source context, safe areas and each destination's post. Share common findings once and highlight platform differences. State why to keep, revise or pass and the main unchecked risk.
