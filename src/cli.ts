@@ -151,7 +151,7 @@ async function main() {
         'capabilities [creative]',
         'cutaway FILE',
         'motion-asset [FILE [NAME]]',
-        'motion-render ENTRY_JSX [--width=W] [--height=H] [--duration=S] [--name=NAME] [--props=JSON]',
+        'motion-render ENTRY_HTML [--width=W] [--height=H] [--duration=S] [--name=NAME] [--props=JSON]',
         'panel [FILE [NAME]]',
         'projects',
         'import FILE',

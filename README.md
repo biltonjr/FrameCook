@@ -60,7 +60,7 @@ Browse six original effects and five musical themes with `npm run --silent fc --
 | Scene, motion and audio scouting                             | Included with FFmpeg. Use `scout ID --multimodal`.                                                                                                                          |
 | Face framing, two-person shot suggestions and pauses         | `bash vision/install.sh`                                                                                                                                                    |
 | Spanish timing checks against a transcript                   | `bash speech/install.sh`                                                                                                                                                    |
-| Animated opening titles and custom transparent motion layers | Read the [Remotion setup and license notes](motion/README.md) before `npm run motion:setup`. Basic titles use ASS; custom components render locally via `fc motion-render`. |
+| Animated opening titles and custom transparent motion layers | Read the [HyperFrames setup and license notes](motion/README.md) for the optional CLI. Basic titles use ASS; custom HTML scenes render locally via `fc motion-render`. |
 
 Both Python installers use uv, Python 3.12, curl and checksum verification. Each accepts an optional local model file as its first argument. The tools share `.framecook-tools/`. See [third-party notices](THIRD_PARTY_NOTICES.md). Inspect `status` for capability hints and try a small example before a long job.
 

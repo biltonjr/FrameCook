@@ -1,21 +1,20 @@
-# Optional motion renderer
+# HyperFrames
 
-This package uses [Remotion](https://www.remotion.dev/license) 4.0.549 by Remotion, including its bundler and renderer, under the Remotion License. Check eligibility for the intended use before installation. React and React DOM are MIT licensed. The graphics use the existing [Manrope](https://github.com/sharanda/manrope) font from Fontsource under the SIL Open Font License. Each dependency retains its own terms. FrameCook's MIT license covers our original code.
+Install the root dependencies with `npm ci`. For animated titles and custom HTML, install the optional HyperFrames CLI (`npm install -g hyperframes@0.10.62`, Apache-2.0) and its Chromium runtime locally. Put `hyperframes` on PATH or set `FRAMECOOK_HYPERFRAMES` to the executable path before starting Studio and the CLI. Verify with `npm run motion:check`. Basic titles and previously imported overlays work without it.
 
-## Setup
+Studio bundles the shared SVG title and local typeface on demand and caches transparent strips by plan and bundle. FrameCook runs HyperFrames at 30 fps with one worker and converts PNG frames to lossless alpha video.
 
-Install the root packages with `npm ci` and run `npm run motion:setup` from the repository root. Use an existing local Chromium headless shell or set `FRAMECOOK_CHROME` to an absolute Chromium executable before starting the server. The Linux resolver also checks Playwright's headless shell cache and common Chromium installation paths. Use `npm run motion:check` to verify a cold render, cache reuse and the end of the overlay with a synthetic source.
+Use only trusted local HTML. Keep scenes self-contained. The CLI executes code and provides no security sandbox. Never interpolate transcripts into HTML. Example fragment for `.framecook/badge.html`:
 
-The setup builds a standalone composition. Rebuild with `npm --prefix motion run build` after editing the animation, typeface or its dependencies. Keep the application and renderer on the same revision. The ordinary install and the classic title path have no Remotion dependency.
+```html
+<div id="badge" style="font: bold 80px sans-serif;color:white"></div>
+<script>
+  window.drawFrame = (frame, props) => {
+    const badge = document.getElementById('badge')
+    badge.textContent = props.label ?? 'LIVE'
+    badge.style.opacity = Math.min(1, frame / 6)
+  }
+</script>
+```
 
-## Rendering
-
-Only the opening text, styling and frame boundaries enter the browser. Studio draws the same React SVG in the monitor. The export process runs one Chromium worker at 30 fps and encodes the transparent 1080 × 320 strip as lossless QuickTime Animation. FFmpeg composites it below campaign artwork. The ASS sidecar carries captions, with the animated title baked into the MP4 separately.
-
-Cached strips in `.framecook/graphics/` contain private title text. Their key includes the compiled bundle and the visual plan. Changes to the camera, top margin or audio reuse the animation. Stop Studio before clearing this folder. Strips regenerate on the next export.
-
-If the renderer or local browser is unavailable, the preview remains editable. Switch to Basic and save for a lightweight export. A failed Remotion render is reported separately so a different title cannot accidentally pass review.
-
-## Checking an installation
-
-From the checkout root, `npm run --silent fc -- status` reports `capabilities.motion` for the running service. It checks bundle, dependency and browser availability. Run `npm run motion:check` for an actual synthetic render. If the service uses a different environment from your terminal, verify its executable path separately. The shared [graphics plan](../src/graphics.ts) and the [server wrapper](../src/server/graphics.ts) define timing and cache behavior. See [Studio controls](../docs/editing.md#animated-hooks) and the [prototype benchmark](../docs/adr/0004-graphics-benchmark.md).
+Run `npm run --silent fc -- motion-render .framecook/badge.html --width=600 --height=320 --duration=1`. Optionally pass a JSON object file via `--props=FILE`. A complete native HTML document can instead define its own timeline, dimensions and duration matching the flags. Props are for fragments only. Existing JSX scenes need porting before re-rendering.

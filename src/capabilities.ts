@@ -143,7 +143,7 @@ export const capabilities = {
     maxLayers,
     motionAssets: 'motion-asset [FILE [NAME]]',
     customMotionRender:
-      'motion-render ENTRY_JSX [--width=W] [--height=H] [--duration=S] [--name=NAME] [--props=JSON]',
+      'motion-render ENTRY_HTML [--width=W] [--height=H] [--duration=S] [--name=NAME] [--props=JSON]',
     motionAssetLimit,
   },
   inserts: { insertModes, insertLimit, maxInserts, import: 'cutaway FILE' },

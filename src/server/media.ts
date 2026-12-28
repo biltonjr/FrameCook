@@ -287,7 +287,7 @@ export function subtitles(clip: Edit, cues: Cue[]) {
         }
       } else line(c.start, c.end, fmt(c.text))
     }
-  // Remotion supplies its own title. Keep the ASS sidecar free of duplicate text.
+  // HyperFrames supplies its own title. Keep the ASS sidecar free of duplicate text.
   for (const span of clip.graphics ? [] : hookSpans(clip)) {
     const style = span.look === 'card' ? 'Card' : 'Hook'
     const accent = span.look === 'accent' ? '{\\1c&H64D6FF&}' : ''

@@ -132,7 +132,7 @@ try {
   await style('Sin título').click()
   assert.equal(await page.locator('.hook').count(), 0)
   await style('Dos tiempos').click()
-  await style('Remotion').click()
+  await style('HyperFrames').click()
   await page.locator('.graphic-preview svg').waitFor()
   await style('Impacto').click()
   await opening.locator('.accent-field select').selectOption('3')

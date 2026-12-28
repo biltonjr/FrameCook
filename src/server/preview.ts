@@ -12,7 +12,8 @@ import { edit, patch, validate, type Store } from './store.ts'
 
 // v2 adds upper split-pane timed zooms; v3 adds segment speed changes, timeline layers and custom audio.
 // v4 shares animation and tracking geometry between SVG and ASS; v5 adds transparent motion video layers.
-export const renderVersion = 5
+// v6 invalidates pre-HyperFrames opening previews.
+export const renderVersion = 6
 
 const request = z.object({
   version: patch.shape.version,
@@ -39,20 +40,21 @@ export function previews(root: string, store: Store) {
     if (project.version !== version) throw Error('CONFLICT')
     const draft = validate({ ...project, clips: [clip], cues })
     const cut = cutKey(draft, 0)
-    const splitZoom = (layout: string | undefined) =>
-      layout === 'split' || layout === 'split-photo'
+    const splitZoom = (layout: string | undefined) => layout === 'split' || layout === 'split-photo'
     const needsSplitZoom =
       (splitZoom(clip.layout) || clip.shots?.some((s) => splitZoom(s.layout))) &&
       (clip.zoomBeats?.length || clip.direction?.steps.some((s) => s.zoom && !s.disabled))
-    const requiredVersion = hasMotionLayers(clip)
+    const requiredVersion = clip.graphics
       ? renderVersion
-      : hasVisibleLayers(clip) || hasSpeedChanges(clip)
-        ? 4
-        : hasActiveAudioClips(clip)
-          ? 3
-          : needsSplitZoom
-            ? 2
-            : 1
+      : hasMotionLayers(clip)
+        ? 5
+        : hasVisibleLayers(clip) || hasSpeedChanges(clip)
+          ? 4
+          : hasActiveAudioClips(clip)
+            ? 3
+            : needsSplitZoom
+              ? 2
+              : 1
     for (const job of store.jobs()) {
       if (job.project !== id || job.index !== index || job.status !== 'done') continue
       if ((job.renderVersion ?? 1) < requiredVersion) continue

@@ -1,49 +1,176 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { copyFile, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
-import { homedir, tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { accessSync, constants, statSync } from 'node:fs'
+import { copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { delimiter, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
-import { fps, type GraphicPlan } from '../graphics.ts'
+import { fps, stripHeight, type GraphicPlan } from '../graphics.ts'
 import { minMotionAssetDuration, motionAssetLimit } from '../motion-assets.ts'
 import { SECOND } from '../time.ts'
 
 const run = promisify(execFile)
-const root = resolve(import.meta.dirname, '../../motion')
-const runner = join(root, 'render.mjs')
-const customRunner = join(root, 'render-custom.mjs')
-const build = join(root, 'dist/build.txt')
+const root = resolve(import.meta.dirname, '../..')
 
-export function findBrowser() {
-  const configured = process.env.FRAMECOOK_CHROME || process.env.CHROME_PATH
-  if (configured) return existsSync(configured) ? resolve(configured) : undefined
-  const base = process.env.PLAYWRIGHT_BROWSERS_PATH || join(homedir(), '.cache/ms-playwright')
-  const versions = existsSync(base)
-    ? readdirSync(base)
-        .filter((v) => /^chromium_headless_shell-\d+$/.test(v))
-        .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))
-    : []
-  return [
-    ...versions.map((v) => join(base, v, 'chrome-headless-shell-linux64/chrome-headless-shell')),
-    '/usr/bin/chromium',
-    '/usr/bin/google-chrome',
-  ].find((p) => existsSync(p))
+function executable() {
+  const override = process.env.FRAMECOOK_HYPERFRAMES
+  const candidates = override
+    ? [resolve(override)]
+    : (process.env.PATH ?? '')
+        .split(delimiter)
+        .filter(Boolean)
+        .map((dir) => resolve(dir, 'hyperframes'))
+  return candidates.find((file) => {
+    try {
+      accessSync(file, constants.X_OK)
+      return statSync(file).isFile()
+    } catch {
+      return false
+    }
+  })
 }
-
-export function motionReady() {
-  return !!(
-    existsSync(build) &&
-    existsSync(join(root, 'dist/index.html')) &&
-    existsSync(join(root, 'node_modules/@remotion/renderer')) &&
-    findBrowser()
-  )
-}
+export const motionReady = () => !!executable()
 
 export function cacheKey(plan: GraphicPlan, revision: string) {
   return createHash('sha256')
     .update(JSON.stringify([revision, plan]))
     .digest('hex')
+}
+
+// Bundle the same SVG used by Quick preview once per Studio process, only on demand.
+async function buildTitle() {
+  const { build } = await import('vite')
+  const result = await build({
+    root,
+    configFile: false,
+    publicDir: false,
+    logLevel: 'error',
+    envFile: false,
+    define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+    build: {
+      write: false,
+      lib: { entry: join(root, 'motion/title.tsx'), name: 'Title', formats: ['iife'] },
+    },
+  })
+  const bundle = Array.isArray(result) ? result[0] : result
+  if (!('output' in bundle)) throw Error('MOTION_BUILD_FAILED')
+  const files = bundle.output
+  const code = files.find((f) => f.type === 'chunk')?.code
+  const css = files.find((f) => f.type === 'asset' && f.fileName.endsWith('.css'))
+  if (!code || css?.type !== 'asset') throw Error('MOTION_BUILD_FAILED')
+  return { code, css: String(css.source) }
+}
+let title: ReturnType<typeof buildTitle> | undefined
+
+// Only the CLI supplies authored HTML. Editor data always enters as encoded JSON.
+export function composition(
+  body: string,
+  width: number,
+  height: number,
+  frames: number,
+  props: unknown,
+) {
+  const duration = frames / fps
+  const encoded = Buffer.from(JSON.stringify(props ?? {})).toString('base64')
+  return `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:transparent}#fc{position:relative;overflow:hidden;width:${width}px;height:${height}px}</style></head>
+ <body><main id="fc" data-composition-id="fc" data-start="0" data-duration="${duration}" data-width="${width}" data-height="${height}" data-fps="${fps}" data-track-index="0">${body}</main>
+ <script>
+ const fcProps = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('${encoded}'), c=>c.charCodeAt(0))))
+ let fcTime=0
+ const fcTimeline={
+ duration:()=>${duration},totalDuration:()=>${duration},paused:()=>true,pause(){return this},play(){return this},
+ seek(t){fcTime=t; window.drawFrame(Math.min(${frames - 1},Math.round(t*${fps})),fcProps);return this},
+ time(t){return t===undefined?fcTime:this.seek(t)},totalTime(t){return this.time(t)}}
+ window.__timelines=window.__timelines||{}
+ window.__timelines.fc=fcTimeline
+ fcTimeline.seek(0)
+ document.fonts.ready.then(()=>fcTimeline.seek(fcTime))
+ </script></body></html>`
+}
+
+async function capture(
+  work: string,
+  html: string,
+  width: number,
+  height: number,
+  frames: number,
+  assets?: { code: string; css: string },
+) {
+  const binary = executable()
+  if (!binary) throw Error('MOTION_UNAVAILABLE')
+  const dir = join(work, 'scene')
+  await mkdir(dir)
+  if (assets) {
+    await writeFile(join(dir, 'title.js'), assets.code)
+    await writeFile(join(dir, 'title.css'), assets.css)
+  }
+  await writeFile(join(dir, 'index.html'), html)
+  await run(
+    binary,
+    [
+      'render',
+      dir,
+      '--format',
+      'png-sequence',
+      '-o',
+      join(work, 'frames'),
+      '--fps',
+      String(fps),
+      '--workers',
+      '1',
+      '--no-browser-gpu',
+      '--quiet',
+      '--refuse-outside-files',
+    ],
+    {
+      cwd: work,
+      env: { ...process.env, HYPERFRAMES_TELEMETRY_DISABLED: '1' },
+      timeout: 240000,
+      maxBuffer: 2_000_000,
+    },
+  )
+  const movPath = join(work, 'strip.mov')
+  await run(
+    'ffmpeg',
+    [
+      '-nostdin',
+      '-v',
+      'error',
+      '-framerate',
+      String(fps),
+      '-start_number',
+      '1',
+      '-i',
+      'frames/frame_%06d.png',
+      '-threads',
+      '2',
+      '-c:v',
+      'qtrle',
+      '-pix_fmt',
+      'argb',
+      movPath,
+    ],
+    { cwd: work, timeout: 60000 },
+  )
+  const { stdout } = await run(
+    'ffprobe',
+    [
+      '-v',
+      'error',
+      '-select_streams',
+      'v:0',
+      '-show_entries',
+      'stream=nb_frames,width,height',
+      '-of',
+      'json',
+      movPath,
+    ],
+    { timeout: 10000 },
+  )
+  const video = JSON.parse(stdout).streams[0]
+  if (Number(video.nb_frames) !== frames || video.width !== width || video.height !== height)
+    throw Error('INCOMPLETE_LAYER')
+  return movPath
 }
 
 export async function layer(
@@ -52,165 +179,85 @@ export async function layer(
   plan: GraphicPlan,
   status: (phase: 'animating' | 'cached' | 'rendered') => void,
 ) {
-  const chrome = findBrowser()
-  if (!chrome || !motionReady()) throw Error('MOTION_UNAVAILABLE')
-  const key = cacheKey(plan, readFileSync(build, 'utf8'))
+  const assets = await (title ??= buildTitle().catch((e) => {
+    title = undefined
+    throw e
+  }))
+  const html = composition(
+    '<link rel="stylesheet" href="title.css"><div id="title" style="width:100%;height:100%"></div><script src="title.js"></script>',
+    1080,
+    stripHeight,
+    plan.frames,
+    plan,
+  )
+  const key = cacheKey(
+    plan,
+    createHash('sha256').update(html).update(assets.code).update(assets.css).digest('hex'),
+  )
   const folder = resolve(home, 'graphics')
   await mkdir(folder, { recursive: true, mode: 0o700 })
   const saved = join(folder, key + '.mov')
-  if (!existsSync(saved)) {
-    const tmp = await mkdtemp(join(folder, '.render-'))
-    try {
-      status('animating')
-      await writeFile(join(tmp, 'plan.json'), JSON.stringify(plan))
-      await run(process.execPath, [runner, tmp, chrome], {
-        cwd: root,
-        timeout: 180000,
-        maxBuffer: 2000000,
-      })
-      await run(
-        'ffmpeg',
-        [
-          '-nostdin',
-          '-v',
-          'error',
-          '-framerate',
-          String(fps),
-          '-start_number',
-          '0',
-          '-i',
-          'frame-%d.png',
-          '-threads',
-          '1',
-          '-c:v',
-          'qtrle',
-          '-pix_fmt',
-          'argb',
-          'strip.mov',
-        ],
-        { cwd: tmp, timeout: 30000 },
-      )
-      const { stdout } = await run(
-        'ffprobe',
-        [
-          '-v',
-          'error',
-          '-select_streams',
-          'v:0',
-          '-show_entries',
-          'stream=nb_frames',
-          '-of',
-          'csv=p=0',
-          'strip.mov',
-        ],
-        { cwd: tmp, timeout: 10000 },
-      )
-      if (Number(stdout) !== plan.frames) throw Error('INCOMPLETE_LAYER')
-      await rename(join(tmp, 'strip.mov'), saved)
-      status('rendered')
-    } catch (e) {
-      throw Error('MOTION_FAILED', { cause: e })
-    } finally {
-      await rm(tmp, { recursive: true, force: true })
-    }
-  } else status('cached')
-  await copyFile(saved, join(output, 'graphics.mov'))
+  const dest = join(output, 'graphics.mov')
+  try {
+    await copyFile(saved, dest)
+    status('cached')
+    return
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
+  }
+  if (!motionReady()) throw Error('MOTION_UNAVAILABLE')
+  const tmp = await mkdtemp(join(folder, '.render-'))
+  try {
+    status('animating')
+    await rename(await capture(tmp, html, 1080, stripHeight, plan.frames, assets), saved)
+    status('rendered')
+    await copyFile(saved, dest)
+  } catch (e) {
+    throw Error('MOTION_FAILED', { cause: e })
+  } finally {
+    await rm(tmp, { recursive: true, force: true })
+  }
 }
 
-// Render a standalone local React/Remotion component into a transparent 30 fps qtrle .mov.
-// Invoked locally from CLI/tooling — never from untrusted HTTP input.
+// Trusted, self-contained HTML from the local CLI only.
 export async function renderCustomMotion(
   entryPath: string,
-  options: {
-    width?: number
-    height?: number
-    durationUs: number
-    props?: Record<string, unknown>
-  },
+  options: { width?: number; height?: number; durationUs: number; props?: Record<string, unknown> },
 ) {
-  const chrome = findBrowser()
-  if (!chrome || !existsSync(join(root, 'node_modules/@remotion/renderer')))
-    throw Error('MOTION_UNAVAILABLE')
-  const absEntry = resolve(entryPath)
-  if (!existsSync(absEntry) || !/\.(jsx|tsx|js|ts|mjs)$/i.test(absEntry))
-    throw Error('INVALID_MOTION_ENTRY')
-  const width = Math.floor(Math.max(64, Math.min(1080, options.width ?? 1080)) / 2) * 2
-  const height = Math.floor(Math.max(64, Math.min(1920, options.height ?? 1920)) / 2) * 2
-  if (options.durationUs < minMotionAssetDuration || options.durationUs > motionAssetLimit)
+  if (!/\.html?$/i.test(entryPath)) throw Error('INVALID_MOTION_ENTRY')
+  const body = await readFile(resolve(entryPath), 'utf8')
+  const width = options.width ?? 1080,
+    height = options.height ?? 1920
+  if (
+    ![width, height].every((n) => Number.isInteger(n) && n >= 64 && n % 2 === 0) ||
+    width > 1080 ||
+    height > 1920
+  )
+    throw Error('INVALID_MOTION_SIZE')
+  if (
+    !Number.isSafeInteger(options.durationUs) ||
+    options.durationUs < minMotionAssetDuration ||
+    options.durationUs > motionAssetLimit
+  )
     throw Error('MOTION_ASSET_LENGTH')
-  const frames = Math.max(6, Math.min(360, Math.round((options.durationUs * fps) / SECOND)))
+  const frames = Math.round((options.durationUs * fps) / SECOND)
   const work = await mkdtemp(join(tmpdir(), 'fc-custom-motion-'))
+  const cleanup = () => rm(work, { recursive: true, force: true })
   try {
-    let propsPath = ''
-    if (options.props) {
-      propsPath = join(work, 'props.json')
-      await writeFile(propsPath, JSON.stringify(options.props), 'utf8')
-    }
-    const args = [
-      customRunner,
-      absEntry,
-      work,
-      chrome,
-      String(width),
-      String(height),
-      String(frames),
-      ...(propsPath ? [propsPath] : []),
-    ]
-    await run(process.execPath, args, {
-      cwd: root,
-      timeout: 240000,
-      maxBuffer: 8 * 1024 * 1024,
-    })
-    const movPath = join(work, 'custom.mov')
-    await run(
-      'ffmpeg',
-      [
-        '-nostdin',
-        '-v',
-        'error',
-        '-y',
-        '-framerate',
-        String(fps),
-        '-start_number',
-        '0',
-        '-i',
-        'frame-%d.png',
-        '-threads',
-        '2',
-        '-c:v',
-        'qtrle',
-        '-pix_fmt',
-        'argb',
-        movPath,
-      ],
-      { cwd: work, timeout: 60000 },
-    )
-    const { stdout } = await run(
-      'ffprobe',
-      [
-        '-v',
-        'error',
-        '-select_streams',
-        'v:0',
-        '-show_entries',
-        'stream=nb_frames',
-        '-of',
-        'csv=p=0',
-        movPath,
-      ],
-      { timeout: 10000 },
-    )
-    if (Number(stdout) !== frames) throw Error('INCOMPLETE_LAYER')
+    const html = /^\s*(?:<!doctype\s+html|<html[\s>])/i.test(body)
+      ? body
+      : composition(body, width, height, frames, options.props)
+    const movPath = await capture(work, html, width, height, frames)
     return {
       movPath,
       width,
       height,
       frames,
       durationUs: Math.round((frames * SECOND) / fps),
-      cleanup: () => rm(work, { recursive: true, force: true }),
+      cleanup,
     }
   } catch (e) {
-    await rm(work, { recursive: true, force: true })
-    throw Error('MOTION_FAILED', { cause: e })
+    await cleanup()
+    throw e
   }
 }

@@ -41,9 +41,9 @@ in this repository.
 
 ZIP downloads use [yazl](https://github.com/thejoshwolfe/yazl) by Josh Wolfe (MIT) and TypeScript declarations from [DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/yazl) (MIT). The dependency lockfile records the installed versions.
 
-## Optional motion package
+## Optional local motion renderer
 
-The [motion package](motion/README.md) has its own [manifest](motion/package.json) and [lockfile](motion/package-lock.json). Its Remotion dependencies use the Remotion License. Review their terms for the intended use before enabling or distributing this optional component. The main installation can render basic titles without it.
+FrameCook invokes the separately installed [HyperFrames CLI](https://github.com/heygen-com/hyperframes) by HeyGen (Apache-2.0, tested with 0.10.62). No CLI code or browser binaries are redistributed. See [setup](motion/README.md).
 
 ## Optional subtitle retrieval
 

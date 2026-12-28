@@ -322,8 +322,8 @@ export function LayersPanel({
               {uploading
                 ? t('Importando animación…', 'Importing motion…')
                 : t(
-                    'Importar Remotion / alfa (.mov, .webm, .png)',
-                    'Import Remotion / alpha (.mov, .webm, .png)',
+                    'Importar HyperFrames / alfa (.mov, .webm, .png)',
+                    'Import HyperFrames / alpha (.mov, .webm, .png)',
                   )}
             </button>
             {uploadErr && (

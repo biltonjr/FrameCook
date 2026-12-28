@@ -106,7 +106,7 @@ export function GraphicsPanel({
           onClick={() => change({ graphics: g ?? defaults.marker })}
         >
           <Clapperboard />
-          Remotion
+          HyperFrames
         </button>
       </div>
       {g && (
@@ -114,8 +114,8 @@ export function GraphicsPanel({
           {ready === false && (
             <small className="missing-renderer">
               {t(
-                'Solo vista previa. Para exportar, elige Básico o instala el módulo de Remotion.',
-                'Preview only. For export, choose Basic or set up the Remotion module.',
+                'Solo vista previa. Para exportar, elige Básico o instala el módulo de HyperFrames.',
+                'Preview only. For export, choose Basic or set up the HyperFrames module.',
               )}
             </small>
           )}

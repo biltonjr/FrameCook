@@ -40,60 +40,30 @@ function samplePixel(
   return [raw[0], raw[1], raw[2]]
 }
 
-test('renderCustomMotion compiles a standalone Remotion JSX component to transparent RGBA and composites onto footage', async (t) => {
+test('renderCustomMotion compiles a standalone HyperFrames HTML scene to transparent RGBA and composites onto footage', async (t) => {
   if (!motionReady()) {
-    t.skip('Optional local Remotion renderer is not installed')
+    t.skip('Optional local HyperFrames renderer is not installed')
     return
   }
-  const dir = mkdtempSync(join(tmpdir(), 'fc-custom-remotion-'))
+  const dir = mkdtempSync(join(tmpdir(), 'fc-custom-hyperframes-'))
   try {
     const home = join(dir, 'home')
-    const entry = join(dir, 'HeroBadge.jsx')
+    const entry = join(dir, 'HeroBadge.html')
     const src = join(dir, 'bg.mp4')
     const outDir = join(dir, 'out')
 
-    // Standalone creative Remotion component: left side transparent, center-right bright cyan animated card.
     writeFileSync(
       entry,
-      `import React from 'react'
-import { useCurrentFrame, useVideoConfig, spring, interpolate } from 'remotion'
-
-export default function HeroBadge({ label = 'LIVE' }) {
-  const frame = useCurrentFrame()
-  const { fps } = useVideoConfig()
-  const pop = spring({ frame, fps, config: { damping: 18, stiffness: 220 } })
-  const scale = interpolate(pop, [0, 1], [0.8, 1])
-  return (
-    <div style={{ width: '100%', height: '100%', background: 'transparent', position: 'relative' }}>
-      <div
-        style={{
-          position: 'absolute',
-          right: 20,
-          top: 60,
-          width: 240,
-          height: 200,
-          borderRadius: 20,
-          background: '#18d8f0',
-          color: '#10141a',
-          fontFamily: '"Manrope Variable", sans-serif',
-          fontWeight: 800,
-          fontSize: 42,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          transform: 'scale(' + scale + ')',
-        }}
-      >
-        {label}
-      </div>
-    </div>
-  )
-}
-`,
-      'utf8',
+      `<div id="card" style="position:absolute;right:20px;top:60px;
+      width:240px;height:200px;background:#18d8f0"></div>
+      <script>window.drawFrame=(frame,props)=>{
+        const card=document.getElementById('card')
+        card.textContent=props.label
+        card.style.opacity=Math.min(1,frame/6)
+      }</script>`,
     )
 
-    // Render 1.0s (30 frames) transparent 600x320 custom Remotion graphic
+    // Render 1.0s (30 frames) transparent 600x320 custom HyperFrames graphic
     const custom = await renderCustomMotion(entry, {
       width: 600,
       height: 320,
@@ -130,7 +100,7 @@ export default function HeroBadge({ label = 'LIVE' }) {
       ])
 
       const clip: Edit = {
-        title: 'Custom Remotion test',
+        title: 'Custom HyperFrames test',
         start: 0,
         end: 2_000_000,
         x: 50,
@@ -139,7 +109,7 @@ export default function HeroBadge({ label = 'LIVE' }) {
         hook: '',
         layers: [
           {
-            id: 'remotion_badge',
+            id: 'hyperframes_badge',
             kind: 'motion',
             asset: asset.id,
             start: 200_000,
@@ -163,11 +133,11 @@ export default function HeroBadge({ label = 'LIVE' }) {
         `expected green through transparent left, got ${rLeft},${gLeft},${bLeft}`,
       )
 
-      // Right side of the box (around x=800, y=960) is the bright cyan Remotion card -> high B and G, low R!
+      // Right side of the box (around x=800, y=960) is the bright cyan HyperFrames card -> high B and G, low R!
       const [rRight, gRight, bRight] = samplePixel(mp4, 0.7, 800, 960)
       assert.ok(
         bRight > 160 && gRight > 160 && rRight < 90,
-        `expected bright cyan Remotion card on right, got ${rRight},${gRight},${bRight}`,
+        `expected bright cyan HyperFrames card on right, got ${rRight},${gRight},${bRight}`,
       )
     } finally {
       await custom.cleanup()

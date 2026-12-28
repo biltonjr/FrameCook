@@ -543,7 +543,7 @@ function App() {
                           )}
                           {j.motion && (
                             <small>
-                              {j.motion === 'cached' ? t('Caché', 'Cached') : 'Remotion'}
+                              {j.motion === 'cached' ? t('Caché', 'Cached') : 'HyperFrames'}
                             </small>
                           )}
                         </div>
@@ -556,8 +556,8 @@ function App() {
                               )
                             : j.error === 'MOTION_UNAVAILABLE'
                               ? t(
-                                  'Falta Remotion o Chromium. Elige Básico en Gancho o instala el módulo.',
-                                  'Missing Remotion or Chromium. Choose Basic under Hook or set up the module.',
+                                  'Falta HyperFrames o Chromium. Elige Básico en Gancho o instala el módulo.',
+                                  'Missing HyperFrames or Chromium. Choose Basic under Hook or set up the module.',
                                 )
                               : j.error === 'MOTION_FAILED'
                                 ? t(

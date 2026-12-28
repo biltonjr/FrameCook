@@ -72,7 +72,7 @@ export const layerSchema = z
     // shared box / pointer sizing
     width: z.number().min(6).max(100).optional(),
     height: z.number().min(4).max(100).optional(),
-    // motion asset fields (transparent Remotion / alpha video overlays)
+    // motion asset fields (transparent HyperFrames / alpha video overlays)
     asset: motionAssetId.optional(),
     offset: us.max(motionAssetLimit).optional(),
     // pointer fields

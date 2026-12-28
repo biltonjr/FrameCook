@@ -9,7 +9,7 @@ import { motionReady } from '../src/server/graphics.ts'
 import { render } from '../src/server/media.ts'
 
 test('render transparent titles, expire them on time and reuse the strip', async () => {
-  assert(motionReady(), 'Run npm run motion:setup and configure local Chromium')
+  assert(motionReady(), 'Install HyperFrames and its local browser')
   const home = await mkdtemp(join(tmpdir(), 'fc-animation-'))
   const source = join(home, 'source.mp4')
   try {

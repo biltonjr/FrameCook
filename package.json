@@ -15,7 +15,6 @@
     "fc": "tsx src/cli.ts",
     "build": "vite build",
     "smoke": "node test/studio.mjs",
-    "motion:setup": "npm ci --prefix motion --ignore-scripts && npm run build --prefix motion",
     "motion:check": "node --import tsx --test motion/verify.mjs"
   },
   "dependencies": {
