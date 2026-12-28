@@ -210,6 +210,24 @@ try {
   await music.getByRole('button', { name: 'Sin música' }).click()
   await music.getByRole('button', { name: 'Con música' }).click()
   await music.getByRole('slider', { name: 'Bajar al hablar' }).press('ArrowRight')
+  await page.getByTitle('Volver al inicio').click()
+  const custom = page.locator('.audioclips-panel').filter({ hasText: 'Audio personalizado' })
+  await custom.locator('summary').click()
+  await custom.locator('input[type=file]').setInputFiles(tone)
+  await custom.getByText('Colocar aquí').click()
+  for (const panel of [music, custom]) {
+    const curve = panel.locator('.gain-curve')
+    await curve.locator('summary').click()
+    await curve.getByText('+ Punto aquí', { exact: false }).click()
+    await curve.getByRole('slider').press('ArrowLeft')
+    assert.equal(await curve.locator('output').innerText(), '-1 dB')
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      assert.ok(await curve.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    }
+    if (panel === custom) await curve.getByRole('button', { name: /Quitar punto/ }).click()
+  }
+  await custom.getByRole('button', { name: /Quitar audio/ }).click()
   await page.locator('.scan').click()
   if (existsSync('.framecook-tools/yunet.onnx')) {
     await page.locator('.report .view').first().waitFor()
@@ -225,6 +243,8 @@ try {
   assert.equal(await page.locator('.phrase').first().textContent(), 'Una frase corregida')
   await page.locator('.caption .gold').first().waitFor()
   await page.locator('.preview.band').waitFor()
+  await music.locator('.gain-curve summary').click()
+  assert.equal(await music.locator('.gain-point output').innerText(), '-1 dB')
   assert.equal(await punches.locator('input').first().inputValue(), '7')
   await punches.getByRole('button', { name: 'Quitar acercamiento' }).click()
   assert.equal(await page.locator('.zoom-span').count(), 0)

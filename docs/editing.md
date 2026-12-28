@@ -195,6 +195,8 @@ Reopen the panel on a saved montage to change the recipe. **Create variant** cop
 
 ### Volume automation
 
+In Studio, expand **Volume curve** under the selected music or custom audio. Pause at each change and choose **+ Point here**. Adjust its relative level or remove it with the minus button. The graph uses the sound's local time. Check the whole mix in Final, including custom audio.
+
 Set `gainCurve` on `music` or any `audioClips` item. Points carry a microsecond `at` and a relative `db` from −60 to 0. Supply 1–64 strictly increasing times, or omit the field for constant gain. Levels interpolate linearly in dB and hold at either end. Fades, base gain and music ducking still apply.
 
 For example, `"gainCurve":[{"at":0,"db":-18},{"at":1900000,"db":-18},{"at":2200000,"db":0}]` raises the sound over 300 ms. Music follows elapsed clip time across loops. An audio item starts its clock when it plays, independent of its file offset. Trimming hides later points and preserves them for future extensions.

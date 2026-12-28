@@ -17,6 +17,7 @@ import { voicePresets, type VoicePreset } from '../sound.ts'
 import { clipCues, clipDuration, sourceToOutput } from '../segments.ts'
 import { SECOND, clock } from '../time.ts'
 import type { Edit, Project } from '../model.ts'
+import { GainEditor } from './gain-curve.tsx'
 import type { Translate } from './timeline.tsx'
 
 export function MusicPanel({
@@ -281,6 +282,13 @@ export function MusicPanel({
             />
           </div>
           {slider('gain', t('Volumen musical', 'Music gain'), -48, 0, true)}
+          <GainEditor
+            points={m.gainCurve}
+            elapsed={relative}
+            length={length}
+            t={t}
+            onChange={(gainCurve) => adjust({ gainCurve })}
+          />
           {slider('duck', t('Bajar al hablar', 'Voice ducking'), 0, 24, true)}
           <small>
             {words.length

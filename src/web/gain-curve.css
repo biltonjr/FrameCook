@@ -1,0 +1,35 @@
+.gain-curve {
+  min-width: 0;
+}
+.gain-curve .gain-controls,
+.music .gain-curve[open] .gain-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+.gain-controls > svg {
+  width: 100%;
+  height: 55px;
+  background: #101216;
+  border-radius: 6px;
+  padding: 3px;
+}
+.gain-point {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 6px;
+  align-items: center;
+  font: 11px var(--mono);
+}
+.gain-point input {
+  min-width: 0;
+  width: 100%;
+  accent-color: var(--mint);
+}
+.gain-point button {
+  padding: 6px;
+}
+.gain-point output {
+  white-space: nowrap;
+}

@@ -4,6 +4,7 @@ import { maxAudioClips, type AudioAsset, type AudioClip } from '../audio.ts'
 import type { Edit } from '../model.ts'
 import { sourceToOutput } from '../segments.ts'
 import { clock, SECOND } from '../time.ts'
+import { GainEditor } from './gain-curve.tsx'
 import type { Translate } from './timeline.tsx'
 
 export function AudioClipsPanel({
@@ -155,37 +156,60 @@ export function AudioClipsPanel({
               const name = assets.find((a) => a.id === item.asset)?.name ?? item.id
               const out = item.anchor === 'source' ? sourceToOutput(clip, item.at) : item.at
               return (
-                <div className={'layer-row' + (item.muted ? ' hidden-layer' : '')} key={item.id}>
-                  <button type="button" className="layer-jump" onClick={() => seekOutput(out ?? 0)}>
-                    <time>{clock(out ?? item.at, true)}</time>
-                    <span>{name}</span>
-                    <small>{item.gain ?? -6} dB</small>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={
-                      (item.muted ? t('Activar', 'Unmute') : t('Silenciar', 'Mute')) + ' ' + item.id
+                <div key={item.id}>
+                  <div className={'layer-row' + (item.muted ? ' hidden-layer' : '')}>
+                    <button
+                      type="button"
+                      className="layer-jump"
+                      onClick={() => seekOutput(out ?? 0)}
+                    >
+                      <time>{clock(out ?? item.at, true)}</time>
+                      <span>{name}</span>
+                      <small>{item.gain ?? -6} dB</small>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={
+                        (item.muted ? t('Activar', 'Unmute') : t('Silenciar', 'Mute')) +
+                        ' ' +
+                        item.id
+                      }
+                      onClick={() =>
+                        change({
+                          audioClips: items.map((c, idx) =>
+                            idx === i ? { ...c, muted: !c.muted } : c,
+                          ),
+                        })
+                      }
+                    >
+                      {item.muted ? <VolumeX /> : <Volume2 />}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={t('Quitar audio', 'Remove audio') + ' ' + item.id}
+                      onClick={() => {
+                        const next = items.filter((_, idx) => idx !== i)
+                        change({ audioClips: next.length ? next : undefined })
+                      }}
+                    >
+                      <Trash2 />
+                    </button>
+                  </div>
+                  <GainEditor
+                    points={item.gainCurve}
+                    t={t}
+                    elapsed={out === undefined ? -1 : outAt - out}
+                    length={
+                      out === undefined
+                        ? item.duration
+                        : Math.min(item.duration, Math.max(0, totalDuration - out))
                     }
-                    onClick={() =>
+                    onChange={(gainCurve) =>
                       change({
-                        audioClips: items.map((c, idx) =>
-                          idx === i ? { ...c, muted: !c.muted } : c,
-                        ),
+                        audioClips: items.map((c, k) => (i === k ? { ...c, gainCurve } : c)),
                       })
                     }
-                  >
-                    {item.muted ? <VolumeX /> : <Volume2 />}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t('Quitar audio', 'Remove audio') + ' ' + item.id}
-                    onClick={() => {
-                      const next = items.filter((_, idx) => idx !== i)
-                      change({ audioClips: next.length ? next : undefined })
-                    }}
-                  >
-                    <Trash2 />
-                  </button>
+                  />
                 </div>
               )
             })}
