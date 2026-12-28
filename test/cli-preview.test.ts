@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { once } from 'node:events'
 import { link, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { promisify } from 'node:util'
@@ -13,7 +12,8 @@ import { application } from '../src/server/app.ts'
 const run = promisify(execFile)
 
 test('agents can inspect and revise an unsaved reorder without creating a revision or job', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'fc-cli-'))
+  // The montage API checks disk space. /tmp can be a small RAM disk.
+  const root = await mkdtemp(join(process.cwd(), '.framecook-smoke-cli-'))
   const { app, store } = application(root, 0)
   const server = app.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -262,6 +262,30 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
     assert.equal(savedAudio.version, job.version)
     assert.equal(savedAudio.job, job.id)
     assert.equal(await prepare(), '/api/jobs/' + job.id + '/clip.mp4')
+
+    const picture = [{ project: id, version: 1, start: 0, end: 1e6 }]
+    await writeFile(file, JSON.stringify({ name: 'One take', picture }))
+    const composed = await fc('compose', file, '--compact')
+    const savedSummary = {
+      id: composed.project.id,
+      version: 1,
+      duration: 1e6,
+      clipCount: 1,
+      cueCount: 0,
+    }
+    assert.deepEqual(composed, { project: savedSummary, cache: { hits: 0, total: 1 } })
+    const original = await fc('get', savedSummary.id)
+    assert.deepEqual(original.montage.picture, picture)
+    await writeFile(file, JSON.stringify({ version: 1, clips: original.clips }))
+    await assert.rejects(fc('edit', savedSummary.id, file, file), /INVALID_ARGUMENT/)
+    await assert.rejects(fc('edit', savedSummary.id, file, '--typo'), /Unknown option/)
+    assert.deepEqual(await fc('edit', savedSummary.id, '--compact', file), {
+      ...savedSummary,
+      version: 2,
+    })
+    await assert.rejects(fc('edit', savedSummary.id, file, '--compact'), /CONFLICT/)
+    await writeFile(file, JSON.stringify({ version: 2, clips: original.clips }))
+    assert.deepEqual((await fc('edit', savedSummary.id, file)).clips, original.clips)
   } finally {
     server.close()
     store.db.close()

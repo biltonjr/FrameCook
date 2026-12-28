@@ -106,8 +106,9 @@ export const capabilities = {
   creative: 'capabilities creative',
   timebase: 'microseconds',
   status: 'status [--compact]',
+  edit: 'edit ID FILE_OR_STDIN [--compact]',
   montage: {
-    command: 'compose FILE_OR_STDIN',
+    command: 'compose FILE_OR_STDIN [--compact]',
     tracks: ['picture', 'voice'],
     variant: { from: ['project', 'version'], retime: ['scale', 'shots'] },
     picture: { speed: [minSpeed, maxSpeed], focus: ['x', 'y', 'endX', 'endY'] },

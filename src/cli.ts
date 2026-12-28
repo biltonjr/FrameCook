@@ -42,6 +42,30 @@ async function request(path: string, method = 'GET', data?: unknown) {
   if (!res.ok) throw Error(result.error || 'HTTP ' + res.status)
   return result
 }
+async function readPlan(file: string) {
+  return JSON.parse(file === '-' ? await text(stdin) : await readFile(file, 'utf8'))
+}
+
+function planArgs(start: number, required = false) {
+  const { positionals, values } = parseArgs({
+    args: process.argv.slice(start),
+    allowPositionals: true,
+    options: { compact: { type: 'boolean' } },
+  })
+  if (positionals.length > 1 || (required && !positionals[0])) throw Error('INVALID_ARGUMENT')
+  return { file: positionals[0], compact: values.compact }
+}
+
+function projectSummary(p: Project) {
+  return {
+    id: p.id,
+    version: p.version,
+    duration: p.duration,
+    clipCount: p.clips.length,
+    cueCount: p.cues.length,
+  }
+}
+
 const draftSchema = z
   .object({ version: patch.shape.version, clip: edit.strict(), cues: patch.shape.cues })
   .strict()
@@ -149,12 +173,11 @@ async function main() {
     }
     return { ...result, project, version: p.version, index, layer: key }
   }
-  if (op === 'compose' && id)
-    return request(
-      'montages',
-      'POST',
-      JSON.parse(id === '-' ? await text(stdin) : await readFile(id, 'utf8')),
-    )
+  if (op === 'compose' && id) {
+    const { file, compact } = planArgs(3, true)
+    const result = await request('montages', 'POST', await readPlan(file))
+    return compact ? { project: projectSummary(result.project), cache: result.cache } : result
+  }
   if (op === 'soundbank') return soundbank(process.argv.slice(3))
   if (op === 'music') {
     if (!id) return request('music')
@@ -213,7 +236,7 @@ async function main() {
         'motion-source SCENE DIR',
         'panel [FILE [NAME]]',
         'projects',
-        'compose FILE_OR_STDIN',
+        'compose FILE_OR_STDIN [--compact]',
         'cache [--limit-mb=MB]',
         'import FILE',
         'music [FILE [neutral|calm|focus|energy]]',
@@ -251,7 +274,7 @@ async function main() {
         'tighten ID INDEX [MIN_PAUSE_MS]',
         'hook-lab ID FILE_OR_STDIN_DASH',
         'post ID INDEX [tiktok|reels|shorts]',
-        'edit ID FILE_OR_STDIN_DASH',
+        'edit ID FILE_OR_STDIN_DASH [--compact]',
         'lead ID VERSION INDEX FIRST_US LAST_US',
         'render ID VERSION INDEX',
         'audit JOB_ID',
@@ -294,11 +317,7 @@ async function main() {
     if (arg === 'notes' && /^\d+$/.test(extra ?? '0'))
       return request(url + '?notes=' + (extra ?? '0'))
     if ((arg === 'save' || arg === 'synthesize') && extra)
-      return request(
-        url + '/' + arg,
-        'POST',
-        JSON.parse(extra === '-' ? await text(stdin) : await readFile(extra, 'utf8')),
-      )
+      return request(url + '/' + arg, 'POST', await readPlan(extra))
     if (extra === undefined && (arg === 'next' || /^\d+$/.test(arg)))
       return request(url + '?block=' + arg)
     if (arg === undefined) return request(url)
@@ -315,11 +334,7 @@ async function main() {
   if (op === 'proxy') return request(path + '/proxy', 'POST')
   if (op === 'outcomes') {
     if (!arg) return request(path + '/outcomes')
-    return request(
-      path + '/outcomes',
-      'POST',
-      JSON.parse(arg === '-' ? await text(stdin) : await readFile(arg, 'utf8')),
-    )
+    return request(path + '/outcomes', 'POST', await readPlan(arg))
   }
   if (op === 'get') return request(path + (arg ? '?version=' + Number(arg) : ''))
   if (op === 'lead')
@@ -332,9 +347,13 @@ async function main() {
   if (op === 'render')
     return request(path + '/render', 'POST', { version: Number(arg), index: Number(extra) })
   if (op === 'brief') return request(path + '/brief?index=' + Number(arg))
-  if (op === 'direct' || op === 'produce' || op === 'hook-lab' || op === 'edit') {
-    const plan = JSON.parse(arg === '-' ? await text(stdin) : await readFile(arg, 'utf8'))
-    if (op === 'edit') return request(path, 'PATCH', plan)
+  if (op === 'edit') {
+    const { file, compact } = planArgs(4, true)
+    const saved = await request(path, 'PATCH', await readPlan(file))
+    return compact ? projectSummary(saved) : saved
+  }
+  if (op === 'direct' || op === 'produce' || op === 'hook-lab') {
+    const plan = await readPlan(arg)
     return request(
       path + '/' + op,
       'POST',
@@ -382,19 +401,10 @@ async function main() {
         : undefined
     if (style && style.positionals.length > 2) throw Error('INVALID_STYLE')
     const inspection = ['review', 'preview', 'preview-frames'].includes(op)
-      ? parseArgs({
-          args: process.argv.slice(5),
-          allowPositionals: true,
-          options: { compact: { type: 'boolean' } },
-        })
+      ? planArgs(5)
       : undefined
-    if (inspection && inspection.positionals.length > 1) throw Error('INVALID_ARGUMENT')
-    const file = inspection ? inspection.positionals[0] : style ? style.positionals[1] : extra
-    const draft = file
-      ? draftSchema.parse(
-          JSON.parse(file === '-' ? await text(stdin) : await readFile(file, 'utf8')),
-        )
-      : undefined
+    const file = inspection ? inspection.file : style ? style.positionals[1] : extra
+    const draft = file ? draftSchema.parse(await readPlan(file)) : undefined
     if (draft) {
       if (draft.version !== p.version) throw Error('CONFLICT')
       p.clips[index] = draft.clip
@@ -423,7 +433,7 @@ async function main() {
     if (op === 'spot') return spot(p, index)
     const report = review(p, index)
     if (op === 'story') return story(report)
-    const summary = inspection?.values.compact ? compactReview(report) : report
+    const summary = inspection?.compact ? compactReview(report) : report
     if (op === 'review') return summary
     const { url } = await request(path + '/preview', 'POST', {
       version: p.version,
