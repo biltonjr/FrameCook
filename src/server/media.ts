@@ -34,11 +34,11 @@ import {
 import { mixAccents, packAccents, sampleRate, voiceFilter } from '../sound.ts'
 import { shakeExpressions, zoomExpression } from '../zoom.ts'
 import { hookMotion, hookSpans, hookTop } from '../hooks.ts'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { spawn, execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { existsSync, readdirSync } from 'node:fs'
-import { open, mkdir, writeFile, rename, rm, stat } from 'node:fs/promises'
+import { open, mkdir, writeFile, rename, rm, stat, utimes } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { highlights, srt, type Cue } from '../captions.ts'
@@ -754,7 +754,6 @@ async function renderProject(
   const sourceInputs: string[] = []
   const multiAudio: string[] = []
   let cachedSegments = 0
-  const segCacheFiles: string[] = []
   if (multi) {
     const srcInfo = await stat(source)
     const stamp = `${srcInfo.ino}-${srcInfo.size}-${srcInfo.mtimeMs}`
@@ -796,56 +795,61 @@ async function renderProject(
         .digest('hex')
       const cached = join(cacheDir, key + '.mkv')
       if (existsSync(cached)) {
+        const now = new Date()
+        await utimes(cached, now, now)
         cachedSegments++
       } else {
         // A concurrent export may be preparing the same cache key.
-        const tmp = join(preview ? dir : cacheDir, '.' + key + '.mkv')
-        const pts = speed !== 1 ? `setpts=(PTS-STARTPTS)/${speed}` : 'setpts=PTS-STARTPTS'
-        const af = audioSlice(0, speed, outSec, 'a0')
-        const vf = `[0:v:0]${chain},${pts},fps=30,tpad=stop_mode=clone:stop_duration=0.2,trim=end_frame=${frames},setpts=PTS-STARTPTS[v0]`
-        await run(
-          'ffmpeg',
-          [
-            '-v',
-            'error',
-            '-y',
-            '-nostdin',
-            '-threads',
-            '2',
-            '-filter_threads',
-            '2',
-            ...restrict,
-            '-ss',
-            String(s.start / SECOND),
-            '-t',
-            String(srcSec + 0.1),
-            '-i',
-            source,
-            '-filter_complex',
-            input.audio ? vf + ';' + af : vf,
-            '-map',
-            '[v0]',
-            ...(input.audio ? ['-map', '[a0]'] : []),
-            '-c:v',
-            'libx264',
-            '-preset',
-            'veryfast',
-            '-crf',
-            '16',
-            '-pix_fmt',
-            'yuv420p',
-            '-r',
-            '30',
-            ...(input.audio ? ['-c:a', 'pcm_s16le', '-ar', '48000'] : []),
-            '-map_metadata',
-            '-1',
-            tmp,
-          ],
-          { timeout: 300000, signal: preview?.signal },
-        )
-        await rename(tmp, cached)
+        const tmp = join(cacheDir, '.' + randomUUID() + '.mkv')
+        try {
+          const pts = speed !== 1 ? `setpts=(PTS-STARTPTS)/${speed}` : 'setpts=PTS-STARTPTS'
+          const af = audioSlice(0, speed, outSec, 'a0')
+          const vf = `[0:v:0]${chain},${pts},fps=30,tpad=stop_mode=clone:stop_duration=0.2,trim=end_frame=${frames},setpts=PTS-STARTPTS[v0]`
+          await run(
+            'ffmpeg',
+            [
+              '-v',
+              'error',
+              '-y',
+              '-nostdin',
+              '-threads',
+              '2',
+              '-filter_threads',
+              '2',
+              ...restrict,
+              '-ss',
+              String(s.start / SECOND),
+              '-t',
+              String(srcSec + 0.1),
+              '-i',
+              source,
+              '-filter_complex',
+              input.audio ? vf + ';' + af : vf,
+              '-map',
+              '[v0]',
+              ...(input.audio ? ['-map', '[a0]'] : []),
+              '-c:v',
+              'libx264',
+              '-preset',
+              'veryfast',
+              '-crf',
+              '16',
+              '-pix_fmt',
+              'yuv420p',
+              '-r',
+              '30',
+              ...(input.audio ? ['-c:a', 'pcm_s16le', '-ar', '48000'] : []),
+              '-map_metadata',
+              '-1',
+              tmp,
+            ],
+            { timeout: 300000, signal: preview?.signal },
+          )
+          await rename(tmp, cached)
+        } finally {
+          await rm(tmp, { force: true })
+        }
       }
-      segCacheFiles.push(cached)
       sourceInputs.push(...restrict, '-i', cached)
     }
     if (input.audio && !replaceAudio) {

@@ -1,3 +1,4 @@
+import { mediaCache } from './cache.ts'
 import { compose } from './montage.ts'
 import { spokenCaptions } from '../caption-presets.ts'
 import { importInsert, insertFile } from './cutaways.ts'
@@ -52,6 +53,11 @@ export function application(home: string, port: number) {
   const store = new Store(join(root, 'projects.sqlite'))
   const startedAt = Date.now()
   const app = express()
+  const limit = Number(process.env.FRAMECOOK_CACHE_MB ?? 4096)
+  const cache = mediaCache(
+    root,
+    (Number.isSafeInteger(limit) && limit > 0 ? limit : 4096) * 1024 ** 2,
+  )
   const clients = new Set<Response>()
   const source = (id: string) => join(root, id + '.video')
   const output = (id: string) => join(root, 'exports', id)
@@ -76,19 +82,21 @@ export function application(home: string, port: number) {
       update({ status: 'running' })
       const p = store.read(job.project, job.version)
       let metrics: Job['metrics']
-      const encoder = await render(
-        source(p.id),
-        output(job.id),
-        p.clips[job.index],
-        p.cues,
-        (n) => {
-          if (n !== job.progress) update({ progress: n })
-        },
-        root,
-        (motion) => update({ motion }),
-        (m) => {
-          metrics = m
-        },
+      const encoder = await cache.use(() =>
+        render(
+          source(p.id),
+          output(job.id),
+          p.clips[job.index],
+          p.cues,
+          (n) => {
+            if (n !== job.progress) update({ progress: n })
+          },
+          root,
+          (motion) => update({ motion }),
+          (m) => {
+            metrics = m
+          },
+        ),
       )
       update({ status: 'done', progress: 100, encoder, metrics, renderVersion })
     } catch (e) {
@@ -373,6 +381,15 @@ export function application(home: string, port: number) {
     }
     res.status(201).json(result)
   })
+  app.get('/api/cache', async (_req, res) => {
+    res.json(await cache.report())
+  })
+  app.post('/api/cache/trim', async (req, res) => {
+    const { limitMB } = z
+      .strictObject({ limitMB: z.number().int().min(0).max(1048576) })
+      .parse(req.body)
+    res.json(await cache.trim(limitMB * 1024 ** 2))
+  })
   let assembling = false
   app.post('/api/montages', async (req, res) => {
     if (assembling) throw Error('LEAD_BUSY')
@@ -380,7 +397,7 @@ export function application(home: string, port: number) {
     if (bsize * bavail < 5 * 1024 ** 3) throw Error('LOW_SPACE')
     assembling = true
     try {
-      const result = await compose(root, store, req.body)
+      const result = await cache.use(() => compose(root, store, req.body))
       signal('project ' + result.project.id)
       res.status(201).json(result)
     } finally {
@@ -525,7 +542,7 @@ export function application(home: string, port: number) {
   app.post('/api/projects/:id/preview', async (req, res) => {
     const controller = new AbortController()
     res.on('close', () => controller.abort())
-    const url = await preview.prepare(req.params.id, req.body, controller.signal)
+    const url = await cache.use(() => preview.prepare(req.params.id, req.body, controller.signal))
     res.json({ url })
   })
   app.get('/api/previews/:key', (req, res) => {

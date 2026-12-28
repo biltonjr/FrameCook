@@ -137,6 +137,11 @@ async function main() {
     const qs = params.toString()
     return request('insights' + (qs ? '?' + qs : ''))
   }
+  if (op === 'cache') {
+    if (!id) return request('cache')
+    if (!/^--limit-mb=\d+$/.test(id) || arg !== undefined) throw Error('INVALID_LIMIT')
+    return request('cache/trim', 'POST', { limitMB: Number(id.slice(11)) })
+  }
   if (op === 'profiles' || op === 'status') return request(op)
   if (op === 'projects' || op === 'jobs') return request(op)
   if (op === 'resume') return request('jobs/resume', 'POST', id ? { project: id } : {})
@@ -161,6 +166,7 @@ async function main() {
         'panel [FILE [NAME]]',
         'projects',
         'compose FILE_OR_STDIN',
+        'cache [--limit-mb=MB]',
         'import FILE',
         'music [FILE [neutral|calm|focus|energy]]',
         'sound [FILE]',

@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { accessSync, constants, statSync } from 'node:fs'
-import { copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, rename, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
@@ -200,6 +200,8 @@ export async function layer(
   const dest = join(output, 'graphics.mov')
   try {
     await copyFile(saved, dest)
+    const now = new Date()
+    await utimes(saved, now, now)
     status('cached')
     return
   } catch (e) {

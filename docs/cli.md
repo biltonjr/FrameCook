@@ -213,3 +213,9 @@ Import each authorized video once with `fc import FILE` and use the IDs and revi
 Each range reads original project media with captions from the pinned revision. Times are integer microseconds. Picture plays in order with a 9:16 fill crop (horizontal focus `x` from 0 to 100). Voice replaces linked sound and captions at output time `at`, even across cuts. Non-overlapping lines can come from any imported video with sound. Use `disabled: true` on either track to retain an unused range. Allow 32 ranges per track, at least 100 ms per range and 0.5–180 seconds total.
 
 The response contains a normal editable `project`, its saved `project.montage` recipe and `cache.hits` / `cache.total` for picture encoding. Studio stores a separate 1080×1920 base video per result. Reuse the recipe with a new name and `"from": {"project": "PARENT_ID", "version": 2}` to fork all saved clips, layers and campaign settings at equal duration. Unchanged dialogue keeps manual captions. Changed dialogue regenerates captions from the source revisions. Review timing after every substitution. Omit `from` for a fresh timeline of any supported length.
+
+## Render cache
+
+Run `fc cache` to inspect the count and bytes of reusable segments, montage shots and title strips. Run `fc cache --limit-mb=1024` to evict the least recently used entries down to 1 GiB once. Zero clears those generated files. Studio rejects manual eviction while a preview, montage or export is using the cache.
+
+Set `FRAMECOOK_CACHE_MB` in the server environment for the automatic soft budget in MiB (default 4096). Studio checks when media work finishes and the library is idle, at most once per minute. Only hash-named render intermediates are eligible. Source videos, saved montage bases, registered assets, proxies, preview videos and job outputs are outside this budget.

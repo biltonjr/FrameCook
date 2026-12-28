@@ -51,7 +51,7 @@ Some tools analyze the outer span. In particular, `analyze` and `align` are limi
 | `captions/`, `cache/listening/` | Staged subtitle tracks and private listening copies. Remove unused copies when review is complete. |
 | `audio/` | Transcription manifests, blocks and user-provided timed text. |
 | `exports/<job>/`, `deliveries/` | Render files, review sheets and prepared private packages. |
-| `proxies/`, `cache/frames/`, `cache/segments/`, `graphics/` | Edit proxies up to 480 pixels high, source samples, reusable multi-segment fragments and animated title strips. These can contain private content. |
+| `proxies/`, `cache/frames/`, `cache/segments/`, `cache/montage/`, `graphics/` | Edit proxies up to 480 pixels high, source samples, reusable segments and normalized montage shots and animated title strips. These can contain private content. |
 
 Keep one service per library. Check `status` and `jobs` before maintenance. Stop the service before a consistent backup. Keep originals and encrypted or otherwise access-controlled backups. Avoid deleting media based on the latest clip list alone. Older revisions may still use it. Final renders use the original source or fragments prepared from it. A proxy is for playback.
 
