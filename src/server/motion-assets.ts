@@ -221,7 +221,10 @@ export async function listMotionAssets(home: string): Promise<MotionAsset[]> {
   return rows.sort((a, b) => a.name.localeCompare(b.name))
 }
 
-export async function verifiedMotionAsset(home: string, layer: PlacedLayer) {
+export async function verifiedMotionAsset(
+  home: string,
+  layer: Pick<PlacedLayer, 'asset' | 'offset'>,
+) {
   if (!layer.asset) throw Error('MISSING_MOTION_ASSET')
   const movPath = motionAssetFile(home, layer.asset)
   const metaPath = motionMetaFile(home, layer.asset)

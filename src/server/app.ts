@@ -1,3 +1,4 @@
+import { libraryId } from './scenes.ts'
 import { mediaCache } from './cache.ts'
 import { compose } from './montage.ts'
 import { spokenCaptions } from '../caption-presets.ts'
@@ -206,7 +207,7 @@ export function application(home: string, port: number) {
       }
     },
   )
-  app.get('/api/motion', (_, res) => res.json({ ready: motionReady() }))
+  app.get('/api/motion', (_, res) => res.json({ ready: motionReady(), library: libraryId(root) }))
   app.get('/api/status', (_, res) => res.json(serviceStatus(store, root, startedAt)))
   app.get('/api/music', async (_, res) => res.json(await listMusic(root)))
   app.get('/api/music/:id', (req, res) =>

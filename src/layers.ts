@@ -74,6 +74,7 @@ export const layerSchema = z
     height: z.number().min(4).max(100).optional(),
     // motion asset fields (transparent HyperFrames / alpha video overlays)
     asset: motionAssetId.optional(),
+    scene: motionAssetId.optional(),
     offset: us.max(motionAssetLimit).optional(),
     // pointer fields
     direction: z.enum(pointerDirections).optional(),

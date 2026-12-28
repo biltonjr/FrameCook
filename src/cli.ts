@@ -3,7 +3,9 @@ import { youtubeCaptions } from './youtube-captions.ts'
 import { soundbank } from './server/soundbank.ts'
 import { validSourceRange } from './segments.ts'
 import { eventFrames, previewPath } from './server/event-frames.ts'
-import { renderCustomMotion } from './server/graphics.ts'
+import { checkoutScene, libraryId, renderScene, type SceneOptions } from './server/scenes.ts'
+import { layerSchema, maxLayers } from './layers.ts'
+import { clipDuration } from './segments.ts'
 import { z } from 'zod'
 import { edit, patch, validate } from './server/store.ts'
 import { capabilities, creativeOptions } from './capabilities.ts'
@@ -76,36 +78,76 @@ async function main() {
     if (arg) data.append('name', arg)
     return request('panels', 'POST', data)
   }
+  if (op === 'motion-source' && id && arg)
+    return checkoutScene(resolve(process.env.FRAMECOOK_HOME || '.framecook'), id, arg)
   if (op === 'motion-render' && id) {
-    let width = 1080
-    let height = 1920
-    let durationSec = 3
-    let name = basename(id).replace(/\.[^.]+$/, '')
-    let propsFile: string | undefined
+    const options: SceneOptions = {}
+    let target: string | undefined, at: number | undefined
     for (const token of process.argv.slice(4)) {
-      const m = /^--(width|height|duration|name|props)=(.+)$/.exec(token)
+      const m = /^--(width|height|duration|name|props|attach|at)=(.+)$/.exec(token)
       if (!m) throw Error('INVALID_MOTION_FLAG')
-      if (m[1] === 'width') width = Number(m[2])
-      else if (m[1] === 'height') height = Number(m[2])
-      else if (m[1] === 'duration') durationSec = Number(m[2])
-      else if (m[1] === 'name') name = m[2]
-      else if (m[1] === 'props') propsFile = m[2]
+      if (m[1] === 'width') options.width = Number(m[2])
+      if (m[1] === 'height') options.height = Number(m[2])
+      if (m[1] === 'duration') options.durationUs = Math.round(Number(m[2]) * SECOND)
+      if (m[1] === 'name') options.name = m[2]
+      if (m[1] === 'props') options.props = JSON.parse(await readFile(m[2], 'utf8'))
+      if (m[1] === 'attach') target = m[2]
+      if (m[1] === 'at')
+        at = z
+          .number()
+          .int()
+          .nonnegative()
+          .parse(Math.round(Number(m[2]) * SECOND))
     }
-    const props = propsFile ? JSON.parse(await readFile(propsFile, 'utf8')) : undefined
-    const rendered = await renderCustomMotion(id, {
-      width,
-      height,
-      durationUs: Math.round(durationSec * 1e6),
-      props,
+    if (at !== undefined && !target) throw Error('INVALID_MOTION_FLAG')
+    const home = resolve(process.env.FRAMECOOK_HOME || '.framecook')
+    if ((await request('motion')).library !== libraryId(home))
+      throw Error('MOTION_LIBRARY_MISMATCH')
+    if (!target) return renderScene(home, id, options)
+    const [project, version, index, key] = z
+      .tuple([
+        z.uuid(),
+        z.coerce.number().int().positive(),
+        z.coerce.number().int().nonnegative(),
+        layerSchema.shape.id,
+      ])
+      .parse(target.split(':'))
+    const path = 'projects/' + project
+    const p: Project = await request(path)
+    if (p.version !== version) throw Error('CONFLICT')
+    const clip = p.clips[index]
+    if (!clip) throw Error('INVALID_CLIP')
+    const layers = clip.layers ?? []
+    const existing = layers.find((l) => l.id === key)
+    if (existing && existing.kind !== 'motion') throw Error('LAYER_ID_IN_USE')
+    if (!existing && layers.length >= maxLayers) throw Error('LAYER_LIMIT')
+    const start = at ?? existing?.start ?? 0
+    const endLimit = existing?.anchor === 'source' ? p.duration : clipDuration(clip)
+    if (start >= endLimit) throw Error('INVALID_LAYER_RANGE')
+    const result = await renderScene(home, id, options)
+    const replacement = layerSchema.parse({
+      x: 50,
+      y: 50,
+      width: Math.max(6, result.width / 10.8),
+      height: Math.max(4, result.height / 19.2),
+      ...existing,
+      id: key,
+      kind: 'motion',
+      asset: result.id,
+      scene: result.scene,
+      start,
+      end:
+        existing && at === undefined ? existing.end : Math.min(endLimit, start + result.duration),
     })
-    try {
-      const data = new FormData()
-      data.append('media', await openAsBlob(rendered.movPath), name + '.mov')
-      data.append('name', name)
-      return await request('motion-assets', 'POST', data)
-    } finally {
-      await rendered.cleanup()
+    if ((replacement.offset ?? 0) >= result.duration) throw Error('INVALID_MOTION_RANGE')
+    if (existing?.asset !== result.id || existing.scene !== result.scene || at !== undefined) {
+      clip.layers = existing
+        ? layers.map((l) => (l.id === key ? replacement : l))
+        : [...layers, replacement]
+      const saved: Project = await request(path, 'PATCH', { version, clips: p.clips })
+      p.version = saved.version
     }
+    return { ...result, project, version: p.version, index, layer: key }
   }
   if (op === 'compose' && id)
     return request(
@@ -162,7 +204,8 @@ async function main() {
         'capabilities [creative]',
         'cutaway FILE',
         'motion-asset [FILE [NAME]]',
-        'motion-render ENTRY_HTML [--width=W] [--height=H] [--duration=S] [--name=NAME] [--props=JSON]',
+        'motion-render DIR_OR_HTML [--attach=ID:VERSION:INDEX:LAYER] [--at=S] [--width=W] [--height=H] [--duration=S] [--name=NAME] [--props=JSON]',
+        'motion-source SCENE DIR',
         'panel [FILE [NAME]]',
         'projects',
         'compose FILE_OR_STDIN',

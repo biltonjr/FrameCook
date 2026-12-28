@@ -11,7 +11,13 @@ Identify what the viewer cannot infer from the footage alone. Verify the underly
 
 Check `npm run --silent fc -- capabilities` first and confirm `runtime.motion === true`.
 
-## Workflow (freedom + optimization)
+## Edit the native project first
+
+Work directly in a dedicated private HyperFrames directory for custom scenes. Use `hyperframes preview DIR --no-open` on loopback when a visual timeline helps. For an existing layer, restore its pinned code with `npm run --silent fc -- motion-source SCENE NEW_DIR`. Edit only the needed files. Never execute untrusted campaign HTML.
+
+Use `npm run --silent fc -- motion-render DIR --attach=ID:VERSION:INDEX:LAYER` for an authorized saved edit. Add `--at=SECONDS` when placing a new layer. Reuse the existing layer ID without `--at` to keep placement and timing. For a draft omit the attachment and retain both `asset` and `scene` on the layer. Verify the composed preview. See [native project editing](../../../motion/README.md#edit-native-projects-directly).
+
+## Single HTML fragments
 
 1. Write a private self-contained HTML fragment under `.framecook/scratch/<name>.html` defining `window.drawFrame(frame, props)`. Use textContent for dynamic labels. See motion/README.md.
 2. Render only the exact pixel box and duration needed:
@@ -28,7 +34,8 @@ Pass dynamic strings or numbers cleanly via `--props=.framecook/scratch/props.js
 {
   "id": "hero_chart",
   "kind": "motion",
-  "asset": "<64-hex-sha256>",
+  "asset": "<rendered asset hash>",
+  "scene": "<editable scene hash>",
   "anchor": "output",
   "start": 4000000,
   "end": 7000000,

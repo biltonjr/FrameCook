@@ -89,7 +89,8 @@ For captioned sources, CLI `produce` and `direct` require [recorded reviews and 
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `cutaway FILE`                           | Import authorized B-roll (image or video up to 100 MiB). Store a silent copy locally and return its asset hash and duration in microseconds.                         |
 | `motion-asset [FILE [NAME]]`             | List transparent motion assets, or import a silent alpha `.mov`/`.webm`/`.png` (0.2–180 s, up to 100 MiB) normalized to lossless `qtrle` + transparent VP9 preview.   |
-| `motion-render ENTRY_HTML [FLAGS]`        | Render a local standalone HyperFrames HTML scene (`--width`, `--height`, `--duration`, `--name`, `--props`) to transparent RGBA and register it as a motion asset. |
+| `motion-render DIR_OR_HTML [FLAGS]` | Render a [native HyperFrames project](../motion/README.md#edit-native-projects-directly) or HTML fragment. Optionally update one layer via `--attach=ID:VERSION:INDEX:LAYER` and `--at=SECONDS`. |
+| `motion-source SCENE NEW_DIR` | Restore the exact editable source of a pinned local animation to a new directory. |
 | `panel [FILE [NAME]]`                    | List reusable bottom-panel images, or import an authorized PNG/JPG/WebP (up to 25 MiB, 24 MP) normalized to a private 1080 × 960 PNG for `split-photo` clips.  |
 | `import FILE`                            | Copy one local source into a new project.                                                                                                                            |
 | `captions ID FILE [OFFSET_SECONDS]`      | Replace the transcript. Positive seconds move subtitles later.                                                                                                       |

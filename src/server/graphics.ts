@@ -1,7 +1,17 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { accessSync, constants, statSync } from 'node:fs'
-import { copyFile, mkdir, mkdtemp, readFile, rename, rm, utimes, writeFile } from 'node:fs/promises'
+import {
+  cp,
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  utimes,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
@@ -95,11 +105,13 @@ async function capture(
   height: number,
   frames: number,
   assets?: { code: string; css: string },
+  project?: string,
 ) {
   const binary = executable()
   if (!binary) throw Error('MOTION_UNAVAILABLE')
   const dir = join(work, 'scene')
-  await mkdir(dir)
+  if (project) await cp(project, dir, { recursive: true })
+  else await mkdir(dir)
   if (assets) {
     await writeFile(join(dir, 'title.js'), assets.code)
     await writeFile(join(dir, 'title.css'), assets.css)
@@ -125,7 +137,7 @@ async function capture(
     {
       cwd: work,
       env: { ...process.env, HYPERFRAMES_TELEMETRY_DISABLED: '1' },
-      timeout: 240000,
+      timeout: Math.max(240000, frames * 600),
       maxBuffer: 2_000_000,
     },
   )
@@ -221,10 +233,29 @@ export async function layer(
   }
 }
 
-// Trusted, self-contained HTML from the local CLI only.
+// Read dimensions from the same native project HyperFrames will render.
+export async function projectInfo(dir: string) {
+  const binary = executable()
+  if (!binary) throw Error('MOTION_UNAVAILABLE')
+  const { stdout } = await run(binary, ['info', dir, '--json'], {
+    env: { ...process.env, HYPERFRAMES_TELEMETRY_DISABLED: '1' },
+    timeout: 30000,
+  })
+  const { width, height, duration, _meta } = JSON.parse(stdout)
+  return {
+    width: Number(width),
+    height: Number(height),
+    durationUs: Math.round(Number(duration) * SECOND),
+    version: String(_meta?.version ?? ''),
+  }
+}
+
+// Trusted HTML from the local CLI only.
 export async function renderCustomMotion(
   entryPath: string,
   options: { width?: number; height?: number; durationUs: number; props?: Record<string, unknown> },
+  project?: string,
+  scratch = tmpdir(),
 ) {
   if (!/\.html?$/i.test(entryPath)) throw Error('INVALID_MOTION_ENTRY')
   const body = await readFile(resolve(entryPath), 'utf8')
@@ -243,13 +274,14 @@ export async function renderCustomMotion(
   )
     throw Error('MOTION_ASSET_LENGTH')
   const frames = Math.round((options.durationUs * fps) / SECOND)
-  const work = await mkdtemp(join(tmpdir(), 'fc-custom-motion-'))
+  const work = await mkdtemp(join(scratch, 'fc-custom-motion-'))
   const cleanup = () => rm(work, { recursive: true, force: true })
   try {
-    const html = /^\s*(?:<!doctype\s+html|<html[\s>])/i.test(body)
-      ? body
-      : composition(body, width, height, frames, options.props)
-    const movPath = await capture(work, html, width, height, frames)
+    const html =
+      project || /^\s*(?:<!doctype\s+html|<html[\s>])/i.test(body)
+        ? body
+        : composition(body, width, height, frames, options.props)
+    const movPath = await capture(work, html, width, height, frames, undefined, project)
     return {
       movPath,
       width,
