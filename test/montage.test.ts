@@ -44,3 +44,42 @@ test('reject unsafe sources, overlapping lines and short or unbounded plans', ()
   for (const end of [0, 1200000, 182e6])
     assert.throws(() => montagePlan({ ...recipe, picture: [{ ...take, end }], voice: [] }))
 })
+
+test('speed retimes linked words, resumes after a natural voice and counts output frames', () => {
+  const plan = montagePlan({
+    ...recipe,
+    picture: [
+      { ...take, speed: 0.5 },
+      { ...other, speed: 2 },
+    ],
+  })
+  assert.deepEqual(
+    plan.picture.map((s) => [s.at, s.frames]),
+    [
+      [0, 60],
+      [2000000, 15],
+    ],
+  )
+  assert.deepEqual(
+    plan.audio.map((s) => [s.source?.start, s.source?.end, s.source?.speed]),
+    [
+      [1e6, 1250000, 0.5],
+      [1e6, 2e6, 1],
+      [1750000, 2e6, 0.5],
+      [1e6, 2e6, 2],
+    ],
+  )
+  const cues = montageCues(plan.audio, () => [
+    { start: 1e6, end: 1200000, text: 'a b', wordStarts: [1e6, 1100000] },
+  ])
+  assert.deepEqual(
+    cues.map((c) => c.wordStarts),
+    [
+      [0, 200000],
+      [500000, 600000],
+      [2000000, 2050000],
+    ],
+  )
+  for (const shot of [{ speed: 0 }, { speed: 2.1 }, { endX: 110 }, { y: -1 }])
+    assert.throws(() => montageSchema.parse({ ...recipe, picture: [{ ...take, ...shot }] }))
+})

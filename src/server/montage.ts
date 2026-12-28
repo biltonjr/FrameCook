@@ -19,6 +19,12 @@ const ffmpeg = (args: string[], cwd: string) =>
     { cwd, timeout: 240000 },
   )
 
+// Evaluate on the output frame clock so the last displayed frame reaches its target.
+function focus(start: number, end: number, frames: number) {
+  if (start === end || frames < 2) return String(start / 100)
+  return `(${start}+${end - start}*(1-cos(PI*n/${frames - 1}))/2)/100`
+}
+
 export async function compose(root: string, store: Store, data: unknown) {
   const recipe = montageSchema.parse(data)
   const plan = montagePlan(recipe)
@@ -60,12 +66,12 @@ export async function compose(root: string, store: Store, data: unknown) {
     for (const shot of plan.picture) {
       const input = file(shot.project)
       const info = await stat(input)
-      const { start, end, frames, x = 50 } = shot
+      const { start, end, frames, x = 50, endX = x, y = 50, endY = y, speed = 1 } = shot
       const key =
         createHash('sha256')
           .update(
             JSON.stringify([
-              1,
+              2,
               shot.project,
               info.size,
               info.mtimeMs,
@@ -74,6 +80,10 @@ export async function compose(root: string, store: Store, data: unknown) {
               end,
               frames,
               x,
+              endX,
+              y,
+              endY,
+              speed,
             ]),
           )
           .digest('hex') + '.mp4'
@@ -102,7 +112,7 @@ export async function compose(root: string, store: Store, data: unknown) {
             '-map_metadata',
             '-1',
             '-vf',
-            `setpts=PTS-STARTPTS,fps=${fps},scale=1080:1920:force_original_aspect_ratio=increase:force_divisible_by=2,crop=1080:1920:(iw-ow)*${x}/100:(ih-oh)/2,setsar=1,tpad=stop_mode=clone:stop_duration=0.2`,
+            `settb=AVTB,setpts=(PTS-STARTPTS)/${speed},fps=${fps},scale=1080:1920:force_original_aspect_ratio=increase:force_divisible_by=2,crop=1080:1920:(iw-ow)*${focus(x, endX, frames)}:(ih-oh)*${focus(y, endY, frames)},setsar=1,tpad=stop_mode=clone:stop_duration=0.2`,
             '-frames:v',
             String(frames),
             '-c:v',
@@ -138,7 +148,7 @@ export async function compose(root: string, store: Store, data: unknown) {
     const labels = plan.audio.map(({ source, duration }, i) => {
       const seconds = duration / SECOND
       let input = 'anullsrc=r=48000:cl=stereo'
-      if (source) {
+      if (source && source.end > source.start) {
         args.push(
           '-threads',
           '1',
@@ -146,11 +156,11 @@ export async function compose(root: string, store: Store, data: unknown) {
           '-ss',
           String(source.start / SECOND),
           '-t',
-          String(seconds),
+          String((source.end - source.start) / SECOND),
           '-i',
           file(source.project),
         )
-        input = `[${++index}:a:0]aresample=48000:first_pts=0,aformat=channel_layouts=stereo,apad`
+        input = `[${++index}:a:0]aresample=48000:first_pts=0,aformat=channel_layouts=stereo${source.speed === 1 ? '' : ',atempo=' + source.speed},apad`
       }
       const label = '[a' + i + ']'
       const fade = Math.min(0.004, seconds / 2)

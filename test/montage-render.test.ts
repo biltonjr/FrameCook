@@ -125,3 +125,86 @@ test('materialize a montage, cache pictures independently and fork saved edits',
     /INVALID_RANGE/,
   )
 })
+
+test('pan and slow motion reach both edges and invalidate cached shots', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'fc-pan-')),
+    store = new Store(':memory:'),
+    id = randomUUID()
+  t.after(async () => {
+    store.db.close()
+    await rm(root, { recursive: true, force: true })
+  })
+  execFileSync('ffmpeg', [
+    '-v',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=red:s=640x180:r=30:d=1,drawbox=x=320:w=320:h=180:c=blue:t=fill',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=440:duration=1',
+    '-c:v',
+    'libx264',
+    '-c:a',
+    'aac',
+    '-f',
+    'mp4',
+    join(root, id + '.video'),
+  ])
+  store.create({
+    id,
+    name: 'Pan',
+    version: 1,
+    width: 640,
+    height: 180,
+    duration: 1e6,
+    clips: [{ title: 'P', start: 0, end: 1e6, x: 50, style: 'off', position: 22, hook: '' }],
+    cues: [{ start: 0, end: 1e6, text: 'one' }],
+  })
+  const shot = { project: id, version: 1, start: 0, end: 500000, x: 0, endX: 100, speed: 0.5 }
+  const result = await compose(root, store, { name: 'test', picture: [shot] })
+  assert.equal(result.project.cues[0].end, 1e6)
+  const file = join(root, result.project.id + '.video')
+  const frames = execFileSync('ffmpeg', [
+    '-v',
+    'error',
+    '-i',
+    file,
+    '-vf',
+    'scale=1:1',
+    '-pix_fmt',
+    'rgb24',
+    '-f',
+    'rawvideo',
+    '-',
+  ])
+  assert.equal(frames.length, 90)
+  assert.ok(frames[0] > 210 && frames.at(-1)! > 210)
+  const pcm = execFileSync('ffmpeg', [
+    '-v',
+    'error',
+    '-ss',
+    '0.7',
+    '-i',
+    file,
+    '-t',
+    '0.1',
+    '-ac',
+    '1',
+    '-ar',
+    '48000',
+    '-f',
+    's16le',
+    '-',
+  ])
+  let cycles = 0
+  for (let i = 2; i < pcm.length; i += 2)
+    if (pcm.readInt16LE(i) > 0 && pcm.readInt16LE(i - 2) <= 0) cycles++
+  assert.ok(Math.abs(cycles - 44) < 3)
+  assert.equal(
+    (await compose(root, store, { name: 'static', picture: [{ ...shot, endX: 0 }] })).cache.hits,
+    0,
+  )
+})

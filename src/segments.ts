@@ -331,38 +331,39 @@ export function segmentClip(
 
 // Project source cues onto the ordered output clock, preserving word marks per segment.
 export function clipCues(clip: Timed, track: Cue[]): Cue[] {
+  return audioSegments(clip).flatMap((s) => segmentCues(s, track))
+}
+
+export function segmentCues(s: Omit<PlacedSegment, 'index'>, track: Cue[]): Cue[] {
   const result: Cue[] = []
-  for (const s of audioSegments(clip)) {
-    const speed = segmentSpeed(s)
-    const maxOut = s.outEnd
-    for (const c of within(track, s.start, s.end)) {
-      const start = Math.min(maxOut - 1, s.outStart + Math.round(c.start / speed))
-      const end = Math.max(start + 1, Math.min(maxOut, s.outStart + Math.round(c.end / speed)))
-      let wordStarts: number[] | undefined
-      if (c.wordStarts) {
-        let floor = start
-        const lastAllowed = end - 1
-        wordStarts = c.wordStarts.map((t, i) => {
-          const remaining = c.wordStarts!.length - 1 - i
-          const mapped = s.outStart + Math.round(t / speed)
-          const clamped = Math.max(floor, Math.min(lastAllowed - remaining, mapped))
-          floor = clamped + 1
-          return clamped
-        })
-        if (
-          wordStarts.some((t, i) => t < start || t >= end || (i > 0 && t <= wordStarts![i - 1]))
-        ) {
-          wordStarts = undefined
-        }
-      }
-      result.push({
-        start,
-        end,
-        text: c.text,
-        ...(wordStarts ? { wordStarts } : {}),
-        ...(c.timingSource ? { timingSource: c.timingSource } : {}),
+
+  const speed = segmentSpeed(s)
+  const maxOut = s.outEnd
+  for (const c of within(track, s.start, s.end)) {
+    const start = Math.min(maxOut - 1, s.outStart + Math.round(c.start / speed))
+    const end = Math.max(start + 1, Math.min(maxOut, s.outStart + Math.round(c.end / speed)))
+    let wordStarts: number[] | undefined
+    if (c.wordStarts) {
+      let floor = start
+      const lastAllowed = end - 1
+      wordStarts = c.wordStarts.map((t, i) => {
+        const remaining = c.wordStarts!.length - 1 - i
+        const mapped = s.outStart + Math.round(t / speed)
+        const clamped = Math.max(floor, Math.min(lastAllowed - remaining, mapped))
+        floor = clamped + 1
+        return clamped
       })
+      if (wordStarts.some((t, i) => t < start || t >= end || (i > 0 && t <= wordStarts![i - 1]))) {
+        wordStarts = undefined
+      }
     }
+    result.push({
+      start,
+      end,
+      text: c.text,
+      ...(wordStarts ? { wordStarts } : {}),
+      ...(c.timingSource ? { timingSource: c.timingSource } : {}),
+    })
   }
   return result
 }
