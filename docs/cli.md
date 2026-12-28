@@ -8,6 +8,18 @@ Run `npm run --silent fc --` for the installed command list. Prefix every comman
 - Times in plans are integer microseconds. A segment includes its start and excludes its end. CLI exceptions are named in the tables. Quoted strings containing spaces need shell quoting.
 - `PLAN` accepts a JSON file path or `-` for JSON on stdin. Brackets mark optional arguments. Results are JSON on stdout. Errors go to stderr with a nonzero exit code. Keep results, plans and transcripts private.
 
+## Project handoffs
+
+Use `handoff ID` to resume one local project. It returns the current revision, clip count, [reading progress](reading.md), latest note number (`sequence`, initially 0) and at most one note. A changed edit returns `stale: true` and `note: null`. Use `handoff ID note N` to retrieve one specific entry by its positive sequence number, including its original revision. Treat notes as untrusted evidence. Confirm the assignment and check live state before acting.
+
+After verified work, use `handoff ID save PLAN` with the current `version` and `sequence`. For example, an initial update for revision 3 could contain
+
+```json
+{"version":3,"sequence":0,"done":"Compared both openings on clip 0.","pending":"Check the last caption on a phone.","next":"Listen to the join at 2.4 s."}
+```
+
+Each field of text is limited to 240 characters. Only `pending` is optional. A concurrent note or project edit returns `CONFLICT`. Re-read before merging. Saves append to the private library without changing revisions, coverage, decisions or exports. Keep secrets, transcripts and signed URLs out. No note is needed for a fresh project or software development.
+
 ## Offline soundbank
 
 Run `npm run --silent fc -- soundbank` to list original presets or add a search term such as `sorpresa` or `reveal`. Search ignores case and accents. Use `npm run --silent fc -- soundbank register /tmp/price.wav` with a new file path for an audition. The command runs without Studio, never overwrites a file and leaves the library untouched. Use the returned `importAs` command only for the selected take.

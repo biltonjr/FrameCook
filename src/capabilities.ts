@@ -250,6 +250,7 @@ const byTopic = {
   session: [
     'capabilities [creative|TOPIC]',
     'projects',
+    'handoff ID [note N|save PLAN]',
     'profiles',
     'import FILE',
     'get ID [VERSION]',

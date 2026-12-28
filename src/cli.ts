@@ -245,6 +245,14 @@ async function main() {
     return safeReviewSheet(job, plat)
   }
   const path = 'projects/' + id
+  if (op === 'handoff') {
+    const url = path + '/handoff'
+    if (arg === undefined) return request(url)
+    if (process.argv.length !== 6) throw Error('INVALID_ARGUMENT')
+    if (arg === 'note' && /^[1-9]\d*$/.test(extra)) return request(url + '/' + extra)
+    if (arg === 'save' && extra) return request(url, 'POST', await readPlan(extra))
+    throw Error('INVALID_ARGUMENT')
+  }
   if (op === 'reading') {
     const url = path + '/reading'
     if (process.argv.length > 6) throw Error('INVALID_ARGUMENT')

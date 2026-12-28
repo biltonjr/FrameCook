@@ -46,7 +46,7 @@ Some tools analyze the outer span. In particular, `analyze` and `align` are limi
 
 | Location under `FRAMECOOK_HOME` | Contents |
 | --- | --- |
-| `projects.sqlite` and sidecars, `<id>.video` | History, render references, decisions, observations and source bytes. Preserve the library together. |
+| `projects.sqlite` and sidecars, `<id>.video` | History, private project handoffs, render references, decisions, observations and source bytes. Preserve the library together. |
 | `motion-scenes/`, `motion-assets/` | Editable HyperFrames source snapshots, registered alpha videos and preview assets referenced by revisions. Preserve these with the library. |
 | `overlays/`, `cutaways/`, `music/` | Private assets used by current and historical edits. |
 | `captions/`, `cache/listening/` | Staged subtitle tracks and private listening copies. Remove unused copies when review is complete. |

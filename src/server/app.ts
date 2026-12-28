@@ -7,6 +7,7 @@ import { audioFile, importAudio, listAudio } from './audio.ts'
 import { importMotionAsset, listMotionAssets, motionPreviewFile } from './motion-assets.ts'
 import { motionReady } from './graphics.ts'
 import { brief, direct } from '../direction.ts'
+import { archivedNote, handoff, saveHandoff } from './handoff.ts'
 import { reading } from './reading.ts'
 import { directDraft, produce, scout } from './production.ts'
 import { deliveries } from './delivery.ts'
@@ -349,6 +350,16 @@ export function application(home: string, port: number) {
     const result = await directDraft(store, root, req.params.id, req.body)
     signal('project ' + result.id)
     res.status(201).json(result)
+  })
+  app.get('/api/projects/:id/handoff', (req, res) => {
+    res.json(handoff(store, req.params.id))
+  })
+  app.get('/api/projects/:id/handoff/:sequence', (req, res) => {
+    const sequence = z.coerce.number().int().positive().parse(req.params.sequence)
+    res.json(archivedNote(store, req.params.id, sequence))
+  })
+  app.post('/api/projects/:id/handoff', (req, res) => {
+    res.status(201).json(saveHandoff(store, req.params.id, req.body))
   })
   app.get('/api/projects/:id/reading', (req, res) => {
     const offset = z.string().regex(/^\d+$/).transform(Number)

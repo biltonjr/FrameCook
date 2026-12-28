@@ -212,6 +212,7 @@ export class Store {
     this.db.exec(`
  PRAGMA journal_mode = WAL;
  CREATE TABLE IF NOT EXISTS revisions(id TEXT, version INTEGER, body TEXT NOT NULL, PRIMARY KEY(id,version));
+ CREATE TABLE IF NOT EXISTS handoffs(project TEXT, sequence INTEGER, version INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY(project,sequence));
  CREATE TABLE IF NOT EXISTS reading(project TEXT, block INTEGER, stamp TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(project,block));
  CREATE TABLE IF NOT EXISTS audits(job TEXT PRIMARY KEY,stamp TEXT NOT NULL,body TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS decisions(fingerprint TEXT NOT NULL,body TEXT NOT NULL);
