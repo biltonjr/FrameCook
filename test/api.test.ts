@@ -22,7 +22,7 @@ test('local API rejects unrecognized hosts', async () => {
   }
 })
 
-test('serve byte ranges and completed exports from a private dot directory', async () => {
+test('serve byte ranges and completed exports from a private dot directory', async (t) => {
   const { writeFile, mkdir } = await import('node:fs/promises')
   const tmp = await mkdtemp(join(tmpdir(), 'fc-api-'))
   const root = join(tmp, '.framecook')
@@ -165,7 +165,15 @@ test('serve byte ranges and completed exports from a private dot directory', asy
       version: 5,
       cues: [{ start: 0, end: 900000, text: secretCue }],
     })
+    const jobs = t.mock.method(store, 'jobs')
+    const read = t.mock.method(store, 'read')
+    const compact = await (await fetch(base + 'status?compact=1')).json()
+    assert.equal(compact.projectCount, 1)
+    assert.equal(read.mock.callCount(), 0)
+    assert.equal(jobs.mock.callCount(), 1)
     const statusRes = await fetch(base + 'status')
+    assert.equal(jobs.mock.callCount(), 2)
+    assert.equal(read.mock.calls.filter((call) => call.arguments[1] === undefined).length, 1)
     assert.equal(statusRes.status, 200)
     const statusText = await statusRes.text()
     assert.ok(!statusText.includes(secretCue))

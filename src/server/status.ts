@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { batch } from './batch.ts'
+import { batchSnapshot } from './batch.ts'
 import { motionReady } from './graphics.ts'
 import { ocrReady } from './ocr.ts'
 import { proxyPath } from './proxy.ts'
@@ -68,9 +68,15 @@ export function serviceStatus(store: Store, root: string, startedAt: number, com
   }[] = []
   let pendingTotal = 0
 
+  const jobsByProject = new Map<string, typeof allJobs>()
+  for (const job of allJobs) {
+    const group = jobsByProject.get(job.project)
+    if (group) group.push(job)
+    else jobsByProject.set(job.project, [job])
+  }
   const projects = store.list().map((summary) => {
     const p = store.read(summary.id)
-    const { rows } = batch(store, p.id)
+    const { rows } = batchSnapshot(store, p, jobsByProject.get(p.id) ?? [])
     const counts = { keep: 0, changes: 0, skip: 0, pending: 0 }
     let renderedClips = 0
     let videoWarnings = 0

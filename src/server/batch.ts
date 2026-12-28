@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { checks, decisions, postChecks, type BatchRow, type Decision } from '../campaign.ts'
-import type { Project } from '../model.ts'
+import type { Job, Project } from '../model.ts'
 import { clipCues } from '../segments.ts'
 import type { Store } from './store.ts'
 import { vocabularySchema } from '../vocabulary.ts'
@@ -73,12 +73,12 @@ export function cutKey(p: Project, i: number) {
   const { post, overlayDeclaration, safePlatform, ...c } = p.clips[i]
   return digest([c, clipCues(c, p.cues)])
 }
-function decisionKey(p: Project, i: number) {
+function decisionKey(p: Project, i: number, cut = cutKey(p, i)) {
   const { overlayDeclaration } = p.clips[i]
   return digest(
     overlayDeclaration
-      ? [p.id, i, cutKey(p, i), p.campaign, overlayDeclaration]
-      : [p.id, i, cutKey(p, i), p.campaign],
+      ? [p.id, i, cut, p.campaign, overlayDeclaration]
+      : [p.id, i, cut, p.campaign],
   )
 }
 function current(store: Store, id: string, v: number) {
@@ -105,21 +105,25 @@ function last(store: Store, key: string): Decision | undefined {
   return row ? JSON.parse(String(row.body)) : undefined
 }
 export function batch(store: Store, id: string) {
-  const p = store.read(id)
-  const history = new Map<number, Project>([[p.version, p]])
-  const jobs = store.jobs().filter((j) => j.project === id && j.status === 'done')
+  return batchSnapshot(store, store.read(id), store.jobs())
+}
+
+export function batchSnapshot(store: Store, p: Project, records: Job[]) {
+  const history = new Map<number, Project>()
+  const jobs = records.filter((j) => j.project === p.id && j.status === 'done')
   const rows: BatchRow[] = p.clips.map((clip, index) => {
     const key = cutKey(p, index)
     const job = jobs.find((j) => {
       if (j.index !== index) return false
-      if (!history.has(j.version)) history.set(j.version, store.read(id, j.version))
+      if (j.version === p.version) return true
+      if (!history.has(j.version)) history.set(j.version, store.read(p.id, j.version))
       return cutKey(history.get(j.version)!, index) === key
     })
     return {
       index,
       flags: checks(p, index),
       postFlags: postChecks(p, index),
-      decision: last(store, decisionKey(p, index)),
+      decision: last(store, decisionKey(p, index, key)),
       job: job?.id,
     }
   })

@@ -54,6 +54,8 @@ Some tools analyze the outer span. In particular, `analyze` and `align` are limi
 | `exports/<job>/`, `deliveries/` | Render files, review sheets and prepared private packages. |
 | `proxies/`, `cache/frames/`, `cache/segments/`, `cache/montage/`, `graphics/` | Edit proxies up to 480 pixels high, source samples, reusable segments and normalized montage shots and animated title strips. These can contain private content. |
 
+Full `status` reads each current project once and groups a single job list by project. It loads older revisions on demand to match finished renders. Use `status --compact` for health, active jobs and project count without loading any project bodies.
+
 Keep one service per library. Check `status` and `jobs` before maintenance. Stop the service before a consistent backup. Keep originals and encrypted or otherwise access-controlled backups. Avoid deleting media based on the latest clip list alone. Older revisions may still use it. Final renders use the original source or fragments prepared from it. A proxy is for playback.
 
 | Symptom | First check |
