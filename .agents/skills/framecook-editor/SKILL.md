@@ -56,6 +56,10 @@ Load only the pass needed for the decision. One agent can carry the same evidenc
 
 Keep a private record of selected and rejected excerpts. For each change, mark its source and output time, intended effect and what would make you remove it. When picture and sound interact, share one [spotting sheet](../../../docs/editorial-direction.md#spot-picture-and-sound) for the same draft before saving or rendering. Load only the relevant craft reference from the role above.
 
+## Combine authorized sources
+
+After coverage and selection, use [compose](../../../docs/cli.md#multi-source-montages) for a picture sequence with linked or detached dialogue. Keep the recipe private. Use the saved montage as the parent for an equal-length version. Check dialogue and caption boundaries after replacing picture or sound. Apply the campaign settings to a fresh montage and verify them again on any variant.
+
 ## Before saving a complex edit
 
 Run `npm run --silent fc -- capabilities` to check current options and local runtime flags. Identify the niche, the viewer's question and the visible or spoken payoff. Use [direction](../../../docs/editorial-direction.md) for the evidence and one check that could make you reject the edit. Keep steps in playback order even when footage moves.

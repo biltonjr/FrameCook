@@ -1,6 +1,6 @@
 # Opening edits on a local workstation
 
-> The basic opening path remains supported. The [graphics benchmark](0004-graphics-benchmark.md) led to an [optional Remotion integration](../../motion/README.md). Ordered segments now also support spoken teasers without transcoding a separate source.
+> The basic opening path remains supported. Following the [graphics benchmark](0004-graphics-benchmark.md), the optional renderer has since moved to [HyperFrames](../../motion/README.md). Ordered segments also support spoken teasers without transcoding a separate source.
 
 ## Decision
 
