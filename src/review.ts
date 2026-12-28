@@ -167,6 +167,35 @@ export function review(p: Project, index: number) {
   }
 }
 
+// Keep actionable checks, omitting dialogue, creative plans and publication copy.
+export function compactReview(r: ReturnType<typeof review>) {
+  return {
+    version: r.version,
+    index: r.index,
+    duration: r.duration,
+    flags: r.flags,
+    warnings: r.plan.warnings,
+    campaignChecks: r.campaignChecks,
+    postChecks: r.postChecks,
+    postManualChecks: r.postManualChecks,
+    safeAreaWarnings: r.safeAreaWarnings,
+    vocabulary: r.vocabulary,
+    platformChecks: Object.values(r.platformPosts)
+      .filter((p) => p.warnings.length || p.campaignChecks.length || p.overFold)
+      .map(({ platform, warnings, campaignChecks, overFold }) => ({
+        platform,
+        warnings,
+        campaignChecks,
+        overFold,
+      })),
+    captionWarnings: r.captionCheck?.warnings,
+    estimatedWordTiming: r.estimatedWordTiming,
+    timingChecks: r.timing?.checks.map(({ word: _word, ...check }) => check),
+    gaps: r.gaps,
+    related: r.related.map(({ title: _title, ...other }) => other),
+  }
+}
+
 // Small handoff for comparing ideas before loading the full technical review.
 // Never infer story beats from an effect, silence or transcript position.
 export function story(report: ReturnType<typeof review>) {

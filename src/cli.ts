@@ -16,7 +16,7 @@ import { alignClip } from './align.ts'
 import { registerOverlay } from './server/overlay.ts'
 import { platforms, type Platform } from './layout.ts'
 import { basePost, tailorClipPosts } from './post.ts'
-import { review, story } from './review.ts'
+import { compactReview, review, story } from './review.ts'
 import { SECOND } from './time.ts'
 import { applyLook, applyTemplate, starters } from './looks.ts'
 import { spot } from './spotting.ts'
@@ -243,9 +243,9 @@ async function main() {
         'style ID INDEX NAME [PLAN] [--full|--captions]',
         'story ID INDEX [PLAN]',
         'spot ID INDEX [PLAN]',
-        'review ID INDEX [PLAN]',
-        'preview ID INDEX [PLAN]',
-        'preview-frames ID INDEX [PLAN]',
+        'review ID INDEX [PLAN] [--compact]',
+        'preview ID INDEX [PLAN] [--compact]',
+        'preview-frames ID INDEX [PLAN] [--compact]',
         'scene ID START_US END_US [COUNT]',
         'frames ID INDEX [COUNT]',
         'tighten ID INDEX [MIN_PAUSE_MS]',
@@ -381,7 +381,15 @@ async function main() {
           })
         : undefined
     if (style && style.positionals.length > 2) throw Error('INVALID_STYLE')
-    const file = style ? style.positionals[1] : extra
+    const inspection = ['review', 'preview', 'preview-frames'].includes(op)
+      ? parseArgs({
+          args: process.argv.slice(5),
+          allowPositionals: true,
+          options: { compact: { type: 'boolean' } },
+        })
+      : undefined
+    if (inspection && inspection.positionals.length > 1) throw Error('INVALID_ARGUMENT')
+    const file = inspection ? inspection.positionals[0] : style ? style.positionals[1] : extra
     const draft = file
       ? draftSchema.parse(
           JSON.parse(file === '-' ? await text(stdin) : await readFile(file, 'utf8')),
@@ -415,7 +423,8 @@ async function main() {
     if (op === 'spot') return spot(p, index)
     const report = review(p, index)
     if (op === 'story') return story(report)
-    if (op === 'review') return report
+    const summary = inspection?.values.compact ? compactReview(report) : report
+    if (op === 'review') return summary
     const { url } = await request(path + '/preview', 'POST', {
       version: p.version,
       index,
@@ -425,7 +434,7 @@ async function main() {
     if (op === 'listen') return { version: p.version, index, ...(await listen(previewPath(url))) }
     const samples =
       op === 'preview-frames' ? await eventFrames(url, p.clips[index], report) : undefined
-    return { url: new URL(url, base).href, review: report, ...samples }
+    return { url: new URL(url, base).href, review: summary, ...samples }
   }
   if (op === 'scene') {
     const scene = await sampleScene(p, Number(arg), Number(extra), {

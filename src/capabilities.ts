@@ -191,9 +191,9 @@ export const capabilities = {
     'track ID INDEX X Y W H',
     'ocr ID INDEX [COUNT]',
     'speakers ID INDEX [--with-vision]',
-    'review ID INDEX [PLAN]',
-    'preview ID INDEX [PLAN]',
-    'preview-frames ID INDEX [PLAN]',
+    'review ID INDEX [PLAN] [--compact]',
+    'preview ID INDEX [PLAN] [--compact]',
+    'preview-frames ID INDEX [PLAN] [--compact]',
   ],
   measurement: {
     outcomes: 'outcomes ID [PLAN]',

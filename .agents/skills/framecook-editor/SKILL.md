@@ -64,7 +64,7 @@ After coverage and selection, use [compose](../../../docs/cli.md#multi-source-mo
 
 Run `npm run --silent fc -- capabilities` to check current options and local runtime flags. Identify the niche, the viewer's question and the visible or spoken payoff. Use [direction](../../../docs/editorial-direction.md) for the evidence and one check that could make you reject the edit. Keep steps in playback order even when footage moves.
 
-Use the [single-clip JSON example](../../../docs/cli.md#inspect-and-plan) to prepare a private draft. Run `npm run --silent fc -- review ID INDEX .framecook/draft.json` followed by `npm run --silent fc -- preview-frames ID INDEX .framecook/draft.json`. Read the warnings, open the relevant JPEGs and play the local URL. Revise the same file and check the affected interval again before a requested save. Neither command saves the edit.
+Use the [single-clip JSON example](../../../docs/cli.md#inspect-and-plan) to prepare a private draft. Run `npm run --silent fc -- preview-frames ID INDEX .framecook/draft.json --compact` once for frames and checks. Omit `--compact` when the full review is needed. Read the warnings, open the relevant JPEGs and play the local URL. Revise the same file and check the affected interval again before a requested save. Preview leaves the edit unsaved.
 
 For interviews and batch comparisons, use the [selection and timing checks](selection.md). For every handoff, give a reason to keep, revise or pass and the main unchecked risk.
 
