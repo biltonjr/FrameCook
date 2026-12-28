@@ -98,3 +98,40 @@ test(
     assert.equal(store.read(id).clips[0].layers!.length, 1)
   },
 )
+
+test('timed templates validate visible frames and pin data as text', async (t) => {
+  const { motionTemplate } = await import('../src/server/motion-templates.ts')
+  const line = { start: 0, end: 410000, text: '</script><script>fail()</script>', emphasis: true }
+  const props = { cues: [line] }
+  assert.equal(motionTemplate('@captions', { props }).options.durationUs, 433333)
+  assert.throws(
+    () => motionTemplate('@captions', { props: { cues: [line, line] } }),
+    /INVALID_TEMPLATE_TIMING/,
+  )
+  assert.throws(
+    () => motionTemplate('@captions', { props, durationUs: 300000 }),
+    /INVALID_TEMPLATE_TIMING/,
+  )
+  assert.throws(() => motionTemplate('@lower-third', { props: { title: 'Hi', accent: 'url(x)' } }))
+  assert.throws(() => motionTemplate('@../x', {}), /UNKNOWN_MOTION_TEMPLATE/)
+  assert.equal(
+    motionTemplate('@lower-third', { props: { title: 'Hi' } }).options.durationUs,
+    3000000,
+  )
+  if (!motionReady()) return
+  const home = await mkdtemp(join(tmpdir(), 'fc-template-'))
+  t.after(() => rm(home, { recursive: true, force: true }))
+  const first = await renderScene(home, '@captions', { props })
+  const html = await readFile(
+    join(home, 'motion-scenes', first.scene, 'source', 'index.html'),
+    'utf8',
+  )
+  assert.ok(!html.includes('fail()'))
+  assert.equal(first.duration, 433333)
+  assert.equal((await renderScene(home, '@captions', { props })).cached, true)
+  const other = await renderScene(home, '@lower-third', {
+    props: { title: 'Demo' },
+    durationUs: 300000,
+  })
+  assert.notEqual(first.scene, other.scene)
+})

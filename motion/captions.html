@@ -1,0 +1,39 @@
+<style>
+  #words {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font:
+      900 min(10vw, 42vh)/1.08 system-ui,
+      sans-serif;
+    letter-spacing: -0.04em;
+    color: white;
+  }
+  #words span {
+    flex: none;
+    white-space: nowrap;
+    paint-order: stroke fill;
+    -webkit-text-stroke: 0.095em #191321;
+    text-shadow:
+      0 0.08em 0.04em #150c1cdb,
+      0 0.12em 0.25em #150c1c99;
+  }
+</style>
+<div id="words"><span></span></div>
+<script>
+  window.drawFrame = (frame, props) => {
+    const root = document.getElementById('fc')
+    const elapsed = (frame * 1000000) / Number(root.dataset.fps)
+    const cue = props.cues.find((c) => c.start <= elapsed && elapsed < c.end)
+    const span = document.querySelector('#words span')
+    span.textContent = cue?.text || ''
+    if (!cue) return
+    const t = Math.min(1, (elapsed - cue.start) / 145000)
+    const zoom = 1 - 0.17 * Math.pow(1 - t, 3) + 0.045 * Math.sin(Math.PI * t)
+    const fit = Math.min(1, (root.clientWidth * 0.89) / Math.max(1, span.offsetWidth))
+    span.style.color = cue.emphasis ? props.accent : 'white'
+    span.style.transform = 'translateY(' + (1 - t) * 0.1 + 'em) scale(' + zoom * fit + ')'
+  }
+</script>

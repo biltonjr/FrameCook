@@ -209,7 +209,7 @@ async function main() {
         'capabilities [creative]',
         'cutaway FILE',
         'motion-asset [FILE [NAME]]',
-        'motion-render DIR_OR_HTML [--attach=ID:VERSION:INDEX:LAYER] [--at=S] [--width=W] [--height=H] [--duration=S] [--name=NAME] [--props=JSON]',
+        'motion-render DIR_OR_HTML_OR_TEMPLATE [--attach=ID:VERSION:INDEX:LAYER] [--at=S] [--width=W] [--height=H] [--duration=S] [--name=NAME] [--props=JSON]',
         'motion-source SCENE DIR',
         'panel [FILE [NAME]]',
         'projects',

@@ -158,9 +158,13 @@ export const capabilities = {
     counterEasings,
     maxLayers,
     motionAssets: 'motion-asset [FILE [NAME]]',
+    templates: {
+      '@captions': 'props: { cues: [{ start, end, text, emphasis? }], accent? }',
+      '@lower-third': 'props: { title, subtitle?, accent? }',
+    },
     editableSource: 'motion-source SCENE DIR',
     customMotionRender:
-      'motion-render DIR_OR_HTML [--attach=ID:VERSION:INDEX:LAYER] [--at=S] [--width=W] [--height=H] [--duration=S] [--name=NAME] [--props=JSON]',
+      'motion-render DIR_OR_HTML_OR_TEMPLATE [--attach=ID:VERSION:INDEX:LAYER] [--at=S] [--width=W] [--height=H] [--duration=S] [--name=NAME] [--props=JSON]',
     motionAssetLimit,
   },
   inserts: { insertModes, insertLimit, maxInserts, import: 'cutaway FILE' },

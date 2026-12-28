@@ -33,3 +33,17 @@ npm run --silent fc -- motion-source SCENE .framecook/scratch/chart-v2
 The first command reads size and duration from the native project, renders silent alpha and attaches one layer at four seconds. It returns the new revision, the rendered asset ID, a source hash (`scene`) and a cache flag. Without `--attach` it only registers the asset and saves the source. Source hash and media ID are distinct. The second command restores the pinned scene into a new directory. Edit it and run the first command with the new folder and current revision. Omit `--at` to preserve an existing layer's timing, placement, path, opacity, visibility and stacking. Supply `--at` to reset its start and span to the rendered duration within the clip. Verify the ending when shortening an animation. Reusing a layer ID of another kind fails. Concurrent project changes raise `CONFLICT`.
 
 The CLI snapshots regular files, excluding dotfiles, `node_modules` and `renders`. Symlinks are rejected. Bundle dependencies locally. The source hash covers nested files. Deterministic scenes reuse registered media when source, renderer version, geometry and clock match. A single HTML fragment is saved as a runnable native document including its supplied properties. A flattened import has no recoverable source. The server never executes custom HTML. Preserve `motion-scenes/` and `motion-assets/` together with the project database. Saved scenes and registered media are outside the disposable render cache.
+
+## Parameterized templates
+
+Use a private JSON file and reuse the same animation across cuts. Run
+`npm run --silent fc -- motion-render @captions --props=.framecook/words.json`.
+Both templates return editable scenes, support the same attachment flags and default to a 920 × 240 transparent strip. Place it inside the destination guide. Disable duplicate captions on the same interval.
+
+```json
+{"accent":"#ffa6d4","cues":[{"start":0,"end":450000,"text":"One more"},{"start":450000,"end":1100000,"text":"try","emphasis":true}]}
+```
+
+Use up to 600 ordered, non-overlapping cues in microseconds relative to the layer. Each must appear for at least one frame. Gaps are transparent. Duration defaults to the last cue rounded up to a frame, with a 200 ms minimum. Keep phrases short. The strip scales long lines to fit.
+
+For a nameplate use `@lower-third` with e.g. `{"title":"Ana","subtitle":"Host","accent":"#80efff"}`. Only title is required. Duration defaults to three seconds. Use `--duration=SECONDS` for an explicit length. Both templates accept an optional six-digit hex accent. Text fields have a 70-character limit and are rendered as plain text.

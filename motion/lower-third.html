@@ -1,0 +1,48 @@
+<style>
+  #plate {
+    position: absolute;
+    inset: 6% 3%;
+    box-sizing: border-box;
+    padding: 0 5%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: #12111bea;
+    border-radius: 4vh;
+    border-left: 1.2vw solid;
+    overflow: hidden;
+    font:
+      800 min(7vw, 31vh)/1.18 system-ui,
+      sans-serif;
+    color: white;
+    letter-spacing: -0.03em;
+  }
+  #plate > * {
+    width: max-content;
+    white-space: nowrap;
+    transform-origin: left center;
+  }
+  #plate small {
+    font-size: 0.64em;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+</style>
+<div id="plate">
+  <div></div>
+  <small></small>
+</div>
+<script>
+  window.drawFrame = (frame, props) => {
+    const plate = document.getElementById('plate')
+    plate.firstElementChild.textContent = props.title
+    plate.lastElementChild.textContent = props.subtitle || ''
+    plate.style.borderColor = plate.lastElementChild.style.color = props.accent
+    for (const line of plate.children)
+      line.style.transform =
+        'scale(' + Math.min(1, (plate.clientWidth * 0.87) / Math.max(1, line.offsetWidth)) + ')'
+    const t = Math.min(1, frame / 7)
+    plate.style.transform = 'translateX(' + -12 * Math.pow(1 - t, 3) + '%)'
+    plate.style.opacity = 0.4 + 0.6 * t
+  }
+</script>

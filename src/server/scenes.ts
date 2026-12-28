@@ -14,6 +14,7 @@ import {
   access,
 } from 'node:fs/promises'
 import { join, resolve, basename, relative, isAbsolute, sep } from 'node:path'
+import { motionTemplate } from './motion-templates.ts'
 import { fps } from '../graphics.ts'
 import { motionAssetId } from '../motion-assets.ts'
 import { SECOND } from '../time.ts'
@@ -74,6 +75,10 @@ export interface SceneOptions {
   name?: string
 }
 export async function renderScene(home: string, entry: string, options: SceneOptions) {
+  if (entry.startsWith('@')) {
+    const template = motionTemplate(entry, options)
+    return renderScene(home, template.entry, template.options)
+  }
   const root = join(home, 'motion-scenes')
   const input = resolve(entry)
   const entryInfo = await lstat(input)
