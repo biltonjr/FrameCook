@@ -192,3 +192,24 @@ See [the CLI implementation](../src/cli.ts), [outcome schema](../src/outcomes.ts
 With permission to retrieve the track, use `youtube-captions VIDEO_ID es` for a creator track or explicitly request `youtube-captions VIDEO_ID es --auto` for an automatic one. Use the 11-character ID and exact language code (e.g. `es-419`). This optional network command runs [yt-dlp](https://github.com/yt-dlp/yt-dlp#subtitle-options) as a separate executable. It requests subtitles only, without user configuration, cookies or generated translations. Install it on PATH or in a dedicated environment with `uv venv .framecook-tools/youtube` and `uv pip install --python .framecook-tools/youtube/bin/python yt-dlp`. No downloader is bundled.
 
 The command prefers VTT, accepts SRT and stages one file privately under `FRAMECOOK_HOME/captions`. Compare the returned source microsecond bounds and `wordTimed` count. Verify language, edit and sync near the start, middle and end using `listen`. Only then use `captions ID FILE` to replace a project's track. Replacing a track can invalidate prior reading notes. A public video may lack an accessible track. If retrieval fails, use an authorized local file or transcribe the audio. The official [YouTube API](https://developers.google.com/youtube/v3/docs/captions/download) supports SRT and VTT with caption editing permission.
+
+## Multi-source montages
+
+Import each authorized video once with `fc import FILE` and use the IDs and revision numbers in `fc projects`. Run `fc compose FILE` or pipe JSON to `fc compose -` (`POST /api/montages`). Replace the example IDs with actual local project IDs.
+
+```json
+{
+  "name": "Two reactions",
+  "picture": [
+    { "project": "11111111-1111-4111-8111-111111111111", "version": 1, "start": 0, "end": 600000, "mute": true },
+    { "project": "22222222-2222-4222-8222-222222222222", "version": 3, "start": 500000, "end": 2000000, "x": 40 }
+  ],
+  "voice": [
+    { "project": "22222222-2222-4222-8222-222222222222", "version": 3, "start": 0, "end": 1200000, "at": 0 }
+  ]
+}
+```
+
+Each range reads original project media with captions from the pinned revision. Times are integer microseconds. Picture plays in order with a 9:16 fill crop (horizontal focus `x` from 0 to 100). Voice replaces linked sound and captions at output time `at`, even across cuts. Non-overlapping lines can come from any imported video with sound. Use `disabled: true` on either track to retain an unused range. Allow 32 ranges per track, at least 100 ms per range and 0.5–180 seconds total.
+
+The response contains a normal editable `project`, its saved `project.montage` recipe and `cache.hits` / `cache.total` for picture encoding. Studio stores a separate 1080×1920 base video per result. Reuse the recipe with a new name and `"from": {"project": "PARENT_ID", "version": 2}` to fork all saved clips, layers and campaign settings at equal duration. Unchanged dialogue keeps manual captions. Changed dialogue regenerates captions from the source revisions. Review timing after every substitution. Omit `from` for a fresh timeline of any supported length.

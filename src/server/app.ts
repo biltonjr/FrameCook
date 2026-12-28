@@ -1,3 +1,4 @@
+import { compose } from './montage.ts'
 import { spokenCaptions } from '../caption-presets.ts'
 import { importInsert, insertFile } from './cutaways.ts'
 import { audioFile, importAudio, listAudio } from './audio.ts'
@@ -373,6 +374,19 @@ export function application(home: string, port: number) {
     res.status(201).json(result)
   })
   let assembling = false
+  app.post('/api/montages', async (req, res) => {
+    if (assembling) throw Error('LEAD_BUSY')
+    const { bsize, bavail } = statfsSync(root)
+    if (bsize * bavail < 5 * 1024 ** 3) throw Error('LOW_SPACE')
+    assembling = true
+    try {
+      const result = await compose(root, store, req.body)
+      signal('project ' + result.project.id)
+      res.status(201).json(result)
+    } finally {
+      assembling = false
+    }
+  })
   app.post('/api/projects/:id/lead', async (req, res) => {
     const data = z
       .object({

@@ -47,7 +47,7 @@ import { loadOverlay } from './overlay.ts'
 import { panSegments, panYSegments, type Edit } from '../model.ts'
 
 const run = promisify(execFile)
-const restrict = ['-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,webm']
+export const restrict = ['-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,webm']
 export async function probe(path: string) {
   const { stdout } = await run(
     'ffprobe',

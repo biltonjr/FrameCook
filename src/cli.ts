@@ -107,6 +107,12 @@ async function main() {
       await rendered.cleanup()
     }
   }
+  if (op === 'compose' && id)
+    return request(
+      'montages',
+      'POST',
+      JSON.parse(id === '-' ? await text(stdin) : await readFile(id, 'utf8')),
+    )
   if (op === 'soundbank') return soundbank(process.argv.slice(3))
   if (op === 'music') {
     if (!id) return request('music')
@@ -154,6 +160,7 @@ async function main() {
         'motion-render ENTRY_HTML [--width=W] [--height=H] [--duration=S] [--name=NAME] [--props=JSON]',
         'panel [FILE [NAME]]',
         'projects',
+        'compose FILE_OR_STDIN',
         'import FILE',
         'music [FILE [neutral|calm|focus|energy]]',
         'sound [FILE]',
