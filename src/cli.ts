@@ -1,5 +1,6 @@
 import { captionPatch, captionPresets } from './caption-presets.ts'
 import { youtubeCaptions } from './youtube-captions.ts'
+import { hyperframesSkills } from './server/hyperframes.ts'
 import { soundbank } from './server/soundbank.ts'
 import { validSourceRange } from './segments.ts'
 import { eventFrames, previewPath } from './server/event-frames.ts'
@@ -80,7 +81,8 @@ async function main() {
       if (!(e instanceof TypeError && (e.cause as NodeJS.ErrnoException)?.code === 'ECONNREFUSED'))
         throw e
     }
-    return capabilityReport(id, runtime)
+    const report = capabilityReport(id, runtime)
+    return id === 'motion' ? { ...report, localSkills: hyperframesSkills() } : report
   }
   if (op === 'cutaway' && id) {
     const data = new FormData()

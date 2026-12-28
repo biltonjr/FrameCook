@@ -19,6 +19,12 @@ Use only trusted local HTML. Keep scenes self-contained. The CLI executes code a
 
 Run `npm run --silent fc -- motion-render .framecook/badge.html --width=600 --height=320 --duration=1`. Optionally pass a JSON object file via `--props=FILE`. A complete native HTML document can instead define its own timeline, dimensions and duration matching the flags. Props are for fragments only. Existing JSX scenes need porting before re-rendering.
 
+## Local skill discovery
+
+Run `npm run --silent fc -- capabilities motion` to locate the optional guides that ship with the local HyperFrames npm package. The [motion skill](../.agents/skills/framecook-motion/SKILL.md) explains which file to open. Only this CLI topic returns `localSkills.version` and the readable `SKILL.md` paths in `localSkills.files`. Keep local paths private. Discovery follows the configured executable through npm symlinks on every call. It reads package metadata without running HyperFrames, loading the guides or installing anything.
+
+The local lookup works with Studio offline. `runtime.motion` separately describes the running Studio. A standalone wrapper, missing CLI or unrecognized package can return `localSkills: null`. A recognized package can expose only some guides. Use the available files and FrameCook's examples below. To point at a different installation use the package executable in `FRAMECOOK_HYPERFRAMES`.
+
 ## Edit native projects directly
 
 Use a dedicated, private HyperFrames folder for each editable composition. Keep its `index.html`, styles, scripts, local fonts and other dependencies together. Work directly in those files. For a visual check run `hyperframes preview .framecook/scratch/chart --no-open` on loopback. Keep dynamic labels in data and render them with `textContent`. The source is executable code. Only render trusted, reviewed projects.

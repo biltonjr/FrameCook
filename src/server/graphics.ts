@@ -1,6 +1,5 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { accessSync, constants, statSync } from 'node:fs'
 import {
   cp,
   copyFile,
@@ -13,33 +12,17 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { delimiter, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { fps, stripHeight, type GraphicPlan } from '../graphics.ts'
 import { minMotionAssetDuration, motionAssetLimit } from '../motion-assets.ts'
 import { SECOND } from '../time.ts'
+import { hyperframesExecutable } from './hyperframes.ts'
 
 const run = promisify(execFile)
 const root = resolve(import.meta.dirname, '../..')
 
-function executable() {
-  const override = process.env.FRAMECOOK_HYPERFRAMES
-  const candidates = override
-    ? [resolve(override)]
-    : (process.env.PATH ?? '')
-        .split(delimiter)
-        .filter(Boolean)
-        .map((dir) => resolve(dir, 'hyperframes'))
-  return candidates.find((file) => {
-    try {
-      accessSync(file, constants.X_OK)
-      return statSync(file).isFile()
-    } catch {
-      return false
-    }
-  })
-}
-export const motionReady = () => !!executable()
+export const motionReady = () => !!hyperframesExecutable()
 
 export function cacheKey(plan: GraphicPlan, revision: string) {
   return createHash('sha256')
@@ -107,7 +90,7 @@ async function capture(
   assets?: { code: string; css: string },
   project?: string,
 ) {
-  const binary = executable()
+  const binary = hyperframesExecutable()
   if (!binary) throw Error('MOTION_UNAVAILABLE')
   const dir = join(work, 'scene')
   if (project) await cp(project, dir, { recursive: true })
@@ -235,7 +218,7 @@ export async function layer(
 
 // Read dimensions from the same native project HyperFrames will render.
 export async function projectInfo(dir: string) {
-  const binary = executable()
+  const binary = hyperframesExecutable()
   if (!binary) throw Error('MOTION_UNAVAILABLE')
   const { stdout } = await run(binary, ['info', dir, '--json'], {
     env: { ...process.env, HYPERFRAMES_TELEMETRY_DISABLED: '1' },

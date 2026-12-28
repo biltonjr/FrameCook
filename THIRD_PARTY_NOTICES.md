@@ -43,7 +43,7 @@ ZIP downloads use [yazl](https://github.com/thejoshwolfe/yazl) by Josh Wolfe (MI
 
 ## Optional local motion renderer
 
-FrameCook invokes the separately installed [HyperFrames CLI](https://github.com/heygen-com/hyperframes) by HeyGen (Apache-2.0, tested with 0.10.62). No CLI code or browser binaries are redistributed. See [setup](motion/README.md).
+FrameCook invokes the separately installed [HyperFrames CLI](https://github.com/heygen-com/hyperframes) by HeyGen (Apache-2.0, tested with 0.10.62). On request, FrameCook locates the original skill guides in that installation. No CLI code, guides or browser binaries are redistributed. See [setup](motion/README.md).
 
 ## Optional subtitle retrieval
 
