@@ -187,3 +187,25 @@ test('importMotionAsset preserves alpha channel, builds webm preview and composi
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('import retains motion past twelve seconds', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fc-long-motion-'))
+  try {
+    const path = join(dir, 'long.mov')
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=red:s=64x64:r=30:d=13,format=argb',
+      '-c:v',
+      'qtrle',
+      path,
+    ])
+    const asset = await importMotionAsset(dir, path, 'Long')
+    assert.equal(asset.duration, 13_000_000)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

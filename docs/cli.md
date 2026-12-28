@@ -88,7 +88,7 @@ For captioned sources, CLI `produce` and `direct` require [recorded reviews and 
 | Command                                  | Effect                                                                                                                                                               |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `cutaway FILE`                           | Import authorized B-roll (image or video up to 100 MiB). Store a silent copy locally and return its asset hash and duration in microseconds.                         |
-| `motion-asset [FILE [NAME]]`             | List transparent motion assets, or import a silent alpha `.mov`/`.webm`/`.png` (0.2–12 s, up to 100 MiB) normalized to lossless `qtrle` + transparent VP9 preview.   |
+| `motion-asset [FILE [NAME]]`             | List transparent motion assets, or import a silent alpha `.mov`/`.webm`/`.png` (0.2–180 s, up to 100 MiB) normalized to lossless `qtrle` + transparent VP9 preview.   |
 | `motion-render ENTRY_HTML [FLAGS]`        | Render a local standalone HyperFrames HTML scene (`--width`, `--height`, `--duration`, `--name`, `--props`) to transparent RGBA and register it as a motion asset. |
 | `panel [FILE [NAME]]`                    | List reusable bottom-panel images, or import an authorized PNG/JPG/WebP (up to 25 MiB, 24 MP) normalized to a private 1080 × 960 PNG for `split-photo` clips.  |
 | `import FILE`                            | Copy one local source into a new project.                                                                                                                            |

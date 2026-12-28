@@ -10,7 +10,7 @@ import {
   clipCallouts,
 } from '../callouts.ts'
 import { insertFilter, verifiedInsert } from './cutaways.ts'
-import { motionLayerFilter, verifiedMotionAsset } from './motion-assets.ts'
+import { motionLayerFilter, stageMotion, verifiedMotionAsset } from './motion-assets.ts'
 import { wordEffect } from '../emphasis.ts'
 import { captionColor, fps, graphicPlan, readableOn, stripInset } from '../graphics.ts'
 import { captionLayer, clipLayers, layerAssEvents, layerAssStyleLine } from '../layers.ts'
@@ -639,13 +639,22 @@ async function renderProject(
   for (const [i, item] of outItems.entries())
     await writeFile(join(dir, 'insert' + i + '.mp4'), await verifiedInsert(home, item))
   const motionItems: { layer: import('../layers.ts').PlacedLayer; file: string; tag: string }[] = []
+  const stagedMotion = new Map<string, { file: string; duration: number }>()
   for (const [i, item] of clipLayers(clip)
     .filter((l) => l.kind === 'motion')
     .entries()) {
-    const file = 'mlayer' + i + '.mov'
-    const { data } = await verifiedMotionAsset(home, item)
-    await writeFile(join(dir, file), data)
-    motionItems.push({ layer: item, file, tag: String(i) })
+    if (!item.asset) throw Error('MISSING_MOTION_ASSET')
+    let staged = stagedMotion.get(item.asset)
+    if (!staged) {
+      const file = 'mlayer' + i + '.mov'
+      const { movPath, meta } = await verifiedMotionAsset(home, item)
+      await rm(join(dir, file), { force: true })
+      await stageMotion(movPath, join(dir, file))
+      staged = { file, duration: meta.duration }
+      stagedMotion.set(item.asset, staged)
+    }
+    if ((item.offset ?? 0) >= staged.duration) throw Error('INVALID_MOTION_RANGE')
+    motionItems.push({ layer: item, file: staged.file, tag: String(i) })
   }
   const motionUnder = motionLayerFilter(motionItems.filter((m) => m.layer.resolvedOrder < 50))
   const motionOver = motionLayerFilter(motionItems.filter((m) => m.layer.resolvedOrder >= 50))

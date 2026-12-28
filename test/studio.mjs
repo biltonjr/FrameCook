@@ -743,6 +743,12 @@ try {
   await montage.locator('.monitor').waitFor()
   const form = montage.locator('.montage')
   for (const variant of [false, true]) {
+    const layers = montage.locator('.layers-panel')
+    await layers.locator('summary').click()
+    await layers.getByRole('button', { name: 'Motion', exact: true }).click()
+    assert.equal(await layers.getByLabel(/Duration/).getAttribute('min'), '0.2')
+    assert.ok(await layers.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    await layers.locator('summary').click()
     await montage.locator('button.project').click()
     await form.locator('summary').click()
     if (!variant) {

@@ -23,7 +23,7 @@ export type MaskMode = (typeof maskModes)[number]
 export const counterEasings = ['linear', 'easeOut', 'easeInOut'] as const
 export type CounterEasing = (typeof counterEasings)[number]
 
-export const maxLayers = 16
+export const maxLayers = 64
 export const minLayerDuration = 200_000
 export const maxLayerPathPoints = 60
 

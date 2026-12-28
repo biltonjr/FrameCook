@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { createReadStream } from 'node:fs'
+import { link, copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { motionGeometry, type PlacedLayer } from '../layers.ts'
@@ -13,7 +14,18 @@ import {
 import { SECOND } from '../time.ts'
 
 const run = promisify(execFile)
-const hash = (b: Buffer) => createHash('sha256').update(b).digest('hex')
+async function hash(file: string) {
+  const h = createHash('sha256')
+  for await (const chunk of createReadStream(file)) h.update(chunk)
+  return h.digest('hex')
+}
+
+export async function stageMotion(source: string, target: string) {
+  await link(source, target).catch(async (e) => {
+    if (e.code !== 'EXDEV') throw e
+    await copyFile(source, target)
+  })
+}
 
 export function motionAssetFile(home: string, id: string) {
   return join(home, 'motion-assets', motionAssetId.parse(id) + '.mov')
@@ -56,6 +68,7 @@ async function probeStream(path: string) {
   const stream = parsed.streams?.[0]
   if (!stream?.width || !stream?.height) throw Error('INVALID_MEDIA')
   return {
+    codec: stream.codec_name,
     width: Number(stream.width),
     height: Number(stream.height),
     pixFmt: String(stream.pix_fmt ?? ''),
@@ -70,6 +83,7 @@ export async function importMotionAsset(
   home: string,
   filePath: string,
   name: string,
+  captured = false,
 ): Promise<MotionAsset> {
   const dir = join(home, 'motion-assets')
   await mkdir(dir, { recursive: true, mode: 0o700 })
@@ -89,48 +103,50 @@ export async function importMotionAsset(
       "scale=w='min(1080,iw)':h='min(1920,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,fps=30,format=argb" +
       (isImage ? ',tpad=stop_mode=clone:stop_duration=4' : '')
 
-    await run(
-      'ffmpeg',
-      [
-        '-v',
-        'error',
-        '-y',
-        '-nostdin',
-        '-threads',
-        '2',
-        '-protocol_whitelist',
-        'file',
-        '-format_whitelist',
-        'mov,matroska,webm,png_pipe,webp_pipe',
-        '-i',
-        filePath,
-        '-map',
-        '0:v:0',
-        '-an',
-        '-map_metadata',
-        '-1',
-        '-map_chapters',
-        '-1',
-        '-t',
-        String(motionAssetLimit / SECOND),
-        '-vf',
-        scaleFilter,
-        '-c:v',
-        'qtrle',
-        '-pix_fmt',
-        'argb',
-        tmpMov,
-      ],
-      { timeout: 120000 },
-    )
+    if (captured && info.codec === 'qtrle' && info.pixFmt === 'argb')
+      await stageMotion(filePath, tmpMov)
+    else
+      await run(
+        'ffmpeg',
+        [
+          '-v',
+          'error',
+          '-y',
+          '-nostdin',
+          '-threads',
+          '2',
+          '-protocol_whitelist',
+          'file',
+          '-format_whitelist',
+          'mov,matroska,webm,png_pipe,webp_pipe',
+          '-i',
+          filePath,
+          '-map',
+          '0:v:0',
+          '-an',
+          '-map_metadata',
+          '-1',
+          '-map_chapters',
+          '-1',
+          '-t',
+          String(motionAssetLimit / SECOND),
+          '-vf',
+          scaleFilter,
+          '-c:v',
+          'qtrle',
+          '-pix_fmt',
+          'argb',
+          tmpMov,
+        ],
+        { timeout: 600000 },
+      )
 
     const outInfo = await probeStream(tmpMov)
     const duration = Math.floor((outInfo.nbFrames * SECOND) / 30)
     if (!(duration >= minMotionAssetDuration && duration <= motionAssetLimit))
       throw Error('MOTION_ASSET_LENGTH')
 
-    const movBytes = await readFile(tmpMov)
-    const id = hash(movBytes)
+    const id = await hash(tmpMov)
 
     // Companion VP9 alpha webm for fast transparent playback in Chromium/Firefox preview.
     await run(
@@ -163,7 +179,7 @@ export async function importMotionAsset(
         '6',
         tmpWebm,
       ],
-      { timeout: 120000 },
+      { timeout: 600000 },
     )
 
     const asset: MotionAsset = {
@@ -209,19 +225,19 @@ export async function verifiedMotionAsset(home: string, layer: PlacedLayer) {
   if (!layer.asset) throw Error('MISSING_MOTION_ASSET')
   const movPath = motionAssetFile(home, layer.asset)
   const metaPath = motionMetaFile(home, layer.asset)
-  const [data, metaRaw] = await Promise.all([
-    readFile(movPath).catch(() => {
+  const [digest, metaRaw] = await Promise.all([
+    hash(movPath).catch(() => {
       throw Error('MISSING_MOTION_ASSET')
     }),
     readFile(metaPath, 'utf8').catch(() => {
       throw Error('MISSING_MOTION_ASSET')
     }),
   ])
-  if (hash(data) !== layer.asset) throw Error('CHANGED_MOTION_ASSET')
+  if (digest !== layer.asset) throw Error('CHANGED_MOTION_ASSET')
   const meta = JSON.parse(metaRaw) as MotionAsset
   const offset = layer.offset ?? 0
   if (offset < 0 || offset >= meta.duration) throw Error('INVALID_MOTION_RANGE')
-  return { data, meta }
+  return { movPath, meta }
 }
 
 // Project the same piecewise linear path used by layerPositionAt onto the FFmpeg clock.

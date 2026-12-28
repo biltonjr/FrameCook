@@ -12,7 +12,7 @@ import {
   type PointerDirection,
 } from '../layers.ts'
 import type { Edit } from '../model.ts'
-import type { MotionAsset } from '../motion-assets.ts'
+import { motionAssetLimit, type MotionAsset } from '../motion-assets.ts'
 import { sourceToOutput } from '../segments.ts'
 import { clock, SECOND } from '../time.ts'
 import type { Translate } from './timeline.tsx'
@@ -72,7 +72,7 @@ export function LayersPanel({
     setSelectedAsset(id)
     const found = list.find((a) => a.id === id)
     if (!found) return
-    setSeconds(Math.min(12, Math.max(0.4, Number((found.duration / SECOND).toFixed(1)))))
+    setSeconds(found.duration / SECOND)
     setBoxWidth(Math.min(100, Math.max(12, Math.round((found.width / 1080) * 100))))
     setBoxHeight(Math.min(100, Math.max(10, Math.round((found.height / 1920) * 100))))
   }
@@ -206,7 +206,11 @@ export function LayersPanel({
               type="button"
               className={kind === k ? 'chosen' : ''}
               aria-pressed={kind === k}
-              onClick={() => setKind(k)}
+              onClick={() => {
+                setKind(k)
+                if (k === 'motion') pickMotionAsset(selectedAsset)
+                else if (kind === 'motion') setSeconds(2.2)
+              }}
             >
               {kindLabels[k]}
             </button>
@@ -329,8 +333,8 @@ export function LayersPanel({
             {uploadErr && (
               <small role="alert">
                 {t(
-                  'No se pudo importar. Usa .mov, .webm o .png de 0,2–12 s.',
-                  'Import failed. Use .mov, .webm or .png (0.2–12 s).',
+                  'No se pudo importar. Usa .mov, .webm o .png de 0,2–180 s.',
+                  'Import failed. Use .mov, .webm or .png (0.2–180 s).',
                 )}
               </small>
             )}
@@ -409,9 +413,17 @@ export function LayersPanel({
             {t('Duración', 'Duration')} · {seconds.toFixed(1)} s
             <input
               type="range"
-              min={0.4}
-              max={6}
-              step={0.2}
+              min={kind === 'motion' ? 0.2 : 0.4}
+              max={
+                kind === 'motion'
+                  ? Math.min(
+                      totalDuration,
+                      motionAssets.find((a) => a.id === selectedAsset)?.duration ??
+                        motionAssetLimit,
+                    ) / SECOND
+                  : 6
+              }
+              step={kind === 'motion' ? 0.01 : 0.2}
               value={seconds}
               onChange={(e) => setSeconds(+e.target.value)}
             />
