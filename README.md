@@ -1,5 +1,9 @@
 # FrameCook
 
+For current campaign work, FrameCook is the workspace for creative direction, audiovisual resources, review and version history. Agents produce clips directly from authorized files with tools chosen for each scene. Follow [AGENTS.md](AGENTS.md) and the [session guide](docs/handoff.md). The Studio material below documents the historical editor workflow and is outside the active production process.
+
+## Historical Studio reference
+
 FrameCook turns local recordings into vertical clips. A person edits in a bilingual Spanish/English browser studio. An agent can use the same projects from a terminal to find moments, plan cuts, render alternatives and inspect the results. It works with interviews, demonstrations and action footage, including scenes without dialogue.
 
 **Early preview · Linux · Single user**. React and Express share TypeScript editing logic. SQLite keeps revisions. FFmpeg renders 1080 × 1920 MP4s. The base editor runs locally without Python, a model account or a campaign integration. The publisher makes the final decision.
@@ -33,7 +37,7 @@ Open [Studio on loopback](http://127.0.0.1:3210). For an existing installation, 
 3. Review the surrounding footage, set in and out with **I** and **O**, or assemble ordered segments. Check framing in 9:16. For dialogue try Karaoke with a two-word window. Check the brief before adding graphics or music.
 4. Save and export. Inspect the MP4, captions and audio. The queue offers MP4, SRT and ASS. Browser wrapping and the final render can differ. A draft or delivery can still have warnings.
 
-### Work with an agent
+### Historical Studio agent workflow
 
 Start a second terminal in the same checkout. The following queries leave the project unchanged.
 
