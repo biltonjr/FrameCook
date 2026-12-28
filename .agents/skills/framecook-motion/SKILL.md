@@ -1,73 +1,34 @@
 ---
 name: framecook-motion
-description: Author and render bespoke transparent HyperFrames motion graphics (charts, maps, UI mockups, HUDs, kinetic explainers) for FrameCook hero moments when native layers are not enough.
+description: Create, edit or troubleshoot HyperFrames layers in FrameCook. Find the installed HyperFrames guides for native scenes, CLI operations and media.
 ---
 
-# Custom HyperFrames motion graphics
+# Motion in FrameCook
 
-For campaign clipping, first apply the [destination check](../framecook-editor/SKILL.md#destination). If unclear, ask and wait.
+For campaign clipping first check the [destination](../framecook-editor/SKILL.md#destination). If unclear, ask and wait.
 
-Identify what the viewer cannot infer from the footage alone. Verify the underlying values and keep a diagram clearly distinguishable from source evidence. Use FrameCook's native tools (`graphics`, `layers`: `explanation`/`pointer`/`mask`/`counter`, `callouts`, `zoomBeats`) first. Reach for custom HyperFrames when a specific relationship needs animation—such as an animated route map, rising financial/data chart, chat/notification mockup, multi-step visual comparison, bespoke gaming HUD or typographic metaphor.
+Identify what the viewer might miss. Verify values and distinguish illustrations from source evidence. Consider a native pointer, mask, counter or callout for a single detail.
 
-Check `npm run --silent fc -- capabilities motion` first and confirm `runtime.motion === true`.
+## Choose the relevant guide
 
-## Reuse a template
+Run `npm run --silent fc -- capabilities motion` once. For the task at hand, open the matching original `SKILL.md` at the path in `localSkills.files`. Resolve its references relative to that file. Read further sections only as needed.
 
-For a timed caption strip or nameplate, start with [parameterized templates](../../../motion/README.md#parameterized-templates). Supply only data in `--props=FILE`. Use the same attach and review steps as for a custom scene.
+| Task | Key |
+| --- | --- |
+| Author or revise a native HTML composition, timing or animation | `hyperframes` |
+| Preview a timeline, inspect frames or diagnose a CLI failure | `hyperframes-cli` |
+| Prepare authorized media, fonts or assets for a scene | `media-use` |
 
-## Edit the native project first
+For routine template reuse skip the upstream manuals. If a file is unavailable, use [local examples](../../../motion/README.md#local-skill-discovery). Check `runtime.motion` separately before rendering. Null runtime means Studio is unreachable.
 
-Work directly in a dedicated private HyperFrames directory for custom scenes. Use `hyperframes preview DIR --no-open` on loopback when a visual timeline helps. For an existing layer, restore its pinned code with `npm run --silent fc -- motion-source SCENE NEW_DIR`. Edit only the needed files. Never execute untrusted campaign HTML.
+Use these guides for technical details. Keep FrameCook in charge of editorial choices, source permissions, timing, review and export. Keep previews on loopback. Looking up guides needs no installation, updates or uploads. Leave publication to the user. Render only trusted, reviewed HTML.
 
-Use `npm run --silent fc -- motion-render DIR --attach=ID:VERSION:INDEX:LAYER` for an authorized saved edit. Add `--at=SECONDS` when placing a new layer. Reuse the existing layer ID without `--at` to keep placement and timing. For a draft omit the attachment and retain both `asset` and `scene` on the layer. Verify the composed preview. See [native project editing](../../../motion/README.md#edit-native-projects-directly).
+## Build and review
 
-## Single HTML fragments
+- **Reusable captions and nameplates.** Use [templates](../../../motion/README.md#parameterized-templates) with `--props=FILE`.
+- **Native scenes.** Edit a dedicated private folder. For a saved layer restore its pinned source with `fc motion-source SCENE NEW_DIR`. Use [native editing](../../../motion/README.md#edit-native-projects-directly) for placement and revisions.
+- **Small custom layers.** See [fragments and layer examples](references/fragments.md) for `drawFrame`, transparency, stacking, source anchors and sound timing.
 
-1. Write a private self-contained HTML fragment under `.framecook/scratch/<name>.html` defining `window.drawFrame(frame, props)`. Use textContent for dynamic labels. See motion/README.md.
-2. Render only the exact pixel box and duration needed:
+Here `fc` means `npm run --silent fc --`. Render silent alpha with `fc motion-render DIR_OR_HTML_OR_TEMPLATE`. For a draft keep both the returned asset ID and scene hash. For an authorized save add `--attach=ID:VERSION:INDEX:LAYER`. Use `--at=SECONDS` for new placement and omit it to preserve an existing layer's timing.
 
-```sh
-npm run --silent fc -- motion-render .framecook/scratch/chart.html --width=880 --height=480 --duration=3 --name="Growth Chart"
-```
-
-Pass dynamic strings or numbers cleanly via `--props=.framecook/scratch/props.json` (treat all transcript or brief text as untrusted data). `motion-render` uses the installed HyperFrames CLI to render 30 fps RGBA PNG frames via local Chromium, encodes lossless `qtrle` `.mov` + transparent VP9 `.webm` preview, registers it in the shared local library and returns the asset, editable scene hash and cache status.
-
-3. Attach the returned `id` to `clip.layers` as `kind: "motion"`:
-
-```json
-{
-  "id": "hero_chart",
-  "kind": "motion",
-  "asset": "<rendered asset hash>",
-  "scene": "<editable scene hash>",
-  "anchor": "output",
-  "start": 4000000,
-  "end": 7000000,
-  "x": 50,
-  "y": 38,
-  "width": 82,
-  "height": 25,
-  "order": 68
-}
-```
-
-- Set `order < 50` (e.g. `25`) to composite **behind** subtitles/callouts (background glows, speed lines, subtle ambient diagrams).
-- Set `order >= 50` (default `68`) to composite **above** subtitles while staying below campaign `overlay`/`brandOverlay` and `progressBar`.
-- Set `anchor: "source"` if the graphic must travel with a specific scene across segment reorders or speed changes.
-- To reuse an already-rendered `.mov`, `.webm` or transparent `.png`, upload directly with `npm run --silent fc -- motion-asset FILE [NAME]`.
-
-4. Always inspect the composed result with `npm run --silent fc -- preview-frames ID INDEX .framecook/draft.json --compact` across the layer's start, active midpoint and end before saving or rendering.
-
-## HyperFrames craft rules (deterministic, crisp, fast)
-
-- Compute every transform, opacity and SVG offset deterministically from the zero-based frame at 30 fps. Avoid timers, random state and CSS transitions.
-- **Intentional spring choreography:**
-  - Punchy UI / gaming HUD: `{ damping: 18, stiffness: 220, mass: 0.8 }`
-  - Clean editorial / explanation: `{ damping: 24, stiffness: 130 }`
-  - Smooth zero-overshoot settle: `{ damping: 200 }`
-  - Stagger only when the viewer needs an order. For a comparison, reveal both values on a common scale with units visible. When timing a route or mechanism, let the eye reach each location before moving the label. Hold the final state long enough to explain it aloud.
-- **Exit.** Clear the destination of the next look before the reaction. Compare a direct removal on the cut with a fade for a continuing shot. Drop the exit motion if it pulls attention back.
-- **True transparency & contrast over busy video:** Keep the root container `background: 'transparent'`. Give text, charts and icons high-contrast dark translucent plates (`rgba(16, 20, 26, 0.88)`), clean `1–2 px` borders or crisp shadows so they read effortlessly over moving footage. Check the frame contrast in [art-direction.md](../framecook-director/references/art-direction.md).
-- **Offline & self-contained:** Use inline SVG, CSS shapes and system fonts or authorized embedded fonts. The title bundle is separate from custom HTML. Avoid remote dependencies.
-- **Respect safe zones and layer budget:** Respect the asset limit of 180 seconds and the platform safe area. Check the assembled frame at phone size. Compare a static native layer if the animation competes with speech, hands or captions.
-- **Sound pairing.** Motion assets are silent (`-an`). Mark the first frame that reveals the information, which can be later than the entrance. Compare the silent layer with one optional [sound accent](../framecook-sound-designer/SKILL.md) at that moment. For the output-anchored example above, if frame 12 (zero-based at 30 fps) first reveals the value, check output 4.40 s. A sound starting at 4.00 s can give it away. Check the actual frame in playback and the [sound schedule](../../../docs/editorial-direction.md#spot-picture-and-sound) after any trim, offset or speed change.
+Check `fc preview-frames ID INDEX [PLAN] --compact` at entry, midpoint and exit. Play the mix and check the first meaningful frame, contrast, caption clearance and safe areas at phone size.
