@@ -761,12 +761,25 @@ try {
     } else {
       await form.getByLabel('Focus X %').first().fill('25')
       await form.getByText('Create variant').waitFor()
+      await form.getByLabel('End X %').first().fill('85')
+      await form.getByLabel('Speed ×').first().fill('0.5')
+      await form.getByLabel('Saved edits').selectOption('shots')
+      await form.getByText('Create variant').waitFor()
     }
     assert.ok(await form.evaluate((el) => el.scrollWidth <= el.clientWidth))
     const response = montage.waitForResponse((res) => res.url().endsWith('/api/montages'))
     await form.locator('.assemble').click()
     const result = await (await response).json()
-    assert.equal(result.project?.duration, 1800000, JSON.stringify(result.error))
+    assert.equal(
+      result.project?.duration,
+      variant ? 2800000 : 1800000,
+      JSON.stringify(result.error),
+    )
+    if (variant) {
+      assert.equal(result.project.montage.from.retime, 'shots')
+      assert.equal(result.project.montage.picture[0].endX, 85)
+      assert.equal(result.project.clips[0].end, 2800000)
+    }
     assert.equal(result.cache.hits, variant ? 1 : 0)
     await form.waitFor({ state: 'detached' })
     await montage.setViewportSize({ width: 390, height: 820 })

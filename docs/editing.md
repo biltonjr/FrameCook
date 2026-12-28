@@ -187,11 +187,11 @@ More than four simultaneous words (`DENSE_CAPTION`) and more than 20 characters 
 
 ## Picture and voice from multiple videos
 
-Import the videos into the library. Save any pending work, then open **Projects → Multi-source montage**. The first shot starts with the current clip's raw source bounds. Each row references original media and a caption revision. Use the source selector, in/out seconds and horizontal focus to prepare a shot. Add shots in order, move them with the arrows or switch off **Active** to keep unused takes. Muting a shot silences its linked sound.
+Import the videos into the library. Save any pending work, then open **Projects → Multi-source montage**. The first shot starts with the current clip's raw source bounds. Each row references original media and a caption revision. Use the source selector, in/out seconds and playback speed to prepare a shot. Set a starting focus and optional end focus on either axis in percent. Leave an end blank to keep a fixed crop. Only overflowing axes move. Linked audio and captions follow speed. Add shots in order, move them with the arrows or switch off **Active** to keep unused takes. Muting a shot silences its linked sound.
 
 The upper bar shows active shots and the lower bar shows dialogue. Use **+ Voice** to place a line from any video at an absolute time in seconds. The line replaces dialogue across picture cuts and carries its captions. After a reorder check those fixed positions. **Create new montage** opens an independent project for playback, captions, graphics and export.
 
-Reopen the panel on a saved montage to change the recipe. **Create variant** copies the saved clips and layers when total duration matches. Changing the sound rebuilds captions. To change length, create a new montage and apply timed edits on its new clock. The previous project remains available. See the [recipe format and limits](cli.md#multi-source-montages).
+Reopen the panel on a saved montage to change the recipe. **Create variant** copies the saved clips and layers when total duration matches. Changing the sound rebuilds captions. When changing length, choose **Match by shot** to line up corresponding shot boundaries or **Scale timeline** for a proportional fit. The default starts fresh. Review mapped layers, motion, dialogue and captions before export. The previous project remains available. See the [recipe format and limits](cli.md#multi-source-montages).
 
 ### Volume automation
 
