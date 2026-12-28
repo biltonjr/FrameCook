@@ -9,7 +9,7 @@ For campaign clipping, first apply the [destination check](../framecook-editor/S
 
 Identify what the viewer cannot infer from the footage alone. Verify the underlying values and keep a diagram clearly distinguishable from source evidence. Use FrameCook's native tools (`graphics`, `layers`: `explanation`/`pointer`/`mask`/`counter`, `callouts`, `zoomBeats`) first. Reach for custom HyperFrames when a specific relationship needs animation—such as an animated route map, rising financial/data chart, chat/notification mockup, multi-step visual comparison, bespoke gaming HUD or typographic metaphor.
 
-Check `npm run --silent fc -- capabilities` first and confirm `runtime.motion === true`.
+Check `npm run --silent fc -- capabilities motion` first and confirm `runtime.motion === true`.
 
 ## Reuse a template
 
@@ -56,7 +56,7 @@ Pass dynamic strings or numbers cleanly via `--props=.framecook/scratch/props.js
 - Set `anchor: "source"` if the graphic must travel with a specific scene across segment reorders or speed changes.
 - To reuse an already-rendered `.mov`, `.webm` or transparent `.png`, upload directly with `npm run --silent fc -- motion-asset FILE [NAME]`.
 
-4. Always inspect the composed result with `npm run --silent fc -- preview-frames ID INDEX .framecook/draft.json` across the layer's start, active midpoint and end before saving or rendering.
+4. Always inspect the composed result with `npm run --silent fc -- preview-frames ID INDEX .framecook/draft.json --compact` across the layer's start, active midpoint and end before saving or rendering.
 
 ## HyperFrames craft rules (deterministic, crisp, fast)
 

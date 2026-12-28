@@ -36,6 +36,12 @@ test('agents can inspect and revise an unsaved reorder without creating a revisi
     assert.equal(typeof caps.runtime.motion, 'boolean')
     const catalog = await fc('capabilities', 'creative')
     assert.equal(catalog.cuts, undefined)
+    assert.ok(catalog.topics.includes('motion'))
+    const motion = await fc('capabilities', 'motion')
+    assert.deepEqual(motion.motion.templates, caps.layers.templates)
+    assert.deepEqual(motion.runtime, caps.runtime)
+    assert.equal(motion.captions, undefined)
+    await assert.rejects(fc('capabilities', 'motion', 'extra'), /INVALID_ARGUMENT/)
     for (const dep of ['motion', 'tracker'])
       assert.equal(
         catalog.options.find((item: { requires?: string }) => item.requires === dep).ready,

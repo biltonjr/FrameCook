@@ -8,7 +8,7 @@ import { layerSchema, maxLayers } from './layers.ts'
 import { clipDuration } from './segments.ts'
 import { z } from 'zod'
 import { edit, patch, validate } from './server/store.ts'
-import { capabilities, creativeOptions } from './capabilities.ts'
+import { capabilityReport, commands } from './capabilities.ts'
 import { audit } from './audit.ts'
 import { sampleClipFrames, sampleScene, safeReviewSheet } from './server/frames.ts'
 import type { Job } from './model.ts'
@@ -72,8 +72,7 @@ const draftSchema = z
 
 async function main() {
   if (op === 'capabilities') {
-    if ((id !== undefined && id !== 'creative') || arg !== undefined)
-      throw Error('INVALID_ARGUMENT')
+    if (arg !== undefined) throw Error('INVALID_ARGUMENT')
     let runtime = null
     try {
       runtime = (await request('status?compact=1')).capabilities
@@ -81,7 +80,7 @@ async function main() {
       if (!(e instanceof TypeError && (e.cause as NodeJS.ErrnoException)?.code === 'ECONNREFUSED'))
         throw e
     }
-    return id === 'creative' ? { options: creativeOptions(runtime) } : { ...capabilities, runtime }
+    return capabilityReport(id, runtime)
   }
   if (op === 'cutaway' && id) {
     const data = new FormData()
@@ -226,72 +225,7 @@ async function main() {
       throw Error('INVALID_TRACK')
     return youtubeCaptions(id, arg, extra === '--auto')
   }
-  if (!id)
-    return {
-      commands: [
-        'capabilities [creative]',
-        'cutaway FILE',
-        'motion-asset [FILE [NAME]]',
-        'motion-render DIR_OR_HTML_OR_TEMPLATE [--attach=ID:VERSION:INDEX:LAYER] [--at=S] [--width=W] [--height=H] [--duration=S] [--name=NAME] [--props=JSON]',
-        'motion-source SCENE DIR',
-        'panel [FILE [NAME]]',
-        'projects',
-        'compose FILE_OR_STDIN [--compact]',
-        'cache [--limit-mb=MB]',
-        'import FILE',
-        'music [FILE [neutral|calm|focus|energy]]',
-        'sound [FILE]',
-        'soundbank [QUERY] | soundbank PRESET FILE.wav [SECONDS]',
-        'overlay PNG',
-        'audio ID',
-        'stitch ID DIRECTORY',
-        'get ID [VERSION]',
-        'youtube-captions VIDEO_ID LANGUAGE [--auto]',
-        'captions ID FILE [OFFSET_SECONDS]',
-        'context ID [FIRST_CUE [COUNT]]',
-        'listen ID --range=START_US:END_US',
-        'listen ID INDEX [PLAN]',
-        'listen JOB_ID',
-        'reading ID [next|BLOCK|notes [FROM]]',
-        'scout ID [LIMIT [FOCUS]] [--multimodal] [--range=START_US:END_US]',
-        'brief ID INDEX',
-        'reading ID save|synthesize FILE_OR_STDIN_DASH',
-        'direct ID FILE_OR_STDIN_DASH',
-        'produce ID FILE_OR_STDIN_DASH',
-        'analyze ID INDEX',
-        'track ID INDEX X Y W H',
-        'ocr ID INDEX [COUNT]',
-        'speakers ID INDEX [--with-vision]',
-        'align ID INDEX',
-        'style ID INDEX NAME [PLAN] [--full|--captions]',
-        'story ID INDEX [PLAN]',
-        'spot ID INDEX [PLAN]',
-        'review ID INDEX [PLAN] [--compact]',
-        'preview ID INDEX [PLAN] [--compact]',
-        'preview-frames ID INDEX [PLAN] [--compact]',
-        'scene ID START_US END_US [COUNT]',
-        'frames ID INDEX [COUNT]',
-        'tighten ID INDEX [MIN_PAUSE_MS]',
-        'hook-lab ID FILE_OR_STDIN_DASH',
-        'post ID INDEX [tiktok|reels|shorts]',
-        'edit ID FILE_OR_STDIN_DASH [--compact]',
-        'lead ID VERSION INDEX FIRST_US LAST_US',
-        'render ID VERSION INDEX',
-        'audit JOB_ID',
-        'safe-sheet JOB_ID [tiktok|reels|shorts]',
-        'deliver ID',
-        'deliver ID VERSION INDEX,INDEX',
-        'outcomes ID [FILE_OR_STDIN_DASH]',
-        'insights [--niche=N] [--platform=P] [--creator=C] [--campaign=K] [--variable=V]',
-        'proxy ID',
-        'resume [ID]',
-        'batch ID',
-        'batch ID VERSION INDEX,INDEX',
-        'profiles',
-        'status [--compact]',
-        'jobs',
-      ],
-    }
+  if (!id) return { commands }
   if (!/^[\da-f-]{36}$/.test(id)) throw Error('INVALID_ID')
   if (op === 'audit' || op === 'safe-sheet' || (op === 'listen' && !arg)) {
     const job = (await request('jobs')).find((j: Job) => j.id === id)

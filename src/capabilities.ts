@@ -44,12 +44,17 @@ import { zoomModes, maxBeats } from './zoom.ts'
 const opportunities = [
   {
     when: 'Dialogue must continue across shots or videos',
-    try: 'compose FILE_OR_STDIN with independent picture and voice tracks',
+    try: 'compose with independent picture and voice, pan or change shot speed',
+    skill: 'editor',
+  },
+  {
+    when: 'A variant needs a different length',
+    try: 'compose with from.retime by shots or scale',
     skill: 'editor',
   },
   {
     when: 'A reaction changes the meaning',
-    try: 'Hold the face or use zoomBeats',
+    try: 'Hold the face, split the frame or use zoomBeats',
     skill: 'director',
   },
   {
@@ -75,6 +80,12 @@ const opportunities = [
     requires: 'motion',
   },
   {
+    when: 'Names or timed text recur',
+    try: 'HyperFrames motion-render @lower-third or @captions with --props',
+    skill: 'motion',
+    requires: 'motion',
+  },
+  {
     when: 'The speaker describes something unseen',
     try: 'cutaway FILE for an authorized insert or card',
     skill: 'director',
@@ -86,8 +97,23 @@ const opportunities = [
   },
   {
     when: 'A revealing sound is buried',
-    try: 'spot ID INDEX, lower music or leave a pause',
+    try: 'spot ID INDEX, duck music during speech or use gainCurve on music or audioClips',
     skill: 'sound-designer',
+  },
+  {
+    when: 'A cut needs an accent',
+    try: 'Audition soundbank or a join sound against silence',
+    skill: 'sound-designer',
+  },
+  {
+    when: 'The opening gives away the answer',
+    try: 'hook-lab for alternate openings, titles and lead-ins',
+    skill: 'hook',
+  },
+  {
+    when: 'The style obscures a line',
+    try: 'Compare style drafts or caption presets with preview-frames --compact',
+    skill: 'captioner',
   },
   {
     when: 'An answer arrives before its question makes sense',
@@ -96,7 +122,9 @@ const opportunities = [
   },
 ] as const
 
-export function creativeOptions(runtime: { tracker: boolean; motion: boolean } | null) {
+type Runtime = { tracker: boolean; motion: boolean } | null
+
+export function creativeOptions(runtime: Runtime) {
   return opportunities.map((item) =>
     'requires' in item ? { ...item, ready: runtime?.[item.requires] ?? null } : item,
   )
@@ -199,7 +227,7 @@ export const capabilities = {
     'story ID INDEX [PLAN]',
     'spot ID INDEX [PLAN]',
     'scene ID START_US END_US [COUNT]',
-    'frames ID INDEX',
+    'frames ID INDEX [COUNT]',
     'analyze ID INDEX',
     'track ID INDEX X Y W H',
     'ocr ID INDEX [COUNT]',
@@ -215,4 +243,93 @@ export const capabilities = {
     platforms: outcomePlatforms,
     testedVariables: outcomeTestedVariables,
   },
+}
+
+// Group help and targeted lookups together so additions remain discoverable.
+const byTopic = {
+  session: [
+    'capabilities [creative|TOPIC]',
+    'projects',
+    'profiles',
+    'import FILE',
+    'get ID [VERSION]',
+    'context ID [FIRST_CUE [COUNT]]',
+    'brief ID INDEX',
+    capabilities.status,
+    'proxy ID',
+    'resume [ID]',
+    'jobs',
+  ],
+  inspection: [...capabilities.inspection, 'reading ID save|synthesize FILE_OR_STDIN_DASH'],
+  cuts: [
+    'direct ID FILE_OR_STDIN_DASH',
+    'produce ID FILE_OR_STDIN_DASH',
+    'tighten ID INDEX [MIN_PAUSE_MS]',
+    'lead ID VERSION INDEX FIRST_US LAST_US',
+    capabilities.edit,
+  ],
+  montage: [capabilities.montage.command, capabilities.montage.cache],
+  framing: [capabilities.framing.panels, 'overlay PNG'],
+  titles: ['hook-lab ID FILE_OR_STDIN_DASH'],
+  captions: [
+    capabilities.captions.youtube,
+    'captions ID FILE [OFFSET_SECONDS]',
+    'audio ID',
+    'stitch ID DIRECTORY',
+    'align ID INDEX',
+  ],
+  callouts: [],
+  layers: [],
+  motion: [
+    capabilities.layers.motionAssets,
+    capabilities.layers.customMotionRender,
+    capabilities.layers.editableSource,
+  ],
+  inserts: [capabilities.inserts.import],
+  audio: [
+    'music [FILE [neutral|calm|focus|energy]]',
+    capabilities.audio.customAudio,
+    'soundbank [QUERY] | soundbank PRESET FILE.wav [SECONDS]',
+  ],
+  styles: [],
+  delivery: [
+    'post ID INDEX [tiktok|reels|shorts]',
+    'render ID VERSION INDEX',
+    'audit JOB_ID',
+    'safe-sheet JOB_ID [tiktok|reels|shorts]',
+    'batch ID',
+    'batch ID VERSION INDEX,INDEX',
+    'deliver ID',
+    'deliver ID VERSION INDEX,INDEX',
+  ],
+  measurement: [capabilities.measurement.outcomes, capabilities.measurement.insights],
+}
+export const commands = Object.values(byTopic).flat()
+
+export function capabilityReport(topic: string | undefined, runtime: Runtime) {
+  if (topic === undefined) return { ...capabilities, runtime }
+  if (topic === 'creative')
+    return { topics: Object.keys(byTopic), options: creativeOptions(runtime) }
+  if (topic === 'analysis') topic = 'inspection'
+  if (!Object.hasOwn(byTopic, topic)) throw Error('INVALID_ARGUMENT')
+  const key = topic as keyof typeof byTopic
+  const base = { timebase: capabilities.timebase, runtime }
+  if (key === 'session' || key === 'delivery') return { ...base, commands: byTopic[key] }
+  if (key === 'motion') {
+    const { templates, motionAssetLimit, maxLayers, anchors } = capabilities.layers
+    return {
+      ...base,
+      motion: { templates, motionAssetLimit, maxLayers, anchors },
+      commands: byTopic.motion,
+    }
+  }
+  if (key === 'inspection') return { ...base, inspection: byTopic.inspection }
+  // These sections already include all their command signatures.
+  if (key === 'measurement' || key === 'montage' || key === 'inserts')
+    return { ...base, [key]: capabilities[key] }
+  return {
+    ...base,
+    [key]: capabilities[key],
+    ...(byTopic[key].length ? { commands: byTopic[key] } : {}),
+  }
 }
